@@ -470,7 +470,7 @@ static void OnWebMessage(const std::wstring& msg) {
 
 // ───────────── UI ────────────────────────────────────────────────────────────
 
-static const std::wstring UI_HTML = std::wstring(LR"PW1(
+static const char UI_HTML[] = R"PW1(
 <!DOCTYPE html><html><head><meta charset="utf-8">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -640,7 +640,7 @@ input[type=text].invalid{border-color:var(--error);}
 .bar-wear{background:linear-gradient(90deg,#22c55e 0%,#f59e0b 50%,#ef4444 80%);transition:width .3s;}
 .wear-pct{font-size:10px;color:var(--muted);width:30px;text-align:right;}
 </style>
-)PW1" LR"PW2(</head><body>
+)PW1" R"PW2(</head><body>
 
 <!-- ── Waiting / logo screen ── -->
 <div class="main" id="main">
@@ -858,7 +858,7 @@ input[type=text].invalid{border-color:var(--error);}
   </div>
 </div>
 
-)PW2" LR"PW3(<script>
+)PW2" R"PW3(<script>
 const wv = window.chrome.webview;
 let firstLaunch = false;
 
@@ -1035,7 +1035,7 @@ function updateDashboard(d) {
   setWear('wear-whl','wear-whl-p', d.wear_wheels);
 }
 </script></body></html>
-)PW3");
+)PW3";
 
 // ───────────── Window ────────────────────────────────────────────────────────
 
@@ -1123,7 +1123,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
                                     }).Get(), nullptr);
 
                             ResizeWebView();
-                            g_webview->NavigateToString(UI_HTML.c_str());
+                            g_webview->NavigateToString(Utf8ToW(UI_HTML).c_str());
                             return S_OK;
                         }).Get());
             }).Get());
