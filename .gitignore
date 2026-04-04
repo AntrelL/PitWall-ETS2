@@ -1,0 +1,6 @@
+build/
+thirdparty/
+*.user
+*.suo
+.vs/
+pitwall-ets2.config
