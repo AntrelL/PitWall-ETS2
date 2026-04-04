@@ -1,16 +1,21 @@
 cmake_minimum_required(VERSION 3.20)
-project(PitWall-ETS2 VERSION 0.1.0 LANGUAGES CXX)
+project(PitWall-ETS2 VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(WEBVIEW2_DIR "${CMAKE_SOURCE_DIR}/thirdparty/webview2")
+set(SCSSDK_DIR   "${CMAKE_SOURCE_DIR}/thirdparty/scs-sdk")
 
 # ── Plugin DLL ────────────────────────────────────────────────────────────────
 add_library(ets2-pitwall SHARED src/plugin/plugin.cpp)
 set_target_properties(ets2-pitwall PROPERTIES
     OUTPUT_NAME "ets2-pitwall"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+)
+target_include_directories(ets2-pitwall PRIVATE
+    "${SCSSDK_DIR}"
+    "${CMAKE_SOURCE_DIR}/src/plugin"
 )
 if(MSVC)
     target_compile_options(ets2-pitwall PRIVATE /W3 /utf-8)
@@ -43,6 +48,7 @@ add_dependencies(PitWall-ETS2 ets2-pitwall)
 
 target_include_directories(PitWall-ETS2 PRIVATE
     "${WEBVIEW2_DIR}/include"
+    "${CMAKE_SOURCE_DIR}/src/plugin"
     "${CMAKE_BINARY_DIR}"
 )
 

@@ -1,5 +1,5 @@
 build/
-thirdparty/
+thirdparty/webview2/
 *.user
 *.suo
 .vs/
