@@ -10,7 +10,7 @@
 namespace pitwall {
 
 struct Field {
-    enum Kind { Number, Flag, Range, List, Curve };       // Range: (a, b); List: one number per line; Curve: (rpm, share) per line
+    enum Kind { Number, Flag, Range, List, Curve, Whole };       // Range: (a, b); List: one number per line; Curve: (rpm, share) per line
     const char* part;                                     // engine, transmission, chassis, f_tire, r_tire, physics
     const char* key;                                      // attribute of the definition
     Kind kind;

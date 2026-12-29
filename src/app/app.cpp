@@ -949,7 +949,6 @@ Json App::call(const std::string& method, const Json& p) {
     }
     if (method == "garage.install") {
         if (!garage_) scanGarage();
-        if (!demo_ && game::isRunning()) throw std::runtime_error("Закройте игру: настройки машин она читает только при запуске");
         const fs::path folder = modFolders().front();
         std::error_code ec;
         if (!demo_ && !fs::is_directory(folder.parent_path(), ec)) throw std::runtime_error("Запустите игру один раз, чтобы она создала свою папку в документах");
@@ -959,7 +958,7 @@ Json App::call(const std::string& method, const Json& p) {
             const std::string mod = setupPackage(*garage_, setups_);
             const fs::path file = folder / Garage::kPackage;
             // Without setups the package stays, empty: the game complains when a mod it has turned on is gone.
-            if (!writeFileAtomic(file, mod.empty() ? Garage::emptyPackage() : mod)) throw std::runtime_error("Не удалось записать мод с настройками. Закройте игру и повторите");
+            if (!writeFileAtomic(file, mod.empty() ? Garage::emptyPackage() : mod)) throw std::runtime_error("Мод занят игрой. Выйдите из профиля в главное меню и повторите. Если не поможет, закройте игру");
         } catch (...) { setups_["physicsCar"] = before; throw; }
         writeFileAtomic(store_->root() / "garage.json", dump(setups_));
         if (demo_) { demoLoadsMods(); vehicleChanged(); }

@@ -32,7 +32,7 @@ const std::vector<Field>& setupFields() {
         {"chassis", "sway_bar_stiffness", Field::Number, 0, 50},
         {"chassis", "suspension_damping_factor", Field::List, 0.01, 5},
         {"chassis", "caster_angle", Field::Number, 0, 15},
-        {"chassis", "max_steering_angle", Field::Number, 10, 70},
+        {"chassis", "max_steering_angle", Field::Whole, 10, 70},
         {"chassis", "brake_rotor_diameter", Field::List, 0.1, 1},
         {"chassis", "air_resistance", Field::Number, 0.01, 10},
         {"f_tire", "grip_factor", Field::Number, 0.1, 5},
@@ -108,7 +108,7 @@ static Json readValues(const std::string& part, const std::string& text) {
     const auto a = sii::parse(text);
     for (const Field& f : setupFields()) {
         if (part != f.part) continue;
-        if (f.kind == Field::Number) { if (const auto v = sii::value(a, f.key)) if (const auto n = numbers(*v); n.size() == 1) out[f.key] = n[0]; continue; }
+        if (f.kind == Field::Number || f.kind == Field::Whole) { if (const auto v = sii::value(a, f.key)) if (const auto n = numbers(*v); n.size() == 1) out[f.key] = n[0]; continue; }
         if (f.kind == Field::Range) { if (const auto v = sii::value(a, f.key)) if (const auto n = numbers(*v); n.size() == 2) out[f.key] = n; continue; }
         Json list = Json::array();
         for (const std::string& v : sii::values(a, f.key)) {
@@ -129,12 +129,13 @@ static void applyValues(const std::string& part, const Json& values, std::string
         std::vector<std::string> out;
         switch (f->kind) {
         case Field::Number: out = {number(v)}; break;
+        case Field::Whole: out = {std::to_string(std::lround(v.get<double>()))}; break;      // with "35.0" the game throws the whole file away and crashes
         case Field::Range: { const auto n = [&](int i) { return std::to_string(std::lround(v[i].get<double>())); }; out = {"(" + n(0) + ", " + n(1) + ")"}; break; }
         case Field::Flag: for (const Json& x : v) out.push_back(x.get<bool>() ? "true" : "false"); break;
         case Field::List: for (const Json& x : v) out.push_back(number(x)); break;
         case Field::Curve: for (const Json& x : v) out.push_back("(" + std::to_string(std::lround(x[0].get<double>())) + ", " + number(x[1]) + ")"); break;
         }
-        sii::set(text, key, out, f->kind != Field::Number && f->kind != Field::Range);
+        sii::set(text, key, out, f->kind != Field::Number && f->kind != Field::Whole && f->kind != Field::Range);
     }
 }
 
@@ -148,7 +149,7 @@ void Garage::validate(const Json& setup) {
             const Field* f = field(part, key);
             if (!f) wrong(key);
             const auto number = [&](const Json& n) { if (!n.is_number() || !std::isfinite(n.get<double>()) || n.get<double>() < f->min - 1e-9 || n.get<double>() > f->max + 1e-9) wrong(key); return n.get<double>(); };
-            if (f->kind == Field::Number) { number(v); continue; }
+            if (f->kind == Field::Number || f->kind == Field::Whole) { number(v); continue; }
             if (!v.is_array() || v.empty() || v.size() > 64) wrong(key);
             if (f->kind == Field::Range) { if (v.size() != 2 || number(v[0]) >= number(v[1])) wrong(key); }
             else if (f->kind == Field::Flag) { bool any = false; for (const Json& x : v) { if (!x.is_boolean()) wrong(key); any |= x.get<bool>(); } if (!any) throw std::runtime_error("Хотя бы одна ось должна быть ведущей"); }

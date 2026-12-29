@@ -129,7 +129,7 @@ int run(std::vector<std::string> a) {
     const std::string cmd = words[0];
     const auto need = [&](size_t n) { if (words.size() < n + 1) throw std::runtime_error("Not enough words, see car.exe without arguments"); };
     if (cmd == "fields") {
-        static constexpr const char* kinds[] = {"number", "true or false", "[from, to]", "list of numbers", "[[rpm, share of torque], ...]"};
+        static constexpr const char* kinds[] = {"number", "true or false", "[from, to]", "list of numbers", "[[rpm, share of torque], ...]", "whole number"};
         Json out = Json::array(); for (const Field& f : setupFields()) out.push_back({{"field", std::string(f.part) + "." + f.key}, {"value", kinds[int(f.kind)]}, {"min", f.min}, {"max", f.max}});
         print(out); return 0;
     }
@@ -173,7 +173,6 @@ int run(std::vector<std::string> a) {
         put(c.id, e); Json out = show(g, c); out["missing"] = missing; print(out); return 0;
     }
     if (cmd == "install") {
-        if (!demo && game::isRunning()) throw std::runtime_error("Close the game first: it reads setups only when it starts");
         if (words.size() > 1) { find(g, words[1]); g_all["physicsCar"] = words[1]; }
         const std::string data = setupPackage(g, g_all); std::error_code ec;
         if (!fs::is_directory(g_mods.front(), ec)) throw std::runtime_error("No mod folder " + pathUtf8(g_mods.front()));

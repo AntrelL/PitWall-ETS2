@@ -103,7 +103,7 @@ the gears, can be changed without a setup and do not go into the game.
 
 "Install mods" in Settings → Game puts "PitWall Setup" into the game ahead of time, still empty: turn it on and place it above the cars once.
 
-"Install in the game" writes the mod "PitWall Setup". Close the game first, put this mod above the cars in the mod manager and
+"Install in the game" writes the mod "PitWall Setup". Leave the profile for the main menu first, put this mod above the cars in the mod manager and
 start the game. The bottom line tells whether the game has confirmed the setup. Details: [GARAGE.md](GARAGE.md).
 
 ## Team

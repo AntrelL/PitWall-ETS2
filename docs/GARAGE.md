@@ -20,7 +20,9 @@ Often there is an open copy next to it: the parts of the Porsche 992 are open in
 2. "Install in the game" builds the mod `pitwall_setup.scs` in the mod folder. It holds copies of the part files with new numbers,
    the rest of their text is kept. The car mod itself is not changed.
 3. In the mod manager "PitWall Setup" goes above the cars.
-4. The game reads these files only when it starts, so it has to be restarted.
+4. The game opens the mods anew whenever a profile is loaded (seen in `game.log.txt` of 1.62.4.2): leave the profile, install, load it again. No restart is needed.
+
+The game is strict about whole numbers: `max_steering_angle: 35.0` makes it drop the file, and a car without its chassis crashes it. Such fields are `Field::Whole`.
 
 The plugin reports the rev limit, gear ratios and final drive of the car the driver is in. From them the program tells what is
 really fitted: the setup, factory values or another mod. Torque, weight and physics are not visible in telemetry.

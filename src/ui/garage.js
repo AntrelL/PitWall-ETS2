@@ -210,10 +210,10 @@ function GarageView() {
     status.classList.remove('hidden');
     const cmp = current() === c.id && S.live.state.setup ? S.live.state.setup.state : '';
     const text = d.error ? d.error : d.status === 'none' ? 'Настроек в игре нет: все машины заводские.' : d.status === 'installed' ? 'Настройки записаны в мод «PitWall Setup».' : 'Есть изменения, которых ещё нет в игре.';
-    const proof = { setup: ['green', 'Игра подтвердила: машина едет с этой настройкой.'], factory: ['yellow', 'Машина в игре заводская. Перезапустите игру и поставьте «PitWall Setup» в списке модов выше машин.'], other: ['yellow', 'Игра сообщает другие значения: их меняет ещё какой-то мод.'] }[cmp];
+    const proof = { setup: ['green', 'Игра подтвердила: машина едет с этой настройкой.'], factory: ['yellow', 'Машина в игре заводская. Загрузите профиль заново и поставьте «PitWall Setup» в списке модов выше машин.'], other: ['yellow', 'Игра сообщает другие значения: их меняет ещё какой-то мод.'] }[cmp];
     const physics = d.physicsCar && d.physicsCar !== c.id && setup() && setup().values.physics;
     fill(status, h('div.grow', {}, h('div', { class: d.error ? 'red' : d.status === 'changed' ? 'yellow' : '' }, text), proof && h('div.' + proof[0], {}, proof[1]), physics && h('div.dim', {}, 'Тормоза и подвеска этой настройки начнут действовать после установки.')),
-      h('button', { class: d.status === 'changed' || physics ? 'primary' : '', disabled: d.status === 'none' && !setup(), onclick: act(async () => { clearTimeout(saving); await rpc('garage.save', { car: st.car, ...stored() }); st.data = await rpc('garage.install', { car: st.car }); render(); toast(st.data.status === 'none' ? 'Готово. Мод «PitWall Setup» теперь пустой: все машины заводские' : 'Готово. В менеджере модов поставьте «PitWall Setup» выше машин и запустите игру', { ms: 8000 }); }) }, 'Установить в игру'));
+      h('button', { class: d.status === 'changed' || physics ? 'primary' : '', disabled: d.status === 'none' && !setup(), onclick: act(async () => { clearTimeout(saving); await rpc('garage.save', { car: st.car, ...stored() }); st.data = await rpc('garage.install', { car: st.car }); render(); toast(st.data.status === 'none' ? 'Готово. Мод «PitWall Setup» теперь пустой: все машины заводские' : 'Готово. «PitWall Setup» должен стоять выше машин. Загрузите профиль в игре заново', { ms: 8000 }); }) }, 'Установить в игру'));
   }
   function render() {
     const d = st.data;
