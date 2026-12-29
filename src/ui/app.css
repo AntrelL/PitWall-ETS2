@@ -111,7 +111,7 @@ nav button[data-radio=rx]::after,nav button[data-radio=tx]::after,nav button[dat
 .startbox{background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;animation:enter .2s var(--ease)}.startbox canvas{display:block;width:100%;height:clamp(140px,17vh,200px)}
 .guide{display:grid;grid-template-columns:1fr 1fr 1.5fr;border-top:1px solid var(--line)}.guide>div{padding:6px 10px;display:flex;flex-direction:column;font-size:12px;color:var(--dim);white-space:nowrap}.guide>div+div{border-left:1px solid var(--line)}.guide b{font-size:18px;line-height:1.25}
 .log{padding:10px 16px;border-top:1px solid var(--line);height:112px;flex-shrink:0;overflow:auto;font-size:13px;color:var(--dim)}
-.logline{padding:0 16px 12px;flex-shrink:0}.r-side .log{padding:0;border:0;height:150px}.r-side .logline{padding:0}
+.race .side>.log{flex-shrink:1;min-height:40px}.logline{padding:0 16px 12px;flex-shrink:0}.r-side .log{padding:0;border:0;height:150px}.r-side .logline{padding:0}
 .log div{display:flex;gap:10px}.log .num{color:var(--faint)}
 .log div.new{animation:line .25s var(--ease)}@keyframes line{from{opacity:0;transform:translateY(-6px)}}
 .log .l-pit{color:var(--blue)}.log .l-warning{color:var(--yellow)} .log .l-finish{color:var(--ink);font-weight:600}
@@ -199,7 +199,7 @@ input::-webkit-inner-spin-button{display:none}
 .board{display:grid;height:100%;gap:1px;background:var(--line);grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr) clamp(345px,24vw,440px);grid-template-areas:'top top' 'sectors sectors' 'chart side' 'laps side'}
 .b-top{grid-area:top;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:28px;align-items:center;padding:14px 20px}
 .b-speed{display:flex;align-items:center;gap:16px}
-.b-revs{display:flex;flex-direction:column;gap:8px;min-width:0}.b-revs .revs{height:42px}
+.b-revs{display:flex;flex-direction:column;gap:8px;min-width:0}.b-revs .revs{height:42px}.b-rpm{display:flex;justify-content:space-between;gap:16px;white-space:nowrap}.b-rpm b{display:inline-block;min-width:4.4ch;font-variant-numeric:tabular-nums}
 .board .clockbox{min-width:360px}
 .b-sectors{grid-area:sectors;padding:10px 20px}.b-sectors .sector b{font-size:20px;font-family:var(--num)}
 .b-chart{grid-area:chart;min-height:0}.roll{position:relative;height:100%}.roll canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -253,5 +253,5 @@ dialog[open]{opacity:1;transform:none}dialog[open]::backdrop{opacity:1}
 }
 .trackrow>label{flex:1}.trackrow>label:nth-child(2){flex:0 0 102px}.trackrow>label:nth-child(3){flex:0 0 58px}
 @media (max-width:1240px){.conn span{display:none}.brand{font-size:0;gap:0}.carstatus .wear{display:none}.carstatus{grid-template-columns:124px 160px}.b-car .wear{display:block}#top select{width:130px}}
-@media (max-width:1060px){.masonry{columns:1}nav button{padding:0 6px;font-size:13px}.badge{display:none}.b-revs .dim{display:none}}
+@media (max-width:1060px){.masonry{columns:1}nav button{padding:0 6px;font-size:13px}.badge{display:none}.b-rpm .ell{display:none}}
 .kv.facts{grid-template-columns:auto 1fr}.kv.facts b{white-space:nowrap}

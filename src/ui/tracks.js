@@ -9,6 +9,7 @@ function TracksView() {
   const hint = h('div.maphint'), bar = h('div.mapbar');
 
   const map = new MapView({
+    arrows: true,
     draw(m) {
       const t = Draft.track;
       if (t) {

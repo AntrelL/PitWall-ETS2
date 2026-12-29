@@ -114,7 +114,7 @@ With several places choose the driver's one in "Race" before the start.
 
 1. Choose the track at the top right and press "Wait for start".
 2. The driver follows the hints to the start. **Standing** start: stop straight in the place on the grid. The drawing on the
-   right shows how far to go forward, sideways and turn: tell the driver.
+   right shows the engineer where the car is relative to the place: metres left, side and angle. The driver's own HUD and page show what to do instead.
    After 2 seconds five red lights come on one by one, then all go out: that is the start.
 3. **Flying** start: the clock starts when the car crosses the line.
 4. After the finish the run is saved and the program waits for the next start.

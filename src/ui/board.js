@@ -1,10 +1,10 @@
 // ---- telemetry board: everything about the car at a glance, meant for the second screen ------------
 function BoardView() {
   const clock = Clock(), sectors = SectorBar(), revs = RevBar(36), chart = RollChart(), gm = GMeter(), car = CarStatus(), records = Records();
-  const speed = h('div.big', {}, '0'), gear = h('div.gear', {}, 'N'), vehicle = h('div.dim.ell'), limit = h('div.dim');
+  const speed = h('div.big', {}, '0'), gear = h('div.gear', {}, 'N'), rpm = h('b.num'), vehicle = h('span.dim.ell'), limit = h('div.dim');
   const head = h('tr'), rows = h('tbody');
   const el = h('div.board', {},
-    h('div.b-top.panel', {}, h('div.b-speed', {}, gear, speed, h('div', {}, h('div.dim', {}, 'км/ч'), limit)), h('div.b-revs', {}, revs.el, vehicle), clock.el),
+    h('div.b-top.panel', {}, h('div.b-speed', {}, gear, speed, h('div', {}, h('div.dim', {}, 'км/ч'), limit)), h('div.b-revs', {}, revs.el, h('div.b-rpm', {}, h('span', {}, rpm, h('span.dim', {}, ' об/мин')), vehicle)), clock.el),
     h('div.b-sectors.panel', {}, sectors.el),
     h('div.b-chart.panel', {}, chart.el),
     h('div.b-side.panel.scroll', {}, records.el, h('div.b-g', {}, h('h3', {}, 'Перегрузка'), gm.el), h('div.b-car', {}, h('h3', {}, 'Машина'), car.el)),
@@ -38,6 +38,6 @@ function BoardView() {
     if (!l.car) return;
     revs.update(l); car.update(l);
     setText(speed, String(Math.round(Math.abs(kmh(l.car.speed))))); setText(gear, l.car.gear < 0 ? 'R' : l.car.gear ? String(l.car.gear) : 'N');
-    setText(vehicle, `${Math.round(l.car.rpm)} об/мин   ${l.state.vehicle.trim()}`); setText(limit, l.state.speedLimit > 0 ? 'знак ' + Math.round(kmh(l.state.speedLimit)) : '');
+    setText(rpm, Math.round(l.car.rpm)); setText(vehicle, l.state.vehicle.trim()); setText(limit, l.state.speedLimit > 0 ? 'знак ' + Math.round(kmh(l.state.speedLimit)) : '');
   }, refresh() { key = ''; }, trackChanged() { key = ''; }, destroy() {} };
 }

@@ -10,6 +10,9 @@
 - The computer voice is off by default: the driver hears the engineer and the start signals. When it is on and the system has no Russian voice, it speaks English.
 - Radio: bursts of noise no longer overload the loudspeaker.
 - Wheel slip takes the bend, the real speed of the body and the rolling radius of a loaded tyre into account: rolling wheels no longer seem to slide.
+- Map: a new look of the car, the timing lines, the chequered start line and the trail behind the car. Arrows of direction are shown only in the track editor.
+- Start: the engineer reads where the car is relative to its place, the driver what to do.
+- Telemetry section: the name of the car no longer moves with the figures of the revs.
 - Map: a selected marker, for example the pits, can be dragged to another place.
 - The plugin has a new data format. PitWall replaces it by itself when the game is closed.
 

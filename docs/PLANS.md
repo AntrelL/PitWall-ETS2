@@ -124,3 +124,13 @@ The user marks points, the program finds the way along the roads, as a navigator
 - **For guiding.** The same way can be sent to the driver without making a track: the arrow, the distance and the voice ("in 300 m left").
   The engineer can change it during the drive. Leaving the way recalculates it here, but never in a race, where the route is fixed.
 - Coordinates: a point can also be entered as `x; z`, and copied from any place on the map.
+
+## Race events
+
+Asked for by the owner on 2026-12-29. Needs several drivers on the link and the team accounting.
+
+- **Setup**: solo or several drivers, track, laps, kind of start, places on the grid, a car for every driver. A setup can be saved and used again.
+- **During the race**: positions, gap to the leader and to the car ahead, laps left, best lap and sectors of each driver.
+- **Result**: final places, total time, gaps, best laps, penalties and retirements; kept in the archive.
+- **Replay**: all cars on one map and one time axis, the data of any chosen driver, and the camera recording of each of them (see the synchronous
+  video). The clocks of the PCs differ, so every recording and trace is placed on the common time of the race.

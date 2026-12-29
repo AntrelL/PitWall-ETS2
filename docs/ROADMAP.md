@@ -15,6 +15,7 @@
 11. Tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
 12. Texts in the code: English instead of Russian, with Russian in the dictionary.
 13. Several drivers at once — [plan](PLANS.md#several-drivers).
+14. Race events: solo or several drivers, laps, track, places and gaps, replay with the data and camera of every driver ([plan](PLANS.md#race-events)).
 
 ## To check in the real game 1.50.4.1
 

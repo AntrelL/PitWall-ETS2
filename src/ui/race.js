@@ -46,6 +46,20 @@ function RaceView() {
     reference.disabled = !list.length;
   }
 
+  // The engineer reads where the car is, the driver what to do.
+  const forDriver = () => S.ui && S.ui.role === 'driver';
+  function stagingText(st, t) {
+    if (forDriver() || !t) return st.hint;
+    const tolerance = gridOf(t).tolerance;
+    if (!t.standingStart) return st.along >= 0 || st.along < -400 ? 'Машина не на подъезде к старту' : Math.abs(st.headingError) > 45 ? 'Машина развёрнута против движения' : st.hint;
+    if (st.distance > 60) return st.hint;
+    if (st.inBox && !st.straight) return 'Машина на месте, но стоит под углом';
+    if (st.along >= 0) return 'Машина заехала за линию';
+    if (Math.abs(st.side) > tolerance) return st.side > 0 ? 'Машина правее места' : 'Машина левее места';
+    if (st.forward > tolerance) return `До места ${st.forward.toFixed(0)} м`;
+    if (st.forward < -tolerance) return `Машина проехала место на ${(-st.forward).toFixed(0)} м`;
+    return st.stopped ? 'Машина на месте' : 'Машина на месте, ещё катится';
+  }
   let rowsKey = '', buttonsKey = '';
   function drawRows(l) {
     const t = trackById(S.selectedTrack), race = l.race;
@@ -85,11 +99,11 @@ function RaceView() {
     options.classList.toggle('hidden', !!show);          // leaves room for the timing table
     stage = show ? { st, t } : null;
     if (!show) return;
-    const grid = gridOf(t);
+    const grid = gridOf(t), own = forDriver();
     const far = Math.abs(st.forward) < 10 ? 1 : 0, value = (e, v, ok, text) => { setNum(e, text); e.className = 'num ' + (ok ? 'green' : 'yellow'); };
-    value(guide.f, st.forward, Math.abs(st.forward) <= grid.tolerance, Math.abs(st.forward).toFixed(far) + ' м'); setText(guide.fn, st.forward >= 0 ? 'Вперёд' : 'Назад');
-    value(guide.s, st.side, Math.abs(st.side) <= grid.tolerance, Math.abs(st.side).toFixed(1) + ' м'); setText(guide.sn, st.side > 0 ? 'Влево' : 'Вправо');
-    value(guide.a, 0, st.straight, Math.abs(Math.round(st.headingError)) + '°'); setText(guide.an, st.headingError > 0 ? 'Довернуть вправо' : 'Довернуть влево');
+    value(guide.f, st.forward, Math.abs(st.forward) <= grid.tolerance, Math.abs(st.forward).toFixed(far) + ' м'); setText(guide.fn, own ? st.forward >= 0 ? 'Вперёд' : 'Назад' : st.forward >= 0 ? 'До места' : 'Дальше');
+    value(guide.s, st.side, Math.abs(st.side) <= grid.tolerance, Math.abs(st.side).toFixed(1) + ' м'); setText(guide.sn, own ? st.side > 0 ? 'Влево' : 'Вправо' : st.side > 0 ? 'Правее' : 'Левее');
+    value(guide.a, 0, st.straight, Math.abs(Math.round(st.headingError)) + '°'); setText(guide.an, own ? st.headingError > 0 ? 'Довернуть вправо' : 'Довернуть влево' : st.headingError > 0 ? 'Повёрнута влево' : 'Повёрнута вправо');
   }
   function paintBox({ st, t }) {
     // A drawing to one constant scale, driving to the right: cells of 1 m, the place always at the same spot.
@@ -132,7 +146,7 @@ function RaceView() {
     lights.classList.toggle('hidden', race.phase !== 'lights' && race.phase !== 'staged');
     [...lights.children].forEach((e, i) => e.classList.toggle('on', i < (race.lights || 0)));
     const state = l.connection !== 'live' ? offline[l.connection] : race.problem ? race.problem : race.phase === 'noTrack' ? 'Выберите трассу'
-      : race.phase === 'idle' ? 'Хронометраж выключен' : race.phase === 'lights' ? 'Ждём погасания огней' : race.staging && race.phase !== 'running' ? race.staging.hint : '';
+      : race.phase === 'idle' ? 'Хронометраж выключен' : race.phase === 'lights' ? 'Ждём погасания огней' : race.staging && race.phase !== 'running' ? stagingText(race.staging, t) : '';
     setText(hint, state || ''); hint.classList.toggle('hidden', !state);
     drawBox(race.phase !== 'running' && race.phase !== 'idle' && l.car ? race.staging : null, t);
     rearm.firstChild.checked = race.autoRearm;
