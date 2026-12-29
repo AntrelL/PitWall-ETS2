@@ -12,7 +12,7 @@ function PanelsView() {
   const list = h('div.side.panel.p-list'), stage = h('div.p-stage'), props = h('div.side.panel.p-props'), view = Panels.View(), boxes = h('div.p-boxes'), paper = h('div.p-paper', {}, view.el, boxes);
   stage.append(paper);
   const now = () => S.panels.find(p => p.id === Panel.id), kindName = t => { const w = Panels.Words[panelLang()][t].split(',')[0]; return document.createTextNode(t === 'speed' ? L('Скорость') : w[0].toUpperCase() + w.slice(1)); };
-  const styles = { num: 'Число', bar: 'Полоса', dial: 'Стрелка', lamps: 'Лампы' };
+  const styles = { num: 'Число', bar: 'Полоса', dial: 'Стрелка', lamps: 'Лампы', turn: 'Поворотник' };
   function add(from) {
     const [kind, turn] = from.split('.'), tall = turn === 'tall', id = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join('');
     S.panels.push({ id, name: L(kind ? ScreenLayouts.find(l => l[0] === kind)[1] : 'Моя панель'), w: tall ? 480 : 960, h: tall ? 960 : 480, items: kind ? structuredClone(Panels.Ready[kind][turn]) : [] });
@@ -47,7 +47,7 @@ function PanelsView() {
     return null;
   }
   function insert(t) {
-    const s = Panels.Kinds[t].styles[0], sizes = t === 'rpm' ? [[24, 5], [16, 5], [12, 4], [8, 3]] : t === 'lamps' ? [[16, 3], [12, 3], [8, 2]] : [[8, 8], [8, 5], [6, 6], [6, 4], [4, 4], [4, 3], [3, 3]];
+    const s = Panels.Kinds[t].styles[0], sizes = t === 'rpm' ? [[24, 5], [16, 5], [12, 4], [8, 3]] : t === 'lamps' ? [[16, 4], [12, 3], [8, 2]] : t.startsWith('turn') ? [[3, 4], [2, 4], [2, 2]] : [[8, 8], [8, 5], [6, 6], [6, 4], [4, 4], [4, 3], [3, 3]];
     let spot = null; for (const [w, d] of sizes) if (spot = free(w, d)) break;
     if (!spot) { toast('Нет свободного места: уменьшите или уберите другой прибор'); return; }
     now().items.push({ t, s, ...spot }); Panel.pick = now().items.length - 1; changed(); render(true);

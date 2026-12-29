@@ -1,11 +1,11 @@
 // ---- panels: widgets on a grid ------------------------------------------------------------------
 // Drawn here for the editor, for windows of the program and for phones. The page of a phone holds nothing but this file and phone.html,
 // so there are no helpers from the rest of the interface and the texts exist here in both languages.
-// A panel is { id, name, w, h, items: [{ t: what, s: 'num' | 'bar' | 'dial' | 'lamps', x, y, w, h }] }, places in cells of a 24 x 24 grid.
+// A panel is { id, name, w, h, items: [{ t: what, s: 'num' | 'bar' | 'dial' | 'lamps' | 'turn', x, y, w, h }] }, places in cells of a 24 x 24 grid.
 const Panels = (() => {
   const Words = {
-    ru: { speed: 'км/ч', rpm: 'об/мин', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', throttle: 'газ, %', brake: 'тормоз, %', lamps: 'лампы' },
-    en: { speed: 'km/h', rpm: 'rpm', gear: 'gear', time: 'time', delta: 'to reference', lap: 'lap', left: 'to finish, km', sector: 'sector', fuel: 'fuel, l', water: 'water, °C', oil: 'oil, °C', brakes: 'brakes, °C', damage: 'damage, %', throttle: 'throttle, %', brake: 'brake, %', lamps: 'lamps' }
+    ru: { speed: 'км/ч', rpm: 'об/мин', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', throttle: 'газ, %', brake: 'тормоз, %', lamps: 'лампы', turnLeft: 'поворот влево', turnRight: 'поворот вправо' },
+    en: { speed: 'km/h', rpm: 'rpm', gear: 'gear', time: 'time', delta: 'to reference', lap: 'lap', left: 'to finish, km', sector: 'sector', fuel: 'fuel, l', water: 'water, °C', oil: 'oil, °C', brakes: 'brakes, °C', damage: 'damage, %', throttle: 'throttle, %', brake: 'brake, %', lamps: 'lamps', turnLeft: 'left turn', turnRight: 'right turn' }
   };
   const GRID = 24, Green = '#3ddc84', Yellow = '#ffcf40', Red = '#ff5449', Low = '#a9b8c8';
   const limitTo = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,7 +20,10 @@ const Panels = (() => {
 .pw .bar .line{width:86%;height:20cqh;background:#0006;border-radius:99px;overflow:hidden;box-shadow:inset 0 1px 3px #000a}.pw .bar .line i{display:block;height:100%;width:100%;border-radius:99px;transform-origin:left;transform:scaleX(0)}.pw .bar>b{font-size:min(36cqh,16cqw);margin-bottom:7cqh}
 .pw .revcell{padding:.5% 0;overflow:visible}.pw .revcell .revs{width:100%;--rh:54cqh;--rf:min(27cqh,5cqw)}
 .pw svg{width:100%;height:100%;display:block}.pw .dial{padding:0;overflow:visible}.pw text{fill:#f3f6f9;text-anchor:middle;dominant-baseline:central;font-weight:600}.pw .soft{fill:#9fb0c1;font-weight:500}
-.pw .lamps{flex-direction:row;gap:0 3%}.pw .lamps svg{width:min(8.5cqw,74cqh);height:min(8.5cqw,74cqh);color:#3a4652;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pw .lamps{flex-direction:row;gap:0 1.6%}.pw .lamps svg{width:min(11cqw,92cqh);height:min(11cqw,92cqh);padding:min(2.3cqw,19cqh);border-radius:50%;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff1a;color:#6b7b8b;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pw .lamps svg.on{color:var(--c);background:color-mix(in srgb,var(--c) 20%,transparent);box-shadow:inset 0 0 0 1px var(--c),0 0 min(2cqw,16cqh) color-mix(in srgb,var(--c) 45%,transparent)}
+.pw .turn svg{width:min(88cqw,88cqh);height:min(88cqw,88cqh);overflow:visible;fill:#ffffff12;stroke:#6b7b8b;stroke-width:1.2;stroke-linejoin:round}.pw .turn.on svg{animation:pwblink .76s steps(1) infinite}
+@keyframes pwblink{0%{fill:${Green};stroke:${Green};filter:drop-shadow(0 0 3px ${Green})}50%{fill:#ffffff12;stroke:#6b7b8b;filter:none}}
 .revs{--rh:24px;--rf:18px;display:flex;gap:max(4px,1.4%);padding:0 1%}.revs>div{position:relative;min-width:0;padding-bottom:calc(var(--rf) + 5px);overflow:clip;overflow-clip-margin:12px;--c:${Low}}.revs>.z1{--c:${Green}}.revs>.z2{--c:${Yellow}}.revs>.z3{--c:${Red}}
 .revbar{display:flex;gap:max(2px,.12em);height:var(--rh);transform:skewX(-14deg)}.revbar i{flex:1;border-radius:2px;background:var(--c);opacity:.17}
 .revs span{position:absolute;bottom:0;transform:translateX(-50%);font:700 var(--rf)/1 Bahnschrift,'DIN Alternate',system-ui,sans-serif;color:var(--c)}.revs span.start{transform:none}.revs span.end{transform:none;right:0}`;
@@ -85,6 +88,8 @@ const Panels = (() => {
     water: heat('waterTemp', 40, 130, 30, 110), oil: heat('oilTemp', 40, 160, 40, 135), brakes: heat('brakeTemp', 0, 800, 400, 600),
     throttle: share('throttle'), brake: share('brake'),
     damage: { styles: ['num', 'bar'], n: 4, v: l => Math.max(...l.state.wear) * 100, text: v => v.toFixed(1), tone: v => v > 10 ? Yellow : '', scale: () => ({ min: 0, max: 100, colour: Yellow }) },
+    // The game tells that the indicator is switched on, the blinking is made here. Hazard lights are both of them.
+    turnLeft: { styles: ['turn'], on: l => l.state.leftBlinker || l.state.hazard, d: 'M11 3 2 12l9 9v-5.500h11v-7H11z' }, turnRight: { styles: ['turn'], on: l => l.state.rightBlinker || l.state.hazard, d: 'M13 3l9 9-9 9v-5.500H2v-7h11z' },
     lamps: { styles: ['lamps'] }
   };
   const Lamps = [
@@ -129,8 +134,9 @@ const Panels = (() => {
     if (it.s === 'lamps') {
       const all = Lamps.map(([, , d]) => { const s = svg('svg', { viewBox: '0 0 24 24' }); s.append(svg('path', { d })); return s; });
       cell.append(...all);
-      return { cell, live(l) { Lamps.forEach(([name, colour], i) => { all[i].style.color = l.state[name] ? colour : ''; }); } };
+      return { cell, live(l) { Lamps.forEach(([name, colour], i) => { all[i].style.setProperty('--c', colour); all[i].classList.toggle('on', !!l.state[name]); }); } };
     }
+    if (it.s === 'turn') { const a = svg('svg', { viewBox: '0 0 24 24' }); a.append(svg('path', { d: k.d })); cell.append(a); return { cell, live: l => cell.classList.toggle('on', !!k.on(l)) }; }
     if (it.s === 'bar' && it.t === 'rpm') { const r = RevBar(); cell.className = 'cell revcell'; cell.append(r.el); return { cell, live: l => r.update(l) }; }
     if (it.s === 'bar') {
       const fill = document.createElement('i'); cell.append(number, make('line', fill), under);
@@ -172,8 +178,8 @@ const Panels = (() => {
   const grid = (cols, list, top = 5) => items([['rpm', 'bar', 0, 0, 24, top], ...list.map((t, i) => { const rows = Math.ceil(list.length / cols), w = 24 / cols, y = r => top + Math.round((24 - top) * r / rows), r = Math.floor(i / cols); return [t, 'num', i % cols * w, y(r), w, y(r + 1) - y(r)]; })]);
   const Ready = {
     race: { wide: grid(3, ['speed', 'gear', 'delta', 'time', 'sector', 'lap']), tall: grid(2, ['speed', 'gear', 'delta', 'time', 'sector', 'lap'], 3) },
-    dials: { wide: items([['rpm', 'dial', 0, 1, 8, 19], ['speed', 'dial', 16, 1, 8, 19], ['delta', 'num', 8, 1, 8, 5], ['fuel', 'dial', 8, 6, 4, 9], ['water', 'dial', 12, 6, 4, 9], ['time', 'num', 8, 15, 8, 5], ['lamps', 'lamps', 5, 21, 14, 3]]),
-      tall: items([['rpm', 'dial', 0, 0, 24, 10], ['speed', 'dial', 0, 10, 12, 6], ['delta', 'num', 12, 10, 12, 3], ['time', 'num', 12, 13, 12, 3], ['fuel', 'dial', 0, 16, 8, 5], ['water', 'dial', 8, 16, 8, 5], ['oil', 'dial', 16, 16, 8, 5], ['lamps', 'lamps', 0, 21, 24, 3]]) },
+    dials: { wide: items([['rpm', 'dial', 0, 0, 8, 19], ['speed', 'dial', 16, 0, 8, 19], ['turnLeft', 'turn', 8, 1, 2, 4], ['delta', 'num', 10, 1, 4, 4], ['turnRight', 'turn', 14, 1, 2, 4], ['fuel', 'dial', 8, 5, 4, 9], ['water', 'dial', 12, 5, 4, 9], ['time', 'num', 8, 14, 8, 5], ['lamps', 'lamps', 3, 19, 18, 5]]),
+      tall: items([['turnLeft', 'turn', 0, 0, 4, 2], ['turnRight', 'turn', 20, 0, 4, 2], ['rpm', 'dial', 4, 0, 16, 9], ['speed', 'dial', 0, 9, 12, 6], ['delta', 'num', 12, 9, 12, 3], ['time', 'num', 12, 12, 12, 3], ['fuel', 'dial', 0, 15, 8, 5], ['water', 'dial', 8, 15, 8, 5], ['oil', 'dial', 16, 15, 8, 5], ['lamps', 'lamps', 0, 20, 24, 4]]) },
     revs: { wide: grid(2, ['gear', 'speed'], 6), tall: grid(1, ['gear', 'speed'], 3) },
     times: { wide: grid(2, ['delta', 'time', 'sector', 'left']), tall: grid(1, ['delta', 'time', 'sector', 'left'], 3) },
     car: { wide: grid(3, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed']), tall: grid(2, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed'], 3) }

@@ -584,7 +584,7 @@ void App::pushLive() {
                       {"oilPressure", s.oilPressure}, {"oilTemp", s.oilTemp}, {"waterTemp", s.waterTemp}, {"brakeTemp", s.brakeTemp},
                       {"airPressure", s.airPressure}, {"battery", s.battery}, {"gameMinutes", s.gameMinutes},
                       {"wear", {s.wearEngine, s.wearTransmission, s.wearCabin, s.wearChassis, s.wearWheels}},
-                      {"engineOn", !!s.engineOn}, {"parkingBrake", !!s.parkingBrake}, {"lowBeam", !!s.lowBeam}, {"highBeam", !!s.highBeam},
+                      {"engineOn", !!s.engineOn}, {"parkingBrake", !!s.parkingBrake}, {"lowBeam", !!s.lowBeam}, {"highBeam", !!s.highBeam}, {"leftBlinker", !!s.leftBlinker}, {"rightBlinker", !!s.rightBlinker},
                       {"hazard", !!s.hazard}, {"wipers", !!s.wipers}, {"fuelWarning", !!s.fuelWarning}, {"oilWarning", !!s.oilWarning},
                       {"waterWarning", !!s.waterWarning}, {"airWarning", !!s.airWarning}, {"batteryWarning", !!s.batteryWarning}};
         Json wheels = Json::array();

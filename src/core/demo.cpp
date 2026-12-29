@@ -171,6 +171,9 @@ Snapshot DemoDriver::snapshot() const {
     s.gameMinutes = 14 * 60 + 20;
     s.engineOn = s.electricOn = s.lowBeam = 1;
     s.brakeLight = brake_ > 0.05;
+    // Something for the lamps of the dashboard to show.
+    s.parkingBrake = v_ < 0.1; s.highBeam = v_ > 58;
+    s.leftBlinker = v_ > 1 && last_.steer > 0.09; s.rightBlinker = v_ > 1 && last_.steer < -0.09;
     s.wheelCount = 4;
     // Rear wheels spin under power at low speed, front ones slide under braking.
     const double spin = v_ > 0.1 ? 0.45 * throttle_ * std::max(0.0, 1 - v_ / 16) : 0, lock = 0.4 * std::max(0.0, brake_ - 0.35);
