@@ -5,6 +5,8 @@
 - Map: all roads of the game with its DLC, read from the game files. Routes and guiding use them, also where nobody has driven yet.
 - Map: cities come from the game files too. The real coasts and borders are gone, they did not match the game.
 - Money and level: text saves that game 1.62 encrypts can be changed.
+- Garage: brakes, dampers, anti-roll bars and tyres work in game 1.62, which keeps them in another file. New: tyre stiffness, flywheel inertia, cabin mass.
+- World of the game: buttons for traffic alone, for the stability of the car while driving, and to turn the console off.
 - Settings: "Install mods" puts the mod for car setups into the game ahead of time. Without setups it stays there empty.
 - Garage: files with long paths inside game and mod archives are found.
 

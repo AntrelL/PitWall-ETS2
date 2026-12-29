@@ -34,6 +34,10 @@ const std::vector<Field>& setupFields() {
         {"physics", "slip_longitudinal_factor", Field::Number, 0.001, 5},
         {"physics", "slip_lateral_factor", Field::Number, 0.001, 5},
         {"physics", "rain_braking_difficulty", Field::Number, 0, 1},
+        {"physics", "bristle_stiffness_longitudinal_factor", Field::Number, 0.05, 10},
+        {"physics", "bristle_stiffness_lateral_factor", Field::Number, 0.05, 10},
+        {"physics", "inertia_scaling_const", Field::Number, 0.05, 5},
+        {"physics", "cabin_mass", Field::Number, 50, 3000},
     };
     return fields;
 }
@@ -243,9 +247,14 @@ void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
             cars_[id] = std::move(c);
         }
 
-    static const std::string physics = "def/vehicle/physics2.sii";
-    Part p = part("physics", physics);
-    if (!p.readable && !game.empty()) if (const auto def = Archive::open(game / "def.scs")) if (const auto raw = def->read(physics); raw && sii::isText(*raw)) {
+    // The game reads one of these, depending on its version: 1.62 has physics.sii. Its own def.scs tells which.
+    std::string physics; std::optional<std::string> raw;
+    if (const auto def = game.empty() ? nullptr : Archive::open(game / "def.scs")) for (const char* f : {"def/vehicle/physics.sii", "def/vehicle/physics2.sii"})
+        if (physics.empty()) if ((raw = def->read(f)) && sii::isText(*raw)) physics = f;
+    Part p;
+    if (physics.empty()) { p = part("physics", physics = "def/vehicle/physics.sii"); if (!p.readable) p = part("physics", physics = "def/vehicle/physics2.sii"); }
+    else {                                                               // not the file of some car mod: that one belongs to another car and may be off
+        p.file = physics;
         p.readable = true; p.source = "def.scs"; p.values = readValues("physics", *raw); texts_[physics] = *raw;
     }
     if (p.readable) physics_ = std::move(p);

@@ -423,6 +423,11 @@ static void garage(const fs::path& dir) {
         const fs::path only = dir / "only";
         writeFileAtomic(only / Garage::kPackage, Garage::emptyPackage());
         const auto a = Archive::open(only / Garage::kPackage); CHECK(a && a->read("manifest.sii") && a->list("def").empty());
+        // Physics starts from the file of the game, not from the copy in a car mod.
+        const auto physics = [](const char* v) { return makeZip({{"def/vehicle/physics.sii", std::string("SiiNunit\n{\nphysics_data : .phdata\n{\n\tbrake_balance: ") + v + "\n}\n}\n"}}); };
+        writeFileAtomic(only / "car.scs", physics("9.0")); writeFileAtomic(dir / "game" / "def.scs", physics("1.1"));
+        Garage own; own.scan({only}, dir / "game");
+        CHECK(own.physics() && own.physics()->file == "def/vehicle/physics.sii" && own.physics()->values.at("brake_balance") == 1.1);
     }
     Garage g; g.scan({dir, dir / "missing"}, {});
     CHECK(g.cars().size() == 1 && g.cars().count("gt") && g.unreadable().size() == 1); if (!g.cars().count("gt")) return;

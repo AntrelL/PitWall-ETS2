@@ -5,7 +5,8 @@ const FieldInfo = {
   engine_brake: ['Торможение двигателем', '×', .1], differential_ratio: ['Главная передача', '', .05], stall_torque_ratio: ['Усиление гидротрансформатора', '×', .05], tank_size: ['Бак', 'л', 5],
   brake_torque_factor: ['Тормозное усилие', '×', .1], brake_balance: ['Баланс тормозов вперёд', '×', .05], damping_scaling_front_factor: ['Амортизаторы спереди', '×', .1], damping_scaling_rear_factor: ['Амортизаторы сзади', '×', .1],
   sway_bar_stiffness_factor: ['Жёсткость стабилизаторов', '×', .1], air_resistance: ['Сопротивление воздуха', '', .1], slip_longitudinal_factor: ['Продольное скольжение шин', '', .01], slip_lateral_factor: ['Боковое скольжение шин', '', .01],
-  rain_braking_difficulty: ['Снижение торможения в дождь', '', .05]
+  rain_braking_difficulty: ['Снижение торможения в дождь', '', .05], bristle_stiffness_longitudinal_factor: ['Жёсткость шин вдоль', '×', .1], bristle_stiffness_lateral_factor: ['Жёсткость шин вбок', '×', .1],
+  inertia_scaling_const: ['Инерция маховика', '×', .1], cabin_mass: ['Масса кабины', 'кг', 50]
 };
 const GarageState = { data: null, car: '', part: {}, take: { engine: true, transmission: true, chassis: false, physics: true } };          // kept while the user walks between the pages
 
@@ -140,7 +141,7 @@ function GarageView() {
           axles.length > 0 && h('div.field-row', {}, h('span', {}, 'Привод'), h('div.row.wrap', { style: 'grid-column:2/-1' }, axles.map((on, i) => h('label.check', {}, h('input', { type: 'checkbox', checked: on, disabled: locked, onchange: e => { const n = [...axles]; n[i] = e.target.checked; if (!n.some(Boolean)) { toast('Хотя бы одна ось должна быть ведущей', { error: true }); render(); return; } edit('chassis', 'powered_axle', n); } }), axle(i, axles.length))))),
           row('chassis', 'tank_size', locked)]),
         section('physics', 'Тормоза, подвеска, шины', () => !st.data.physics ? h('p.dim', {}, 'Общий файл физики не найден. Он появится, когда будет указана папка игры.')
-          : [h('p.dim', {}, 'Физика в игре одна на все машины. Действует настройка той машины, которую вы установили последней.'), ['brake_torque_factor', 'brake_balance', 'damping_scaling_front_factor', 'damping_scaling_rear_factor', 'sway_bar_stiffness_factor', 'slip_longitudinal_factor', 'slip_lateral_factor', 'air_resistance', 'rain_braking_difficulty'].map(k => row('physics', k, locked))]), presetsCard(), historyCard()));
+          : [h('p.dim', {}, 'Физика в игре одна на все машины. Действует настройка той машины, которую вы установили последней.'), ['brake_torque_factor', 'brake_balance', 'damping_scaling_front_factor', 'damping_scaling_rear_factor', 'sway_bar_stiffness_factor', 'slip_longitudinal_factor', 'slip_lateral_factor', 'bristle_stiffness_longitudinal_factor', 'bristle_stiffness_lateral_factor', 'air_resistance', 'inertia_scaling_const', 'cabin_mass', 'rain_braking_difficulty'].filter(k => k in st.data.physics.values).map(k => row('physics', k, locked))]), presetsCard(), historyCard()));
   }
 
   // ---- charts

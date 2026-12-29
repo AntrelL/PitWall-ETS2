@@ -982,7 +982,7 @@ Json App::call(const std::string& method, const Json& p) {
     }
     if (method == "game.command") {
         // Only known variables with numeric arguments may be typed into the console.
-        static const std::vector<std::string> allowed{"g_set_time", "g_set_weather", "g_traffic", "g_police", "g_fatigue", "g_fuel_simulation"};
+        static const std::vector<std::string> allowed{"g_set_time", "g_set_weather", "g_traffic", "g_police", "g_fatigue", "g_fuel_simulation", "g_truck_stability"};
         std::vector<std::string> out;
         for (const std::string c : p.at("commands")) {
             const std::string name = c.substr(0, c.find(' '));
@@ -1015,7 +1015,7 @@ Json App::call(const std::string& method, const Json& p) {
         const auto cfg = readFile(file);
         if (!cfg) throw std::runtime_error("Файл config.cfg не найден. Запустите игру один раз и закройте её");
         std::vector<std::pair<std::string, std::string>> vars;
-        if (p.value("console", false)) { vars.push_back({"g_console", "1"}); vars.push_back({"g_developer", "1"}); }
+        if (p.contains("console")) for (const char* v : {"g_console", "g_developer"}) vars.push_back({v, p["console"].get<bool>() ? "1" : "0"});
         if (p.value("textSaves", false)) vars.push_back({"g_save_format", "2"});
         std::error_code ec;
         fs::path backup = file; backup += ".pitwall.bak";

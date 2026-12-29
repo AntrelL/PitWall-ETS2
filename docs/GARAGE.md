@@ -69,7 +69,8 @@ when the calculation does not suit. `--demo` works with the demo data, `--data` 
 
 ## Physics
 
-`def/vehicle/physics2.sii` (brakes, dampers, anti-roll bars, tyre slip) is one file for all cars.
+`def/vehicle/physics.sii` (`physics2.sii` in some other versions of the game; brakes, dampers, anti-roll bars, tyre slip) is one file for all cars.
+Setups start from the file of the game itself. Some car mods bring their own copy and with it change every other car while they are on; "PitWall Setup" above them wins.
 The setup of the car installed last is in effect.
 
 ## What was checked

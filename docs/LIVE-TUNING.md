@@ -4,6 +4,9 @@ Status: **not implemented**, needs the installed game 1.62.4.2. This is what is 
 
 The obstacle: the SDK is read-only, and the game reads car parameters from mods when it starts.
 
+What works while driving since 2026-12-29: the stability (`g_truck_stability`, 0.5 is 100 % in the settings of the game) through the console, from "World of the game".
+To be confirmed in the game. `g_suspension_stiffness` is a variable of the same kind. The exe also contains the word `reload`; what it reloads is unknown.
+
 ## Options
 
 1. **Variants inside the mod.** Several engines, gearboxes and suspensions with different values in one mod.
