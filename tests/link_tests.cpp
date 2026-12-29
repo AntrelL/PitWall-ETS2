@@ -59,7 +59,7 @@ int main() {
         CHECK(send(s, junk.data(), int(junk.size()), 0) == int(junk.size()));
         CHECK(until([&] { pump(); return d.s == S::Closed; })); CHECK(d.in.empty()); closesocket(s);
     }
-    { uint16_t free; { TcpListener t(0, key, true); free = t.port(); } d = {}; e = {}; e.c = tcpConnect("127.0.0.1", free, key); CHECK(until([&] { e.step(); return e.s == S::Closed; }, 8000)); CHECK(e.c->error().starts_with("Гонщик не отвечает")); }
+    { uint16_t free; { TcpListener t(0, key, true); free = t.port(); } d = {}; e = {}; e.c = tcpConnect("127.0.0.1", free, key); CHECK(until([&] { e.step(); return e.s == S::Closed; }, 8000)); CHECK(e.c->error().starts_with("Пилот не отвечает")); }
     CHECK(!thrown([&] { TcpListener again(l.port(), key, true); }).empty());
 
     const Invite i = parseInvite("  192.168.0.5:5000\n abcd-efgh-jklm "); CHECK(i.ip == "192.168.0.5" && i.port == 5000 && i.key == "ABCD-EFGH-JKLM");

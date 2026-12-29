@@ -80,11 +80,11 @@ async function selftest(part) {
       for (; clock < 8.2; clock += .045) Radio.countdown(clock < 2 ? { phase: 'staged', countdown: { light: 2 - clock } } : clock < 8 ? { phase: 'lights', countdown: { light: 2 - clock, go: 8 - clock } } : { phase: 'running' });
       Radio.tone = tone; S.link = link; const due = [[440, 1], [620, 2], [620, 3], [620, 4], [620, 5], [620, 6], [1000, 8]];
       check('start signals on time', beeps.length === 7 && beeps.every((b, i) => b[0] === due[i][0] && Math.abs(b[1] - due[i][1]) < .03), beeps);
-      for (const from of ['engineer', 'driver']) await rpc('pit.message', { text: 'Бокс', from }); check('both sides write into the log', await until(() => S.log.some(e => e.text === 'Инженер: Бокс') && S.log.some(e => e.text === 'Гонщик: Бокс'), 1500), S.log.slice(0, 3));
+      for (const from of ['engineer', 'driver']) await rpc('pit.message', { text: 'Бокс', from }); check('both sides write into the log', await until(() => S.log.some(e => e.text === 'Инженер: Бокс') && S.log.some(e => e.text === 'Пилот: Бокс'), 1500), S.log.slice(0, 3));
       const gain = v => { S.ui.volume = v; return loudness(); }, loud0 = S.ui.volume; check('master volume', gain(0) === 0 && gain(1) === 1 && Math.abs(gain(.5) - .25) < 1e-9 && !radioSet().voice); S.ui.volume = loud0; go('race'); $('.volumebox button').click(); check('volume panel opens', !$('.volume').hidden && !overflow().length, overflow()); await shot('volume'); $('.volumebox button').click(); go('radio');
       check('zones set by car.exe arrive', await until(() => S.live.state.revZones.join() === '3100,5200,7100', 6000), S.live.state.revZones);
       // The driver's mode of the program.
-      go('settings'); await sleep(200); click('Гонщик'); check('driver screen', await until(() => S.viewName === 'driver' && document.querySelectorAll('nav button').length === 5, 1500)); await sleep(300); check('driver overflow', !overflow().length, overflow()); await shot('driver');
+      go('settings'); await sleep(200); click('Пилот'); check('driver screen', await until(() => S.viewName === 'driver' && document.querySelectorAll('nav button').length === 5, 1500)); await sleep(300); check('driver overflow', !overflow().length, overflow()); await shot('driver');
       go('settings'); await sleep(200); click('Инженер'); check('engineer again', await until(() => document.querySelectorAll('nav button').length === 10, 1500), document.querySelectorAll('nav button').length); go('radio'); await sleep(200);
       click('Выключить'); check('turns off', await until(() => Radio.state === 'off' && !Radio.stream, 1000));
     }
@@ -168,13 +168,13 @@ async function selftest(part) {
       const timer = setInterval(count, 4); at = performance.now(); const full = await rpc('runs.get', { id: S.runs[0].id }); await sleep(2000); clearInterval(timer);
       check('live data keeps coming', frames > 25 && gap < 400, { frames, gap }); check('run received', full.trace.t.length > 1000, full.trace.t.length);
       if (S.hudAvailable) await rpc('pit.hud', { on: true }); await rpc('pit.message', { text: 'Бокс' }); check('message in the log', await until(() => S.log.some(e => e.text.includes('Бокс')), 1500)); await rpc('pit.hud', { on: false });
-      for (const [m, p] of [['saves.list', {}], ['game.setPath', { path: 'C:\\' }], ['garage.addFolder', {}], ['demo.set', { on: false }]]) { let e = ''; try { await rpc(m, p); } catch (x) { e = x.message; } check(m + ' refused', e === 'Это можно сделать только на компьютере гонщика', e); }
+      for (const [m, p] of [['saves.list', {}], ['game.setPath', { path: 'C:\\' }], ['garage.addFolder', {}], ['demo.set', { on: false }]]) { let e = ''; try { await rpc(m, p); } catch (x) { e = x.message; } check(m + ' refused', e === 'Это можно сделать только на компьютере пилота', e); }
       go('garage'); check('garage of the driver', await until(() => GarageState.data && GarageState.data.cars.length === 1, 3000)); await shot('garage');
       const t = await rpc('tracks.save', { track: { ...structuredClone(ring), id: '', name: 'От инженера' } }); check('track saved at the driver', t.tracks.some(x => x.name === 'От инженера')); await rpc('tracks.delete', { id: t.id });
       go('settings'); await sleep(400); check('settings overflow', !overflow().length, overflow()); await shot('settings');
       const invite = S.link.invite; await rpc('link.connect', { invite: invite.replace('TEST-TEST-TEST', 'TEST-TEST-TESS') });
       check('wrong key', await until(() => S.link.error === 'Неверный ключ', 6000) && !S.link.ready, S.link); check('shown as offline', await until(() => S.live && S.live.connection === 'offline', 1000));
-      let e = ''; try { await rpc('race.arm'); } catch (x) { e = x.message; } check('no driver, no start', e === 'Нет связи с гонщиком', e);
+      let e = ''; try { await rpc('race.arm'); } catch (x) { e = x.message; } check('no driver, no start', e === 'Нет связи с пилотом', e);
       await rpc('link.connect', { invite }); check('connected again', await until(() => S.link.ready && S.live && S.live.connection === 'live' && S.runs.length >= 6, 8000), S.link);
       await rpc('link.listen', { mode: 'off' }); check('disconnected', await until(() => !S.link.remote && S.live && S.live.connection !== 'live', 3000), S.link);
     }
@@ -218,7 +218,7 @@ async function selftest(part) {
       loadLayers({ marks: false, roads: false }); check('layers of older versions', !MapLayers.pit && !MapLayers.plain && !MapLayers.roads && MapLayers.gates); loadLayers(kept1);
       tile('Питы').click(); await sleep(200); check('and shown again', markShown({ kind: 'pit' })); $('.layerbtn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); check('Escape closes the panel', $('.layerpanel').classList.contains('hidden'));
       // Name and colour of the driver, the azimuth agrees with the way the car really moves.
-      const name = $('input[aria-label="Имя гонщика"]'); name.value = 'Антон'; name.dispatchEvent(new Event('change')); await sleep(150); $('.swatches button[aria-label="Оранжевый"]').click(); await sleep(200);
+      const name = $('input[aria-label="Имя пилота"]'); name.value = 'Антон'; name.dispatchEvent(new Event('change')); await sleep(150); $('.swatches button[aria-label="Оранжевый"]').click(); await sleep(200);
       const kept0 = (await rpc('state')).ui.drivers; check('driver named and coloured', kept0.length === 1 && kept0[0].name === 'Антон' && kept0[0].color === '#ff9447' && driversNow()[0].color === '#ff9447', kept0);
       await until(() => S.live.car.speed > 15, 20000); const from = { ...S.live.car }; await until(() => Math.hypot(S.live.car.x - from.x, S.live.car.z - from.z) > 4, 3000); const to = S.live.car, way = (Math.atan2(to.x - from.x, from.z - to.z) * 180 / Math.PI + 360) % 360, off = Math.abs((azimuth(to.h) - way + 540) % 360 - 180);
       check('compass shows the direction of travel', off < 15, [azimuth(to.h), way]); check('map overflow', !overflow().length, overflow()); await shot('compass');

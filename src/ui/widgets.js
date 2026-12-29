@@ -74,17 +74,25 @@ function percent(key, v, t = performance.now() / 1000) {
   return m.shown;
 }
 
-// Rev counter made of lamps: white, then the working range, time to shift, danger. Every car has its own zones.
+// Rev counter like a real one: thin divisions, a scale in thousands, the zones of the car always visible and bright where the revs have come.
 const zoneOf = (rpm, z) => rpm >= z[2] ? 'red' : rpm >= z[1] ? 'yellow' : rpm >= z[0] ? 'green' : '';
 const zonesOf = s => s.revZones && s.revZones.length === 3 ? s.revZones : [.6, .92, .97].map(k => k * s.rpmLimit);
-function RevBar(n = 28) {
-  const lamps = Array.from({ length: n }, (_, i) => h('i')), el = h('div.revs', {}, lamps);
+function RevBar() {
+  const rest = h('i.rest'), lit = h('i.lit'), scale = h('div.revscale'), el = h('div.revs', {}, h('div.revbar', {}, rest, lit), scale);
   let was = -1, painted = '';
+  const bands = (z, limit, colors) => { const at = [0, ...z.map(v => clamp(v / limit, 0, 1) * 100), 100]; return 'linear-gradient(90deg,' + colors.map((c, i) => `${c} ${at[i].toFixed(2)}% ${at[i + 1].toFixed(2)}%`).join() + ')'; };
   return { el, update(l) {
     const limit = l.state.rpmLimit, z = zonesOf(l.state), key = limit + ':' + z;
-    if (key !== painted) { painted = key; was = -1; lamps.forEach((e, i) => { e.className = (zoneOf((i + .5) / n * limit, z) || ' ')[0].trim(); }); }
-    const on = limit ? Math.round(clamp(l.car.rpm / limit, 0, 1) * n) : 0;
-    if (on !== was) { was = on; lamps.forEach((e, i) => e.classList.toggle('on', i < on)); }
+    if (key !== painted) {
+      painted = key; was = -1;
+      rest.style.background = limit ? bands(z, limit, ['#232b34', '#1c4a35', '#544519', '#5a2524']) : '#232b34';
+      lit.style.background = limit ? bands(z, limit, ['#93a2b2', TIMING.green, TIMING.yellow, TIMING.red]) : 'none';
+      const step = [250, 500, 1000, 2000, 5000].find(s => limit / s <= 10) || 10000, marks = [];
+      for (let v = 0; limit && v <= limit; v += step) marks.push(h('span', { style: `left:${v / limit * 100}%` }, String(v / 1000)));
+      fill(scale, marks);
+    }
+    const on = limit ? Math.round(clamp(l.car.rpm / limit, 0, 1) * 1000) / 10 : 0;
+    if (on !== was) { was = on; lit.style.clipPath = `inset(0 ${100 - on}% 0 0)`; }
   } };
 }
 

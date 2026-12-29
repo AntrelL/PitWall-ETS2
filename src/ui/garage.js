@@ -78,7 +78,7 @@ function GarageView() {
     if (kind !== 'physics' && p && !p.readable) return h('div.card', {}, head, h('p.dim', {}, 'Автор мода закодировал этот файл, а открытой копии рядом нет. Изменить его нельзя.'));
     return h('div.card', {}, head, body());
   }
-  const PartNames = { engine: 'Двигатель', transmission: 'Коробка передач', chassis: 'Шасси', physics: 'Тормоза, подвеска, шины' }, Authors = { engineer: 'Инженер', driver: 'Гонщик', 'car.exe': 'car.exe' };
+  const PartNames = { engine: 'Двигатель', transmission: 'Коробка передач', chassis: 'Шасси', physics: 'Тормоза, подвеска, шины' }, Authors = { engineer: 'Инженер', driver: 'Пилот', 'car.exe': 'car.exe' };
   const fieldName = key => L(key === 'ratios_forward' ? 'Передачи' : key === 'torque_curve' ? 'Кривая момента' : key === 'kerb_weight' ? 'Масса' : key === 'powered_axle' ? 'Привод' : (FieldInfo[key] || [key])[0]);
   // Setups without a car: kept under a name and taken over by any other car, whole or in parts.
   function presetsCard() {
@@ -107,7 +107,7 @@ function GarageView() {
   function zonesCard() {
     const { own, auto, now } = zones(), limit = Math.max(value('engine', 'rpm_limit') || 0, now[2] ? now[2] / .97 : 0);
     const put = z => { const n = structuredClone(stored()); if (z) n.zones = z; else delete n.zones; return store(n).then(render); };
-    if (!now.length) return h('div.card', {}, h('h2', {}, 'Зоны оборотов'), h('p.dim', {}, 'Предел оборотов этой машины станет известен, когда гонщик сядет в неё.'));
+    if (!now.length) return h('div.card', {}, h('h2', {}, 'Зоны оборотов'), h('p.dim', {}, 'Предел оборотов этой машины станет известен, когда пилот сядет в неё.'));
     const edges = [0, ...now, limit], colors = ['', TIMING.green, TIMING.yellow, TIMING.red];
     return h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Зоны оборотов'), h('span.dim', {}, own ? 'свои' : 'рассчитаны')),
       h('div.zones', {}, colors.map((c, i) => h('i', { style: `flex:${Math.max(0, edges[i + 1] - edges[i])};${c && 'background:' + c}` }))),
@@ -181,7 +181,7 @@ function GarageView() {
       let from = 0;
       ratios.forEach((r, i) => { const v = topSpeed(r, diff, limit), start = i ? limit * r / ratios[i - 1] : 0; q.strokeStyle = i % 2 ? '#5fb3ff' : '#eef1f4'; q.lineWidth = 2; q.beginPath(); q.moveTo(X(from), Y(start)); q.lineTo(X(v), Y(limit)); if (i + 1 < ratios.length) q.lineTo(X(v), Y(limit * ratios[i + 1] / r)); q.stroke(); from = v; });
     }
-    setText(gearNote, wheel()[1] ? 'Скорость в км/ч на пределе оборотов, без учёта сопротивления воздуха.' : 'Скорость в км/ч примерная: размер колёс станет известен, когда гонщик сядет в эту машину.');
+    setText(gearNote, wheel()[1] ? 'Скорость в км/ч на пределе оборотов, без учёта сопротивления воздуха.' : 'Скорость в км/ч примерная: размер колёс станет известен, когда пилот сядет в эту машину.');
   }
   const near = e => { if (!plot || !setup()) return -1; let best = -1, d = 14; plot.pts.forEach((p, i) => { const k = Math.hypot(plot.X(p[0]) - e.offsetX, plot.Y(p[1] * plot.T / plot.topT) - e.offsetY); if (k < d) { d = k; best = i; } }); return best; };
   power.addEventListener('pointerdown', e => { grab = near(e); if (grab >= 0) power.setPointerCapture(e.pointerId); });
@@ -210,7 +210,7 @@ function GarageView() {
     if (!d) { fill(main, h('div.empty', {}, 'Чтение модов…')); return; }
     if (!car()) st.car = (d.cars.find(c => c.id === current()) || d.cars[0] || {}).id || '';
     const now = current(), found = d.cars.some(c => c.id === now);
-    fill(list, now && !found && h('div.pad.dim', {}, 'Гонщик сейчас в машине ', h('b', { style: 'color:var(--ink)' }, S.live.state.vehicle), '. Её мода в папках нет.'),
+    fill(list, now && !found && h('div.pad.dim', {}, 'Пилот сейчас в машине ', h('b', { style: 'color:var(--ink)' }, S.live.state.vehicle), '. Её мода в папках нет.'),
       d.cars.map(c => h('button.item.caritem', { 'aria-current': String(c.id === st.car), onclick: () => { st.car = c.id; render(); } }, c.icon ? h('img', { src: c.icon, alt: '' }) : null, h('span', {}, h('b', {}, c.name), c.id === now && h('span.now', {}, 'Сейчас за рулём')))));
     fill(foot, h('div.row.wrap', {}, h('button', { onclick: act(async () => { st.data = await rpc('garage.scan'); render(); toast('Машин найдено: ' + st.data.cars.length); }) }, 'Обновить список'), !S.demo && !S.link.remote && h('button', { onclick: act(async () => { st.data = await rpc('garage.addFolder'); render(); }) }, 'Добавить папку')),
       d.folders.map(f => h('div.folder', {}, h('span.dim.ell', { title: f.path }, f.own ? (f.exists ? 'Папка модов игры' : 'Папки модов игры ещё нет') : f.path), !f.own && !S.link.remote && h('button.quiet.icon', { 'aria-label': 'Убрать папку', onclick: act(async () => { st.data = await rpc('garage.removeFolder', { path: f.path }); render(); }) }, '×'))),

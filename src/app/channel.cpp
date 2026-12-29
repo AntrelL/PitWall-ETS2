@@ -106,7 +106,7 @@ public:
             receive(in);
             if (state_ != State::Closed) flush();
         } catch (const std::exception&) { close("Ошибка шифрования связи"); }
-        if (state_ == State::Connecting && Clock::now() - began_ > kHandshakeTime) close("Гонщик не отвечает");
+        if (state_ == State::Connecting && Clock::now() - began_ > kHandshakeTime) close("Пилот не отвечает");
         if (state_ == State::Ready && Clock::now() - heard_ > (proven_ ? kSilence : kHandshakeTime)) close("Связь пропала");
         return state_;
     }
@@ -128,9 +128,9 @@ private:
         if (pollSocket(p) > 0) {
             int failed = 0; socklen_t n = sizeof failed;
             getsockopt(socket_, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&failed), &n);
-            if (failed || (p.revents & (POLLERR | POLLHUP))) { close("Гонщик не отвечает: проверьте адрес и что доступ включён"); return false; }
+            if (failed || (p.revents & (POLLERR | POLLHUP))) { close("Пилот не отвечает: проверьте адрес и что доступ включён"); return false; }
             connected_ = true;
-        } else if (Clock::now() - began_ > kHandshakeTime) close("Гонщик не отвечает: проверьте адрес и что доступ включён");
+        } else if (Clock::now() - began_ > kHandshakeTime) close("Пилот не отвечает: проверьте адрес и что доступ включён");
         return connected_;
     }
     void receive(std::vector<std::string>& in) {

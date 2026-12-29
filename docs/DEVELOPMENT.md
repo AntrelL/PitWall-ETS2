@@ -50,6 +50,7 @@ Use the same word for the same thing in the interface, messages and documents.
 | Angle between the nose of the car and its movement | Slide | Скольжение |
 | None of the three | No slip | Без скольжения |
 | Pedal and its position | Clutch | Сцепление. Never for tyre grip |
+| The person in the car | Driver | Пилот, not гонщик |
 | One timed drive | Run | Заезд |
 | Aborted run | DNF | Сход |
 | Part of a lap between two lines | Sector | Сектор, plural секторы |

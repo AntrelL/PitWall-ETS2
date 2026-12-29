@@ -164,7 +164,7 @@ void App::vehicleChanged() {
     if (name != vehicleName_) {
         vehicleName_ = std::move(name);
         engine_.setVehicle(vehicleName_);
-        send("race", {{"type", "info"}, {"text", "Гонщик в машине: " + vehicleName_}});
+        send("race", {{"type", "info"}, {"text", "Пилот в машине: " + vehicleName_}});
     }
     comparison_ = garage_->compare(fitted_, activeValues(setups_, fitted_.id));
     revZones_ = zonesNow();
@@ -447,7 +447,7 @@ void App::tick(double seconds) {
     }
     if ((sinceFlush_ += seconds) > 10) { sinceFlush_ = 0; roads_->flush(); }
     if (target_ && connection_ == Connection::Live && length(*target_ - Vec2{car_.x, car_.z}) < 30) {
-        send("race", {{"type", "info"}, {"text", "Гонщик на месте: " + targetName_}});
+        send("race", {{"type", "info"}, {"text", "Пилот на месте: " + targetName_}});
         setTarget(std::nullopt, "");
     }
     guideStep(seconds);
@@ -543,10 +543,10 @@ void App::onMessage(int window, const std::string& text) {
         id = m.at("id");
         const std::string method = m.at("method");
         const Json p = m.value("params", Json::object());
-        if (window >= Link::kStep && !allowedRemotely(method)) throw std::runtime_error("Это можно сделать только на компьютере гонщика");
+        if (window >= Link::kStep && !allowedRemotely(method)) throw std::runtime_error("Это можно сделать только на компьютере пилота");
         if (window < Link::kStep && link_.remote() && !ownBusiness(method)) {
             if (link_.ready()) { link_.request(window, id, method, p, text); return; }
-            if (!worksOffline(method)) throw std::runtime_error("Нет связи с гонщиком");
+            if (!worksOffline(method)) throw std::runtime_error("Нет связи с пилотом");
         }
         if (method == "runs.get") {          // stored text goes through as is: traces are large
             const auto run = store_->loadRunText(p.at("id"));
@@ -793,7 +793,7 @@ Json App::call(const std::string& method, const Json& p) {
     // ---- pit
     if (method == "pit.message") {
         const std::string text = p.at("text").get<std::string>().substr(0, 400);
-        if (p.value("from", "") == "driver") { send("race", {{"type", "pit"}, {"text", "Гонщик: " + text}}); return true; }
+        if (p.value("from", "") == "driver") { send("race", {{"type", "pit"}, {"text", "Пилот: " + text}}); return true; }
         if (hud_.enabled()) hud_.message(p.at("text"), std::clamp(p.value("seconds", 6.0), 1.0, 60.0));
         send("race", {{"type", "pit"}, {"text", "Инженер: " + text}, {"say", text}});
         return true;
@@ -893,7 +893,7 @@ Json App::call(const std::string& method, const Json& p) {
     }
 
     // ---- misc
-    if (method == "demo.set" && link_.remote()) throw std::runtime_error("Это можно сделать только на компьютере гонщика");
+    if (method == "demo.set" && link_.remote()) throw std::runtime_error("Это можно сделать только на компьютере пилота");
     if (method == "demo.set") { const bool on = p.at("on"); config_["demo"] = on; openLibrary(on); return state(); }
     if (method == "roads.clear") { roads_->clear(); return true; }
     if (method == "roads.route") {                             // the way through the points along known roads

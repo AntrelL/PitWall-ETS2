@@ -1,6 +1,6 @@
 // ---- telemetry board: everything about the car at a glance, meant for the second screen ------------
 function BoardView() {
-  const clock = Clock(), sectors = SectorBar(), revs = RevBar(36), chart = RollChart(), gm = GMeter(), car = CarStatus(), records = Records();
+  const clock = Clock(), sectors = SectorBar(), revs = RevBar(), chart = RollChart(), gm = GMeter(), car = CarStatus(), records = Records();
   const speed = h('div.big', {}, '0'), gear = h('div.gear', {}, 'N'), rpm = h('b.num'), vehicle = h('span.dim.ell'), limit = h('div.dim');
   const head = h('tr'), rows = h('tbody');
   const el = h('div.board', {},

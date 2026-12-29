@@ -57,7 +57,7 @@ void Link::pollDriver() {
             int window; std::string body;
             if (!c.welcome) {
                 if (m == std::string("H") + PITWALL_VERSION) { c.welcome = true; changed_ = true; c.channel->send("W"); }
-                else c.channel->send(std::string("WУ гонщика версия ") + PITWALL_VERSION + ", у вас другая. Обновите PitWall на обоих компьютерах");
+                else c.channel->send(std::string("WУ пилота версия ") + PITWALL_VERSION + ", у вас другая. Обновите PitWall на обоих компьютерах");
             } else if (m.starts_with("P")) c.channel->send(m);
             else if (m.starts_with("C") && split(m, window, body)) onRequest(c.base + window, body);
             if (!listener_) return;                       // the request has switched the access off
@@ -83,7 +83,7 @@ void Link::lost(const std::string& why) {
     if (!why.empty()) error_ = why;
     changed_ = true;
     const auto waiting = std::move(waiting_); waiting_.clear();
-    for (const auto& [key, w] : waiting) onAnswer(key.first, w.method, w.params, "{\"id\":" + key.second + ",\"error\":\"Связь с гонщиком пропала\"}");
+    for (const auto& [key, w] : waiting) onAnswer(key.first, w.method, w.params, "{\"id\":" + key.second + ",\"error\":\"Связь с пилотом пропала\"}");
     if (was) onLink(false);
 }
 void Link::request(int window, const Json& id, const std::string& method, const Json& params, const std::string& t) {
@@ -121,7 +121,7 @@ void Link::pollEngineer() {
         }
         if (!channel_) return;                            // a handler has disconnected
     }
-    if (state == Channel::State::Closed) { lost(why.empty() ? "Гонщик закрыл PitWall или выключил доступ" : why); return; }
+    if (state == Channel::State::Closed) { lost(why.empty() ? "Пилот закрыл PitWall или выключил доступ" : why); return; }
     if (welcomed_ && Clock::now() > ping_) { ping_ = Clock::now() + std::chrono::seconds(2); channel_->send("P" + std::to_string(now())); }
 }
 

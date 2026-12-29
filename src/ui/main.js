@@ -1,5 +1,5 @@
 // ---- shell -------------------------------------------------------------------------------------
-const Views = { driver: ['Гонщик', DriverView], race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], team: ['Команда', TeamView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], radio: ['Рация', RadioView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
+const Views = { driver: ['Пилот', DriverView], race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], team: ['Команда', TeamView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], radio: ['Рация', RadioView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
 // The driver sees only what is useful at the wheel, the engineer everything else.
 const shownViews = () => Object.keys(Views).filter(k => Views[k][0] && (S.ui && S.ui.role === 'driver' ? ['driver', 'race', 'map', 'radio', 'settings'].includes(k) : k !== 'driver'));
 S.log = [];
@@ -26,8 +26,8 @@ on('notice', n => toast(n.text));
 function showLink(l) {
   const was = S.link; S.link = l;
   linkBadge.classList.toggle('hidden', !(l.remote || l.engineers && l.engineers.length));
-  setText(linkBadge, l.remote ? (l.ready && l.delay >= 0 ? 'Гонщик, ' + l.delay + ' мс' : 'Гонщик') : 'Инженер на связи');
-  if (was && was.remote && l.remote && was.ready && !l.ready) toast(l.error || 'Связь с гонщиком пропала', { error: true });
+  setText(linkBadge, l.remote ? (l.ready && l.delay >= 0 ? 'Пилот, ' + l.delay + ' мс' : 'Пилот') : 'Инженер на связи');
+  if (was && was.remote && l.remote && was.ready && !l.ready) toast(l.error || 'Связь с пилотом пропала', { error: true });
   const quick = was && was.remote === l.remote && was.ready === l.ready && was.error === l.error && l.remote;   // only the delay has changed
   if ((S.viewName === 'settings' || S.viewName === 'driver') && !quick) S.view.refresh();
 }
@@ -78,7 +78,7 @@ on('live', l => {
     S.hist.push({ t, v: Math.abs(kmh(c.speed)), rpm: c.rpm, limit: l.state.rpmLimit, thr: c.throttle, brk: c.brake, clu: c.clutch, slip: c.slip || 0, gear: c.gear, steer: c.steer, gx: -a[0] / 9.81, gz: a[2] / 9.81 * -1 });
     while (S.hist[0].t < t - HISTORY - 1) S.hist.shift();
   }
-  connEl.className = 'conn ' + l.connection; setText(connEl.lastChild, S.link && S.link.remote && !S.link.ready ? 'Нет связи с гонщиком' : names[l.connection]);
+  connEl.className = 'conn ' + l.connection; setText(connEl.lastChild, S.link && S.link.remote && !S.link.ready ? 'Нет связи с пилотом' : names[l.connection]);
   if (S.view) S.view.live(l);
 });
 on('guide', d => { S.guide = d.path; if (S.view && S.view.map) S.view.map.dirty = true; });

@@ -369,7 +369,7 @@ void RaceEngine::updateRoute(const MotionSample& s) {
     routePos_ = pos;
     routeOffset_ = offset;
     if (!offRoute_ && offset > kOffRoute) { offRoute_ = true; ++excursions_; emit("warning", "Съезд с трассы"); }
-    else if (offRoute_ && offset < kBackOnRoute) { offRoute_ = false; emit("info", "Гонщик вернулся на трассу"); }
+    else if (offRoute_ && offset < kBackOnRoute) { offRoute_ = false; emit("info", "Пилот вернулся на трассу"); }
     guide_ = routeAt(offRoute_ ? pos : pos + std::max(30.0, s.speed * 1.5));
 }
 
