@@ -39,7 +39,7 @@ A panel is a window of any size with only the instruments you want. "Settings" â
 3. An instrument can be a number, a bar or a dial: select it and choose. "Lamps" are lights, hazard, handbrake and warnings of the car; the indicators are separate arrows.
 4. Set the size in pixels, or take the size of a connected phone.
 
-5. Choose the look: modern, or classic with chrome, wood and needles of the sixties. It changes the whole panel, whatever is on it.
+5. Choose the look: modern, or classic: a painted metal dashboard, chrome and plain needles, no digits in the instruments. It changes the whole panel, whatever is on it.
 
 **Share.** "To file" and "As text" give the panel to somebody else, "From file" and "From text" add it. The text is one line and fits into a chat.
 
@@ -170,8 +170,9 @@ Events of the race and short lines typed by the engineer or the driver, the same
 ## Race
 
 The corner of the map shows the time of day on this computer and in the game. 24 or 12 hours: "Settings" â†’ "Clock".
-Under the gear and the speed are the lamps of the car: indicators, low and high beam, hazard lights, parking brake and warnings.
-On the drawing of the car the solid arrow is the G-force, where the driver is pushed to; the dashed line is the angle of the drift.
+Under the gear and the speed are the lamps of the car: lights and indicators, below them the parking brake and warnings. Low beam is green and
+high beam is blue, as in real cars. The round instrument shows the G-force, where the driver is pushed to, with the way of the last two seconds;
+the rings are 0.5 and 1 g. The dashed line on the drawing of the car is the angle of the drift.
 
 1. Choose the track at the top right and press "Wait for start".
 2. The driver follows the hints to the start. **Standing** start: stop straight in the grid slot. The drawing on the

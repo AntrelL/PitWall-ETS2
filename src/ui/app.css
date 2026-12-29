@@ -122,7 +122,7 @@ nav button[data-radio=rx]::after,nav button[data-radio=tx]::after,nav button[dat
 .log div{display:flex;gap:10px}.log .num{color:var(--faint)}
 .log div.new{animation:line .25s var(--ease)}@keyframes line{from{opacity:0;transform:translateY(-6px)}}
 .log .l-pit{color:var(--blue)}.log .l-warning{color:var(--yellow)} .log .l-finish{color:var(--ink);font-weight:600}
-.telemetry{grid-column:1/-1;border-top:1px solid var(--line);display:grid;grid-template-columns:auto minmax(240px,1fr) auto;min-height:150px}
+.telemetry{grid-column:1/-1;border-top:1px solid var(--line);display:grid;grid-template-columns:auto minmax(240px,1fr) auto auto;min-height:150px}
 .telemetry>div{padding:14px 20px;border-right:1px solid var(--line);min-width:0;display:flex;flex-direction:column;gap:9px;justify-content:center}
 .telemetry>div:last-child{border:0}
 .t-speed{display:flex;flex-direction:row;align-items:center;gap:16px;justify-content:flex-start}
@@ -267,5 +267,6 @@ dialog[open]{opacity:1;transform:none}dialog[open]::backdrop{opacity:1}
 .p-box.bad{border-color:var(--red)!important;background:#ff544933}.p-box i{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;border-right:3px solid var(--blue);border-bottom:3px solid var(--blue);border-radius:0 0 6px;opacity:0}.p-box.on i,.p-box:hover i{opacity:1}.p-sel{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line2);border-radius:6px}
 .panelwindow{height:100%;background:#000}.alone #top,.alone #toasts{display:none}
 .daytime{position:absolute;left:58px;top:12px;height:38px;padding:0 12px;display:flex;align-items:center;gap:10px;background:rgba(22,26,32,.94);border:1px solid var(--line2);border-radius:5px;white-space:nowrap}.daytime b{font-size:20px;line-height:1}.daytime span:empty{display:none}
-.lamprow{display:flex;justify-content:space-between;gap:2px}.lamprow i{flex:0 1 22px;min-width:0;color:#4a5562}.lamprow svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.lamprow .on{color:var(--c)}
+.forcebox canvas{display:block;width:112px;height:104px}.telemetry>.forcebox{gap:4px}
+.lamprow{display:grid;grid-template-columns:repeat(5,24px);justify-content:center;gap:6px 14px}.lamprow i{color:#4a5562}.lamprow svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.lamprow .on{color:var(--c)}
 .lamprow .blink svg{fill:currentColor;stroke:none}.lamprow .blink.on{animation:lampblink .7s steps(1) infinite}@keyframes lampblink{50%{color:#4a5562}}

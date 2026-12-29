@@ -37,7 +37,7 @@ function PanelsView() {
   const styles = { num: 'Число', bar: 'Полоса', dial: 'Стрелка', lamps: 'Лампы', turn: 'Поворотник', circle: 'Круг перегрузки' };
   function add(from) {
     const [kind, turn] = from.split('.'), tall = turn === 'tall', id = newPanelId();
-    panelSide().panels.push({ id, look: kind && Panels.Ready[kind].look || 'modern', name: L(kind ? ScreenLayouts.find(l => l[0] === kind)[1] : 'Моя панель'), w: tall ? 480 : 960, h: tall ? 960 : 480, items: kind ? structuredClone(Panels.Ready[kind][turn]) : [] });
+    panelSide().panels.push({ id, look: kind && Panels.Ready[kind].look || 'modern', name: L(kind ? ScreenLayouts.find(l => l[0] === kind)[1] : 'Моя панель'), w: tall ? 540 : 1200, h: tall ? 1200 : 540, items: kind ? structuredClone(Panels.Ready[kind][turn]) : [] });
     Panel.id = id; Panel.pick = -1; storePanels(); render();
   }
   function take(p, side = Panel.side) { (side === 'driver' ? S.driverPanels : S).panels.push(p); storePanels(side); if (side === Panel.side) { Panel.id = p.id; Panel.pick = -1; } render(); }
@@ -102,7 +102,7 @@ function PanelsView() {
     fill(props, !p ? h('p.dim', {}, 'Создайте панель по образцу или пустую.') : [
       h('input', { 'aria-label': 'Название', value: p.name, onchange: e => { p.name = e.target.value.trim().slice(0, 60) || p.name; storePanels(); render(true); } }),
       h('div.row', {}, [['w', 'Ширина'], ['h', 'Высота']].map(([k, n]) => h('input', { type: 'number', min: 160, max: 7680, 'aria-label': n, title: n, value: p[k], onchange: e => { p[k] = Math.round(clamp(+e.target.value || p[k], 160, 7680)); changed(); render(true); } })), h('button', { title: 'Повернуть', 'aria-label': 'Повернуть', onclick: () => { [p.w, p.h] = [p.h, p.w]; changed(); render(true); } }, '⟳')),
-      devices.length > 0 && h('select', { 'aria-label': 'Размер как у устройства', onchange: e => { const d = devices[e.target.value]; if (d) { p.w = clamp(d.w, 160, 7680); p.h = clamp(d.h, 160, 7680); changed(); render(true); } } }, h('option', { value: '' }, 'Размер как у устройства'), devices.map((d, i) => h('option', { value: i }, document.createTextNode(d.name)))),
+      h('select', { 'aria-label': 'Размер как у устройства', onchange: e => { const d = e.target.value === 'phone' ? p.w > p.h ? { w: 2400, h: 1080 } : { w: 1080, h: 2400 } : devices[e.target.value]; if (d) { p.w = clamp(d.w, 160, 7680); p.h = clamp(d.h, 160, 7680); changed(); render(true); } } }, h('option', { value: '' }, 'Размер как у устройства'), h('option', { value: 'phone' }, 'Телефон 1080 × 2400'), devices.map((d, i) => h('option', { value: i }, document.createTextNode(d.name)))),
       h('div.row', { role: 'group', 'aria-label': 'Стиль' }, [['modern', 'Современный'], ['classic', 'Классика']].map(([k, n]) => h('button.grow', { 'aria-pressed': String((p.look || 'modern') === k), onclick: () => { p.look = k; changed(); render(true); } }, n))),
       !far && h('button.primary', { onclick: openPanel(p) }, 'Открыть окном'),
       devices.map(d => h('button', { 'aria-pressed': String(d.layout === p.id), onclick: act(async () => { const to = { id: d.id, layout: d.layout === p.id ? 'race' : p.id }; if (far) S.driverPanels.screens = (await rpc('driver.screens.layout', to)).screens; else S.screens = await rpc('screens.layout', to); render(true); }) }, document.createTextNode(L('Показать на') + ' ' + d.name))),

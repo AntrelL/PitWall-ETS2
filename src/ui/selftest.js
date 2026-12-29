@@ -165,7 +165,7 @@ async function selftest(part) {
       check('delay measured', await until(() => S.link.delay >= 0, 4000) && S.link.delay < 250, S.link.delay);
       await rpc('race.reference', { id: '' }); click('Ждать старт'); check('driver starts', await until(() => S.live.race.phase === 'running', 45000), S.live.race.phase); await sleep(1500); await shot('race');
       { const l = structuredClone(S.live), on = () => [...document.querySelectorAll('.lamprow .on')].map(e => e.dataset.lamp).join(); Object.assign(l.state, { leftBlinker: true, rightBlinker: false, hazard: false, lowBeam: true, highBeam: true, parkingBrake: true, fuelWarning: false, oilWarning: false, waterWarning: false, batteryWarning: false, accel: [-9.81, 0, 0] });
-        S.view.live(l); check('lamps on the race page', on() === 'turnLeft,lowBeam,highBeam,parkingBrake', on()); check('g-force on the race page', $('.gforce').textContent === 'Перегрузка 1.0 g', $('.gforce').textContent); check('race overflow with lamps', !overflow().length, overflow()); }
+        S.view.live(l); check('lamps on the race page', on() === 'lowBeam,turnLeft,highBeam,parkingBrake', on()); check('g-force on the race page', $('.gforce').textContent === 'Перегрузка 1.0 g', $('.gforce').textContent); check('race overflow with lamps', !overflow().length, overflow()); }
       let last = S.live, frames = 0, gap = 0, at = performance.now(); const count = () => { if (S.live !== last) { last = S.live; frames++; const t = performance.now(); gap = Math.max(gap, t - at); at = t; } };
       const timer = setInterval(count, 4); at = performance.now(); const full = await rpc('runs.get', { id: S.runs[0].id }); await sleep(2000); clearInterval(timer);
       check('live data keeps coming', frames > 25 && gap < 400, { frames, gap }); check('run received', full.trace.t.length > 1000, full.trace.t.length);
@@ -184,7 +184,7 @@ async function selftest(part) {
       const its = S.panels[0].items, cover = its.some((a, i) => its.some((b, j) => i < j && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)); check('instrument added to a free place', its.length === 11 && its[10].t === 'throttle' && !cover && $('.p-sel'), its); check('panels overflow', !overflow().length, overflow()); await sleep(500); await shot('panels');
       const panelWindow = async want => { for (let i = 0; i < 40; i++) { const w = (await rpc('window.list')).windows.find(w => w.page.startsWith('panel:')); if (!!w === want) return w || true; await sleep(100); } return null; };
       click('Открыть окном'); const own = await panelWindow(true); check('panel window', own, own); await sleep(5000);
-      if (own) { const at = own.rect; check('panel window size', at[2] - at[0] < 1100 && at[3] - at[1] < 640, at); await rpc('dev.capture', { name: 'panel-window', window: own.id }); }
+      if (own) { const at = own.rect; check('panel window size', at[2] - at[0] < 1300 && at[3] - at[1] < 640, at); await rpc('dev.capture', { name: 'panel-window', window: own.id }); }
       click('Удалить панель'); await sleep(200); click('Удалить'); check('panel deleted with its window', await panelWindow(false) && !S.panels.length, S.panels.length);
       // The pits change the dashboard of the driver, and panels travel as text.
       click('Пилота'); check('panels of the driver', Panel.side === 'driver' && !('addresses' in S.driverPanels.screens), S.driverPanels); const more = $('.p-list select'); more.value = 'classic.wide'; more.dispatchEvent(new Event('change')); await sleep(900);

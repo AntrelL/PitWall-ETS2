@@ -21,7 +21,7 @@ function RaceView() {
   const dayNow = h('b.num'), dayGame = h('span.dim'), day = h('div.daytime', { title: 'Время на этом компьютере и в игре' }, dayNow, dayGame);
   const showDay = () => { const m = S.live && S.live.state && S.live.state.gameMinutes; setText(dayNow, Panels.nowText()); setText(dayGame, m == null ? '' : 'в игре ' + Panels.dayTime(Math.floor(m / 60) % 24, m % 60)); };
   map.el.append(day); showDay(); const dayTimer = setInterval(showDay, 1000);
-  const clock = Clock(), sectors = SectorBar(), records = Records(), revs = RevBar(), car = CarStatus(), lamps = LampRow(), hint = h('div.hint');
+  const clock = Clock(), sectors = SectorBar(), records = Records(), revs = RevBar(), car = CarStatus(), lamps = LampRow(), force = ForceView(), hint = h('div.hint');
   const lights = h('div.lights.hidden', {}, [0, 1, 2, 3, 4].map(() => h('i')));
   const guide = { fn: h('span'), f: h('b.num'), sn: h('span'), s: h('b.num'), an: h('span'), a: h('b.num') }, canvas = h('canvas'), boxEl = h('div.startbox.hidden', {}, canvas, h('div.guide', {}, h('div', {}, guide.fn, guide.f), h('div', {}, guide.sn, guide.s), h('div', {}, guide.an, guide.a))), box = canvas;
   const slotPick = h('select', { style: 'width:auto', 'aria-label': 'Место на решётке', onchange: act(async () => { Object.assign(S, await rpc('race.slot', { slot: +slotPick.value })); fillReference(); }) }), slotRow = h('label.row.hidden', {}, h('span.dim', {}, 'Место на решётке'), slotPick);
@@ -36,7 +36,7 @@ function RaceView() {
     h('div', {}, h('div.t-speed', {}, T.gear = h('div.gear', {}, 'N'), T.speed = h('div.big', {}, '0'), h('div', {}, h('div.dim', {}, 'км/ч'), T.limit = h('div.dim', {}, ''))), lamps.el),
     h('div', {}, revs.el, h('div.row.between.dim', {}, T.rpmText = h('b.num'), T.vehicle = h('span.ell')),
       h('div.pedals', {}, h('span.dim', {}, 'Газ'), bar('thr', 'var(--green)'), T.thrN = h('b.num'), h('span.dim', {}, 'Тормоз'), bar('brk', 'var(--red)'), T.brkN = h('b.num'), h('span.dim', {}, 'Сцепление'), bar('clu', 'var(--dim)'), T.cluN = h('b.num'), h('span.dim', {}, 'Руль'), h('div.bar', { style: 'position:relative' }, T.steer = h('i', { style: 'width:8px;position:absolute;left:calc(50% - 4px);transform:none' })), T.steerN = h('b.num'))),
-    car.el);
+    force.el, car.el);
 
   const el = h('div.race', {}, map.el, h('div.side.panel', {},
     h('div.control', {}, clock.el, sectors.el, lights, hint, boxEl, h('div.row.wrap', {}, buttons, slotRow)), records.el,
@@ -161,7 +161,7 @@ function RaceView() {
     drawButtons(race); drawRows(l);
     if (!l.car) return;
     const c = l.car, s = l.state;
-    revs.update(l); car.update(l); lamps.update(l);
+    revs.update(l); car.update(l); lamps.update(l); force.update(l);
     setText(T.speed, String(Math.round(Math.abs(kmh(c.speed))))); setText(T.limit, s.speedLimit > 0 ? 'знак ' + Math.round(kmh(s.speedLimit)) : '');
     setText(T.gear, c.gear < 0 ? 'R' : c.gear ? String(c.gear) : 'N');
     setText(T.rpmText, Math.round(c.rpm) + ' об/мин'); setText(T.vehicle, s.vehicle.trim());
