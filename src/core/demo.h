@@ -1,0 +1,27 @@
+#pragma once
+// Simulated driver on a closed circuit: lets the whole program run without the game
+// and feeds the tests. It obeys race control: stops in the box, waits for the lights.
+#include <random>
+#include "race_engine.h"
+
+namespace pitwall {
+
+class DemoDriver {
+public:
+    explicit DemoDriver(uint32_t seed = 1);
+    static Track demoTrack();
+    // Advances the simulation. wantStart: the engine waits for a start; go: driving is allowed.
+    MotionSample step(double dt, bool wantStart, bool go);
+    Snapshot snapshot() const;
+    void retune();                                    // new pace, called between runs
+private:
+    Vec2 at(double s, double& heading) const;
+    static std::vector<Vec2> line();
+    std::vector<Vec2> path_;
+    std::vector<double> cum_, limit_;                 // distance and corner speed per vertex
+    double total_ = 0, s_ = 0, v_ = 0, t_ = 0, pace_ = 1, wobble_ = 0, fuel_ = 60, damage_ = 0;
+    double throttle_ = 0, brake_ = 0, heading_ = 0;
+    std::mt19937 rng_;
+    MotionSample last_{};
+};
+}

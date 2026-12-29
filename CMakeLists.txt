@@ -1,63 +1,52 @@
-cmake_minimum_required(VERSION 3.20)
-project(PitWall-ETS2 VERSION 0.2.0 LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.24)
+project(PitWall-ETS2 VERSION 0.3.0 LANGUAGES CXX RC)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+add_compile_options(-Wall -Wextra -fms-extensions -Wno-language-extension-token -Wno-microsoft)
+add_compile_definitions(PITWALL_VERSION="${PROJECT_VERSION}" UNICODE _UNICODE _WIN32_WINNT=0x0A00)
+add_link_options(-static -s)
 
-set(WEBVIEW2_DIR "${CMAKE_SOURCE_DIR}/thirdparty/webview2")
-set(SCSSDK_DIR   "${CMAKE_SOURCE_DIR}/thirdparty/scs-sdk")
-
-# ── Plugin DLL ────────────────────────────────────────────────────────────────
+# Telemetry plugin loaded by the game.
 add_library(ets2-pitwall SHARED src/plugin/plugin.cpp)
-set_target_properties(ets2-pitwall PROPERTIES
-    OUTPUT_NAME "ets2-pitwall"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
-)
-target_include_directories(ets2-pitwall PRIVATE
-    "${SCSSDK_DIR}"
-    "${CMAKE_SOURCE_DIR}/src/plugin"
-)
-if(MSVC)
-    target_compile_options(ets2-pitwall PRIVATE /W3 /utf-8)
+set_target_properties(ets2-pitwall PROPERTIES PREFIX "")
+target_include_directories(ets2-pitwall PRIVATE src/shared)
+target_include_directories(ets2-pitwall SYSTEM PRIVATE thirdparty/scs-sdk/include)
+
+# Race logic and storage: no windows, no UI.
+add_library(core STATIC
+    src/core/track.cpp src/core/run.cpp src/core/race_engine.cpp src/core/files.cpp
+    src/core/store.cpp src/core/saves.cpp src/core/demo.cpp)
+target_include_directories(core PUBLIC src/core src/shared)
+target_include_directories(core SYSTEM PUBLIC thirdparty/nlohmann)
+
+if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
+    # The single executable carries the UI, the plugin and the WebView2 loader as resources.
+    add_executable(PitWall-ETS2 WIN32
+        src/app/main.cpp src/app/app.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
+        src/app/resources.rc)
+    target_include_directories(PitWall-ETS2 PRIVATE src/app)
+    target_include_directories(PitWall-ETS2 SYSTEM PRIVATE thirdparty/webview2)
+    target_link_libraries(PitWall-ETS2 PRIVATE core ole32 shell32 shlwapi gdiplus comdlg32 uuid dwmapi)
+    set(UI_JS base.js map.js race.js tracks.js runs.js pages.js selftest.js main.js)
+    list(TRANSFORM UI_JS PREPEND "${CMAKE_SOURCE_DIR}/src/ui/")
+    add_custom_command(OUTPUT app.bundle.js COMMAND ${CMAKE_COMMAND} -E cat ${UI_JS} > app.bundle.js DEPENDS ${UI_JS} VERBATIM)
+    set(UI_FILES ${CMAKE_SOURCE_DIR}/src/ui/index.html ${CMAKE_SOURCE_DIR}/src/ui/app.css ${CMAKE_BINARY_DIR}/app.bundle.js)
+    set_source_files_properties(src/app/resources.rc PROPERTIES
+        COMPILE_FLAGS "-I${CMAKE_BINARY_DIR} -I${CMAKE_SOURCE_DIR}"
+        OBJECT_DEPENDS "${UI_FILES};${CMAKE_BINARY_DIR}/ets2-pitwall.dll")
+    add_dependencies(PitWall-ETS2 ets2-pitwall)
 endif()
 
-# ── Embed plugin DLL into a C++ source file ───────────────────────────────────
-set(PLUGIN_DATA_CPP "${CMAKE_BINARY_DIR}/plugin_data.cpp")
-
-add_custom_command(
-    OUTPUT  "${PLUGIN_DATA_CPP}"
-    COMMAND "${CMAKE_COMMAND}"
-            "-DINPUT_FILE=$<TARGET_FILE:ets2-pitwall>"
-            "-DOUTPUT_FILE=${PLUGIN_DATA_CPP}"
-            -DSYMBOL_NAME=PLUGIN_DLL
-            -P "${CMAKE_SOURCE_DIR}/cmake/embed_binary.cmake"
-    DEPENDS "$<TARGET_FILE:ets2-pitwall>"
-    COMMENT "Embedding ets2-pitwall.dll into plugin_data.cpp"
-    VERBATIM
-)
-
-set_source_files_properties("${PLUGIN_DATA_CPP}" PROPERTIES GENERATED TRUE)
-
-# ── Main executable ───────────────────────────────────────────────────────────
-add_executable(PitWall-ETS2 WIN32
-    src/main.cpp
-    "${PLUGIN_DATA_CPP}"
-)
-
-add_dependencies(PitWall-ETS2 ets2-pitwall)
-
-target_include_directories(PitWall-ETS2 PRIVATE
-    "${WEBVIEW2_DIR}/include"
-    "${CMAKE_SOURCE_DIR}/src/plugin"
-    "${CMAKE_BINARY_DIR}"
-)
-
-target_link_libraries(PitWall-ETS2 PRIVATE
-    "${WEBVIEW2_DIR}/lib/x64/WebView2LoaderStatic.lib"
-    shlwapi ole32 oleaut32 version comdlg32
-)
-
-if(MSVC)
-    target_compile_options(PitWall-ETS2 PRIVATE /W4 /utf-8)
-    set_target_properties(PitWall-ETS2 PROPERTIES LINK_FLAGS "/SUBSYSTEM:WINDOWS")
-endif()
+enable_testing()
+add_executable(core-tests tests/core_tests.cpp)
+target_link_libraries(core-tests PRIVATE core)
+add_test(NAME core COMMAND core-tests)
+add_executable(plugin-tests tests/plugin_tests.cpp src/app/telemetry_source.cpp)
+target_include_directories(plugin-tests PRIVATE src/app src/shared)
+target_include_directories(plugin-tests SYSTEM PRIVATE thirdparty/scs-sdk/include)
+add_test(NAME plugin COMMAND plugin-tests $<TARGET_FILE:ets2-pitwall>)

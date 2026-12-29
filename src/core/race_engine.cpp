@@ -1,0 +1,336 @@
+#include "race_engine.h"
+#include <cstdio>
+
+namespace pitwall {
+
+static std::string fmtTime(double t) {
+    char b[32];
+    const long long ms = std::llround(t * 1000);
+    std::snprintf(b, sizeof b, "%lld:%02lld.%03lld", ms / 60000, ms / 1000 % 60, ms % 1000);
+    return b;
+}
+
+const char* phaseName(Phase p) {
+    switch (p) {
+    case Phase::NoTrack: return "noTrack";
+    case Phase::Idle: return "idle";
+    case Phase::Approach: return "approach";
+    case Phase::Staged: return "staged";
+    case Phase::Lights: return "lights";
+    case Phase::Running: return "running";
+    }
+    return "";
+}
+
+void RaceEngine::setPhase(Phase p) {
+    if (phase_ == p) return;
+    phase_ = p;
+    emit("phase", phaseName(p));
+}
+
+void RaceEngine::setTrack(std::optional<Track> track) {
+    if (phase_ == Phase::Running) finish(false, "Трасса изменена во время заезда");
+    track_ = std::move(track);
+    reference_.reset();
+    bestSectors_.clear();
+    falseStarts_ = 0;
+    setPhase(track_ && track_->problem().empty() ? Phase::Idle : Phase::NoTrack);
+}
+
+void RaceEngine::setReference(std::optional<Run> run) {
+    if (run && run->trace.size() < 2) run.reset();
+    reference_ = std::move(run);
+    refIndex_ = 0;
+}
+
+void RaceEngine::arm() {
+    if (phase_ == Phase::Idle) { falseStarts_ = 0; setPhase(Phase::Approach); }
+}
+
+void RaceEngine::stop() {
+    if (phase_ == Phase::Running) {
+        // An open-ended session ends normally here: completed laps count.
+        const bool openEnded = track_->circuit && track_->laps == 0 && !run_.laps.empty();
+        finish(openEnded, openEnded ? "" : "Остановлен инженером");
+    }
+    if (phase_ != Phase::NoTrack) setPhase(Phase::Idle);
+}
+
+void RaceEngine::connectionLost() {
+    if (phase_ == Phase::Running) finish(false, "Потеряна связь с игрой");
+    else if (phase_ == Phase::Staged || phase_ == Phase::Lights) setPhase(Phase::Approach);
+    haveLast_ = false;
+}
+
+int RaceEngine::crossing(const Gate& g, const MotionSample& a, const MotionSample& b, double& f) const {
+    const Vec2 dir = headingToDir(g.heading), c{g.x, g.z}, pa{a.x, a.z}, pb{b.x, b.z};
+    const double sa = dot(pa - c, dir), sb = dot(pb - c, dir);
+    if ((sa < 0) == (sb < 0)) return 0;
+    f = sa / (sa - sb);
+    if (std::abs(dot(pa + (pb - pa) * f - c, rightOf(dir))) > g.width / 2) return 0;
+    // Bridges and tunnels: a line on another level must not trigger.
+    if (g.hasHeight && std::abs(a.y + (b.y - a.y) * f - g.y) > kGateHeight) return 0;
+    return sa < 0 ? 1 : -1;
+}
+
+void RaceEngine::feed(const MotionSample& s) {
+    bool continuous = haveLast_ && s.epoch == last_.epoch && s.t >= last_.t;
+    if (continuous) {
+        const double dt = s.t - last_.t;
+        const double jump = length(Vec2{s.x - last_.x, s.z - last_.z});
+        // Quick travel, towing, or a loaded save. 120 m/s is far above any modded car.
+        if (jump > 15 + 120 * dt) continuous = false;
+    }
+    if (!continuous && haveLast_ && phase_ == Phase::Running) finish(false, "Телепортация или перезагрузка игры");
+    if (track_ && phase_ != Phase::NoTrack && phase_ != Phase::Running) feedStart(s, continuous);
+    else if (phase_ == Phase::Running && continuous) feedRunning(s);
+    last_ = s;
+    haveLast_ = true;
+}
+
+void RaceEngine::feedStart(const MotionSample& s, bool continuous) {
+    const Gate& g = track_->gates.front();
+    const Vec2 dir = headingToDir(g.heading), rel = Vec2{s.x, s.z} - Vec2{g.x, g.z};
+    Staging st;
+    st.along = dot(rel, dir);
+    st.lateral = dot(rel, rightOf(dir));
+    st.headingError = wrapHalfTurn(s.heading - g.heading) * 360;
+    st.distance = length(rel + dir * (kBoxLength / 2));
+    const bool level = !g.hasHeight || std::abs(s.y - g.y) < kGateHeight;
+    st.inBox = level && st.along < 0 && st.along > -kBoxLength && std::abs(st.lateral) < g.width / 2;
+    st.straight = std::abs(st.headingError) <= kMaxHeadingError;
+    st.stopped = std::abs(s.speed) < kStopSpeed;
+
+    char buf[96];
+    if (!track_->standingStart) {
+        if (st.along >= 0 || st.along < -400) st.hint = "Подъезжайте к линии старта сзади";
+        else if (std::abs(st.headingError) > 45) st.hint = "Развернитесь по направлению движения";
+        else { std::snprintf(buf, sizeof buf, "До линии %.0f м — старт с хода", -st.along); st.hint = buf; }
+    } else if (st.distance > 60) {
+        std::snprintf(buf, sizeof buf, "До старта %.0f м", st.distance); st.hint = buf;
+    } else if (!st.straight && st.inBox) st.hint = st.headingError > 0 ? "Выровняйте машину правее" : "Выровняйте машину левее";
+    else if (st.along >= 0) st.hint = "Сдайте назад за линию";
+    else if (std::abs(st.lateral) >= g.width / 2) st.hint = st.lateral > 0 ? "Возьмите левее" : "Возьмите правее";
+    else if (st.along <= -kBoxLength) { std::snprintf(buf, sizeof buf, "Вперёд ещё %.0f м", -st.along - kBoxLength / 2); st.hint = buf; }
+    else if (!st.stopped) st.hint = "Стоп";
+    else st.hint = "Держите машину на месте";
+    staging_ = st;
+
+    if (phase_ == Phase::Idle) return;
+
+    if (!track_->standingStart) {
+        double f;
+        if (continuous && crossing(g, last_, s, f) == 1) {
+            MotionSample at = s;
+            begin(last_.t + (s.t - last_.t) * f, at);
+            feedRunning(s);
+        }
+        return;
+    }
+
+    const bool ready = st.inBox && st.straight && st.stopped;
+    switch (phase_) {
+    case Phase::Approach:
+        if (ready) { stagedSince_ = s.t; stagedAt_ = s; setPhase(Phase::Staged); }
+        break;
+    case Phase::Staged:
+        if (!ready || !continuous) setPhase(Phase::Approach);
+        else if (s.t - stagedSince_ >= 2) {
+            stagedAt_ = s;
+            lightsAt_ = s.t;
+            goAt_ = s.t + 5 + std::uniform_real_distribution<double>(0.4, 2.5)(rng_);
+            setPhase(Phase::Lights);
+        }
+        break;
+    case Phase::Lights: {
+        const double moved = length(Vec2{s.x - stagedAt_.x, s.z - stagedAt_.z});
+        if (!continuous) setPhase(Phase::Approach);
+        else if (s.t < goAt_ && moved > kFalseStartMove) {
+            ++falseStarts_;
+            emit("warning", "Фальстарт! Вернитесь в стартовый бокс");
+            setPhase(Phase::Approach);
+        } else if (s.t >= goAt_) {
+            begin(goAt_, s);
+            feedRunning(s);
+        }
+        break;
+    }
+    default: break;
+    }
+}
+
+void RaceEngine::begin(double t, const MotionSample& s) {
+    run_ = Run{};
+    run_.trackId = track_->id;
+    run_.trackName = track_->name;
+    run_.trackRevision = track_->revision;
+    run_.circuit = track_->circuit;
+    run_.standingStart = track_->standingStart;
+    run_.plannedLaps = track_->circuit ? track_->laps : 1;
+    run_.gates = track_->gates;
+    run_.path = track_->path;
+    run_.vehicle = vehicle_;
+    run_.falseStarts = falseStarts_;
+    falseStarts_ = 0;
+    t0_ = lapStart_ = lastPass_ = t;
+    lastTrace_ = -1;
+    startFuel_ = s.fuel;
+    startDamage_ = s.damage;
+    lap_ = 0;
+    lapValid_ = true;
+    moved_ = !track_->standingStart;
+    leftBox_ = !track_->standingStart;       // a flying start is already past the line
+    nextGate_ = track_->gates.size() > 1 ? 1 : 0;
+    refIndex_ = 0;
+    delta_.reset();
+    setPhase(Phase::Running);
+    emit("info", "Старт!");
+}
+
+void RaceEngine::feedRunning(const MotionSample& s) {
+    const double t = s.t - t0_;
+    if (t < 0) return;
+    if (!moved_ && length(Vec2{s.x - stagedAt_.x, s.z - stagedAt_.z}) > 0.2) { moved_ = true; run_.reaction = t; }
+    run_.distance += length(Vec2{s.x - last_.x, s.z - last_.z});
+    run_.topSpeed = std::max(run_.topSpeed, static_cast<double>(s.speed));
+    if (!leftBox_ && length(Vec2{s.x - stagedAt_.x, s.z - stagedAt_.z}) > 50) leftBox_ = true;  // left past the line's edge
+    record(s, t);
+    updateDelta();
+
+    // Several lines may be crossed between two samples: handle them in time order.
+    struct Hit { double f; int gate, dir; };
+    std::vector<Hit> hits;
+    if (s.t > last_.t)
+        for (int i = 0; i < static_cast<int>(track_->gates.size()); ++i) {
+            double f;
+            if (const int d = crossing(track_->gates[i], last_, s, f)) {
+                // The flying start itself is the crossing that started the clock.
+                if (last_.t + (s.t - last_.t) * f <= t0_ + 1e-9) continue;
+                hits.push_back({f, i, d});
+            }
+        }
+    std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.f < b.f; });
+    for (const Hit& h : hits) {
+        if (phase_ != Phase::Running) return;
+        if (h.dir < 0) {
+            if (leftBox_) emit("warning", "Линия «" + track_->gates[h.gate].name + "» пройдена в обратную сторону");
+            continue;
+        }
+        if (h.gate == 0 && !leftBox_) { leftBox_ = true; continue; }   // driving out of the box
+        const double v = last_.speed + (s.speed - last_.speed) * h.f;
+        passGate(h.gate, last_.t + (s.t - last_.t) * h.f, v);
+    }
+}
+
+void RaceEngine::passGate(int gate, double t, double speed) {
+    const int n = static_cast<int>(track_->gates.size());
+    const auto order = [&](int g) { return track_->circuit && g == 0 ? n : g; };  // start line closes the lap
+    if (order(gate) < order(nextGate_)) return;     // an already passed line, e.g. after a spin
+    for (int i = order(nextGate_); i < order(gate); ++i) {
+        run_.passes.push_back({lap_, i, 0, 0, 0, true});
+        violation("Пропущена точка «" + track_->gates[i].name + "»");
+        lapValid_ = false;
+    }
+    run_.passes.push_back({lap_, gate, t - t0_, t - lastPass_, speed, false});
+    lastPass_ = t;
+    const bool last = order(gate) == (track_->circuit ? n : n - 1);
+    if (!last) {
+        nextGate_ = track_->circuit && gate + 1 == n ? 0 : gate + 1;
+        emit("gate", track_->gates[gate].name + "  " + fmtTime(t - t0_));
+        return;
+    }
+    completeLap(t);
+}
+
+void RaceEngine::completeLap(double t) {
+    run_.laps.push_back({t - lapStart_, lapValid_});
+    if (track_->circuit) emit("lap", "Круг " + std::to_string(lap_ + 1) + "  " + fmtTime(t - lapStart_));
+    lapStart_ = t;
+    lapValid_ = true;
+    ++lap_;
+    if (!track_->circuit || (track_->laps > 0 && lap_ >= track_->laps)) {
+        run_.total = t - t0_;
+        finish(true, "");
+    } else {
+        nextGate_ = track_->gates.size() > 1 ? 1 : 0;
+    }
+}
+
+void RaceEngine::violation(const std::string& text) {
+    run_.valid = false;
+    if (std::find(run_.notes.begin(), run_.notes.end(), text) == run_.notes.end()) run_.notes.push_back(text);
+    emit("warning", text);
+}
+
+void RaceEngine::finish(bool finished, const std::string& reason) {
+    run_.finished = finished;
+    if (run_.total == 0) {
+        // An open-ended session is measured up to its last completed lap.
+        run_.total = finished && !run_.laps.empty() ? lapStart_ - t0_ : last_.t - t0_;
+    }
+    if (!finished) { run_.valid = false; if (!reason.empty()) run_.notes.push_back(reason); }
+    run_.fuelUsed = std::max(0.0, startFuel_ - last_.fuel);
+    run_.damage = std::max(0.0, last_.damage - startDamage_);
+    emit("finish", finished ? "Финиш  " + fmtTime(run_.total) : "Заезд прерван: " + reason);
+    Run done = run_;
+    setPhase(autoRearm ? Phase::Approach : Phase::Idle);
+    // A retirement in the first seconds is noise, not a run.
+    if (onRun && (finished || done.total > 10)) onRun(std::move(done));
+}
+
+void RaceEngine::record(const MotionSample& s, double t) {
+    if (lastTrace_ >= 0 && t - lastTrace_ < kTraceStep - 1e-6) return;
+    lastTrace_ = t;
+    run_.trace.push_back({float(t), float(s.x), float(s.y), float(s.z), s.heading, s.speed, s.rpm,
+                          s.throttle, s.brake, s.steer, s.fuel, float(run_.distance), s.gear});
+}
+
+void RaceEngine::updateDelta() {
+    if (!reference_ || run_.trace.empty()) return;
+    const auto& ref = reference_->trace;
+    const TracePoint& me = run_.trace.back();
+    // Search around the last match: a lap may cross or repeat itself.
+    const size_t from = refIndex_ > 40 ? refIndex_ - 40 : 0, to = std::min(ref.size() - 1, refIndex_ + 400);
+    double best = 1e300, bestT = 0; size_t bestI = refIndex_;
+    for (size_t i = from; i < to; ++i) {
+        const Vec2 a{ref[i].x, ref[i].z}, ab = Vec2{ref[i + 1].x, ref[i + 1].z} - a;
+        const double len2 = dot(ab, ab);
+        const double f = len2 > 1e-6 ? std::clamp(dot(Vec2{me.x, me.z} - a, ab) / len2, 0.0, 1.0) : 1.0;
+        const double off = length(Vec2{me.x, me.z} - (a + ab * f));
+        // The window is long; prefer the match closest in travelled distance.
+        const double cost = off + std::abs(ref[i].dist - me.dist) * 0.05;
+        if (cost < best) { best = cost; bestI = i; bestT = ref[i].t + (ref[i + 1].t - ref[i].t) * f; }
+    }
+    refIndex_ = bestI;
+    if (me.dist < 5 || best > 60) delta_.reset(); else delta_ = me.t - bestT;
+}
+
+Json RaceEngine::status() const {
+    Json j{{"phase", phaseName(phase_)}, {"trackId", track_ ? Json(track_->id) : Json()},
+           {"problem", track_ ? track_->problem() : ""}, {"autoRearm", autoRearm}, {"falseStarts", falseStarts_}};
+    if (track_ && phase_ != Phase::NoTrack && phase_ != Phase::Running)
+        j["staging"] = {{"distance", staging_.distance}, {"along", staging_.along}, {"lateral", staging_.lateral},
+                        {"headingError", staging_.headingError}, {"inBox", staging_.inBox},
+                        {"straight", staging_.straight}, {"stopped", staging_.stopped}, {"hint", staging_.hint}};
+    if (phase_ == Phase::Lights) j["lights"] = std::clamp(static_cast<int>(last_.t - lightsAt_) + 1, 1, 5);
+    if (phase_ == Phase::Running) {
+        Json passes = Json::array(), laps = Json::array();
+        for (const GatePass& p : run_.passes)
+            passes.push_back({{"lap", p.lap}, {"gate", p.gate}, {"t", p.t}, {"segment", p.segment}, {"speed", p.speed}, {"missed", p.missed}});
+        for (const Lap& l : run_.laps) laps.push_back({{"time", l.time}, {"valid", l.valid}});
+        j["run"] = {{"elapsed", elapsed()}, {"lap", lap_}, {"plannedLaps", run_.plannedLaps}, {"nextGate", nextGate_},
+                    {"lapTime", last_.t - lapStart_}, {"passes", std::move(passes)}, {"laps", std::move(laps)},
+                    {"valid", run_.valid}, {"distance", run_.distance}, {"topSpeed", run_.topSpeed}, {"reaction", run_.reaction}};
+        j["delta"] = delta_ ? Json(*delta_) : Json();
+    }
+    if (reference_) {
+        Json passes = Json::array();
+        for (const GatePass& p : reference_->passes)
+            passes.push_back({{"lap", p.lap}, {"gate", p.gate}, {"t", p.t}, {"segment", p.segment}, {"missed", p.missed}});
+        j["reference"] = {{"id", reference_->id}, {"total", reference_->total}, {"passes", std::move(passes)}};
+    }
+    j["bestSectors"] = bestSectors_;
+    return j;
+}
+
+} // namespace pitwall

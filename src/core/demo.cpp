@@ -1,0 +1,131 @@
+#include "demo.h"
+#include <cstring>
+
+namespace pitwall {
+
+std::vector<Vec2> DemoDriver::line() {
+    std::vector<Vec2> p;
+    constexpr int n = 900;
+    for (int i = 0; i < n; ++i) {
+        const double a = 2 * kPi * i / n;
+        const double r = 330 + 95 * std::sin(2 * a + 0.6) + 55 * std::sin(3 * a) + 24 * std::cos(5 * a);
+        p.push_back({12000 + r * 1.55 * std::cos(a), -8000 + r * std::sin(a)});
+    }
+    p.push_back(p.front());
+    return p;
+}
+
+Track DemoDriver::demoTrack() {
+    const auto p = line();
+    Track t;
+    t.name = "Демо-кольцо";
+    t.laps = 2;
+    t.notes = "Встроенная трасса демо-режима";
+    const char* names[] = {"Старт / финиш", "Сектор 1", "Сектор 2", "Сектор 3"};
+    for (int i = 0; i < 4; ++i) {
+        const size_t k = 40 + i * 215;
+        Gate g;
+        g.id = "demo" + std::to_string(i);
+        g.name = names[i];
+        g.x = p[k].x; g.z = p[k].z;
+        g.heading = dirToHeading(p[k + 1] - p[k - 1]);
+        g.width = 16;
+        t.gates.push_back(g);
+    }
+    for (size_t i = 0; i < p.size(); i += 6) t.path.push_back(p[i]);
+    return t;
+}
+
+DemoDriver::DemoDriver(uint32_t seed) : path_(line()), rng_(seed) {
+    const size_t n = path_.size();
+    cum_.assign(n, 0); limit_.assign(n, 60);
+    for (size_t i = 1; i < n; ++i) cum_[i] = cum_[i - 1] + length(path_[i] - path_[i - 1]);
+    total_ = cum_.back();
+    for (size_t i = 0; i + 1 < n; ++i) {
+        const Vec2 a = path_[(i + n - 1 - 4) % (n - 1)], b = path_[i], c = path_[(i + 4) % (n - 1)];
+        const double turn = std::abs(wrapHalfTurn(dirToHeading(c - b) - dirToHeading(b - a))) * 2 * kPi;
+        const double radius = length(c - a) / 2 / std::max(turn, 1e-4);
+        limit_[i] = std::min(58.0, std::sqrt(7.5 * radius));
+    }
+    limit_[n - 1] = limit_[0];
+    // Two backward passes make the braking points reachable.
+    for (int pass = 0; pass < 2; ++pass)
+        for (size_t i = n - 1; i-- > 0;)
+            limit_[i] = std::min(limit_[i], std::sqrt(limit_[i + 1] * limit_[i + 1] + 2 * 8 * (cum_[i + 1] - cum_[i]))),
+            limit_[n - 1] = limit_[0];
+    s_ = cum_[40] - 120;
+    retune();
+}
+
+void DemoDriver::retune() { pace_ = std::uniform_real_distribution<double>(0.86, 1.0)(rng_); }
+
+Vec2 DemoDriver::at(double s, double& heading) const {
+    s = std::fmod(std::fmod(s, total_) + total_, total_);
+    const size_t i = std::min<size_t>(std::upper_bound(cum_.begin(), cum_.end(), s) - cum_.begin(), path_.size() - 1);
+    const Vec2 d = path_[i] - path_[i - 1];
+    heading = dirToHeading(d);
+    return path_[i - 1] + d * ((s - cum_[i - 1]) / (cum_[i] - cum_[i - 1]));
+}
+
+MotionSample DemoDriver::step(double dt, bool wantStart, bool go) {
+    t_ += dt;
+    const double pos = std::fmod(s_, total_);
+    const size_t i = std::min<size_t>(std::upper_bound(cum_.begin(), cum_.end(), pos) - cum_.begin(), path_.size() - 1);
+    double target = limit_[i] * pace_;
+    if (wantStart) {
+        // Stop with the origin 4 m before the start line.
+        double left = std::fmod(cum_[40] - 4 - pos + total_, total_);
+        if (left > total_ - 6) left = 0;
+        target = std::min(target, left < 0.05 ? 0 : std::sqrt(2 * 4.5 * left));
+    } else if (!go) target = 0;
+    const double before = v_;
+    v_ += std::clamp(target - v_, -10 * dt, (6.5 - v_ * 0.075) * dt);
+    if (v_ < 0.08 && target == 0) v_ = 0;
+    const double a = (v_ - before) / dt;
+    throttle_ += (std::clamp(a > -0.5 ? 0.25 + a / 6 : 0.0, 0.0, 1.0) - throttle_) * std::min(1.0, dt * 10);
+    brake_ += (std::clamp(-a / 10, 0.0, 1.0) - brake_) * std::min(1.0, dt * 10);
+    if (v_ == 0) throttle_ = 0;
+    s_ += v_ * dt;
+    fuel_ = std::max(5.0, fuel_ - v_ * dt * 0.00035 * (0.4 + throttle_));
+    if (v_ > 1) wobble_ += (std::normal_distribution<double>(0, 1)(rng_) - wobble_ * 0.6) * dt;
+
+    MotionSample m{};
+    double h;
+    const Vec2 c = at(s_, h);
+    const Vec2 p = c + rightOf(headingToDir(h)) * (wobble_ * 1.5);
+    const double turn = wrapHalfTurn(h - heading_);
+    heading_ = h;
+    m.t = t_; m.x = p.x; m.y = 20; m.z = p.z;
+    m.heading = float(h);
+    m.speed = float(v_);
+    static constexpr double top[] = {0, 13, 22, 32, 43, 54, 70};
+    int gear = v_ < 0.05 ? 0 : 1;
+    while (gear && gear < 6 && v_ > top[gear]) ++gear;
+    m.gear = gear;
+    m.rpm = float(gear ? 1100 + 6100 * std::min(1.0, v_ / top[gear]) : 900);
+    m.throttle = float(throttle_); m.brake = float(brake_);
+    m.steer = float(std::clamp(turn / std::max(v_ * dt, 0.01) * 60, -1.0, 1.0));
+    m.fuel = float(fuel_); m.damage = float(damage_);
+    return last_ = m;
+}
+
+Snapshot DemoDriver::snapshot() const {
+    Snapshot s{};
+    s.hasPlacement = 1;
+    s.motion = last_;
+    s.rpmLimit = 7400; s.fuelCapacity = 70;
+    s.fuelRange = float(fuel_ / 0.12); s.fuelAverage = 0.12f;
+    s.odometer = float(4210 + s_ / 1000);
+    s.oilPressure = 62; s.oilTemp = 98; s.waterTemp = 91; s.battery = 14.1f; s.airPressure = 125;
+    s.brakeTemp = float(90 + 260 * brake_);
+    s.gameMinutes = 14 * 60 + 20;
+    s.engineOn = s.electricOn = s.lowBeam = 1;
+    s.brakeLight = brake_ > 0.05;
+    s.wheelCount = 4;
+    for (int i = 0; i < 4; ++i) s.wheels[i] = {0.33f, float(0.02 * brake_), float(v_ / (2 * kPi * 0.33)), 1, uint8_t(i > 1), uint8_t(i < 2), 0};
+    std::strcpy(s.vehicleBrand, "PitWall");
+    std::strcpy(s.vehicleName, "Demo GT");
+    std::strcpy(s.vehicleId, "demo.gt");
+    return s;
+}
+}

@@ -1,294 +1,257 @@
-// ets2-pitwall.dll — ETS2 telemetry plugin (Phase 2)
-// Subscribes to SCS SDK channels, writes TelemetryData to shared memory every frame.
-
+// ets2-pitwall.dll - SCS telemetry plugin. Runs inside the game process, therefore:
+// callbacks only copy values, nothing blocks, nothing allocates, nothing throws.
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <windows.h>
 #include <cstring>
-#include <cstdio>
 
-#include "scssdk.h"
-#include "scssdk_value.h"
 #include "scssdk_telemetry.h"
-#include "scssdk_telemetry_truck_common_channels.h"
-#include "telemetry_data.h"
+#include "common/scssdk_telemetry_common_configs.h"
+#include "common/scssdk_telemetry_common_channels.h"
+#include "common/scssdk_telemetry_truck_common_channels.h"
+#include "eurotrucks2/scssdk_eut2.h"
+#include "telemetry_protocol.h"
 
-// ── State ─────────────────────────────────────────────────────────────────────
-// g_data is the working copy. Written only from the game's callback thread.
-// Flushed to SHM at frame_end using a simple seqlock (odd counter = write in progress).
-static TelemetryData    g_data;
-static HANDLE           g_shm_handle = nullptr;
-static TelemetryData*   g_shm_ptr    = nullptr;
+using namespace pitwall;
 
-// ── Shared memory ─────────────────────────────────────────────────────────────
-static void shm_init() {
-    g_shm_handle = CreateFileMappingA(
-        INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
-        0, static_cast<DWORD>(sizeof(TelemetryData)), PITWALL_SHM_NAME);
-    if (!g_shm_handle) return;
-    g_shm_ptr = static_cast<TelemetryData*>(
-        MapViewOfFile(g_shm_handle, FILE_MAP_WRITE, 0, 0, sizeof(TelemetryData)));
-    if (g_shm_ptr) {
-        ZeroMemory(g_shm_ptr, sizeof(TelemetryData));
-        g_shm_ptr->version = PITWALL_SHM_VERSION;
+namespace {
+
+Snapshot     g_now{};             // working copy, touched only by the game thread
+HANDLE       g_mapping = nullptr;
+SharedBlock* g_block   = nullptr;
+uint32_t     g_epoch   = 0;
+uint64_t     g_lastTime = 0;
+bool         g_newPhysicsFrame = false;
+
+bool openSharedMemory() {
+    g_mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
+                                   sizeof(SharedBlock), kSharedMemoryName);
+    if (!g_mapping) return false;
+    g_block = static_cast<SharedBlock*>(MapViewOfFile(g_mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SharedBlock)));
+    if (!g_block) { CloseHandle(g_mapping); g_mapping = nullptr; return false; }
+    // The block may survive a plugin reload while the panel keeps it open.
+    g_block->magic = 0;
+    g_block->ringCount.store(0);
+    g_block->seq.store(0);
+    g_block->version   = kProtocolVersion;
+    g_block->blockSize = sizeof(SharedBlock);
+    g_block->session   = GetTickCount64();
+    std::atomic_thread_fence(std::memory_order_release);
+    g_block->magic = kProtocolMagic;
+    return true;
+}
+
+void closeSharedMemory() {
+    if (g_block) { g_block->magic = 0; UnmapViewOfFile(g_block); g_block = nullptr; }
+    if (g_mapping) { CloseHandle(g_mapping); g_mapping = nullptr; }
+}
+
+void publish() {
+    if (!g_block) return;
+    const float wear[] = {g_now.wearEngine, g_now.wearTransmission, g_now.wearCabin,
+                          g_now.wearChassis, g_now.wearWheels};
+    g_now.motion.damage = 0;
+    for (float w : wear) if (w > g_now.motion.damage) g_now.motion.damage = w;
+    g_now.motion.epoch = g_epoch;
+    g_now.updatedMs = GetTickCount64();
+
+    const uint32_t seq = g_block->seq.load(std::memory_order_relaxed);
+    g_block->seq.store(seq + 1, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+    std::memcpy(&g_block->snapshot, &g_now, sizeof(Snapshot));
+    g_block->seq.store(seq + 2, std::memory_order_release);
+
+    if (g_newPhysicsFrame && g_now.hasPlacement && !g_now.paused) {
+        const uint64_t n = g_block->ringCount.load(std::memory_order_relaxed);
+        g_block->ring[n % kRingCapacity] = g_now.motion;
+        g_block->ringCount.store(n + 1, std::memory_order_release);
+    }
+    g_newPhysicsFrame = false;
+}
+
+// ---- events -----------------------------------------------------------------
+
+SCSAPI_VOID onFrameStart(const scs_event_t, const void* const info, const scs_context_t) {
+    const auto* f = static_cast<const scs_telemetry_frame_start_t*>(info);
+    const uint64_t t = f->paused_simulation_time;
+    if ((f->flags & SCS_TELEMETRY_FRAME_START_FLAG_timer_restart) || t < g_lastTime) ++g_epoch;
+    g_newPhysicsFrame = t != g_lastTime;
+    g_lastTime = t;
+    g_now.motion.t = static_cast<double>(t) * 1e-6;
+}
+SCSAPI_VOID onFrameEnd(const scs_event_t, const void* const, const scs_context_t) { publish(); }
+SCSAPI_VOID onPause(const scs_event_t event, const void* const, const scs_context_t) {
+    g_now.paused = event == SCS_TELEMETRY_EVENT_paused;
+}
+
+void copyString(char (&dst)[64], const char* src) {
+    std::memset(dst, 0, sizeof dst);
+    if (!src) return;
+    size_t n = strnlen(src, sizeof dst - 1);
+    // Do not cut a UTF-8 sequence in half.
+    if (n == sizeof dst - 1) while (n && (static_cast<unsigned char>(src[n]) & 0xC0) == 0x80) --n;
+    std::memcpy(dst, src, n);
+}
+
+SCSAPI_VOID onConfiguration(const scs_event_t, const void* const info, const scs_context_t) {
+    const auto* cfg = static_cast<const scs_telemetry_configuration_t*>(info);
+    if (std::strcmp(cfg->id, SCS_TELEMETRY_CONFIG_truck) != 0) return;
+    g_now.wheelCount = 0;
+    std::memset(g_now.wheels, 0, sizeof g_now.wheels);
+    for (const scs_named_value_t* a = cfg->attributes; a->name; ++a) {
+        const auto is = [a](const char* name, scs_value_type_t type) {
+            return a->value.type == type && std::strcmp(a->name, name) == 0;
+        };
+        const bool wheel = a->index != SCS_U32_NIL && a->index < kMaxWheels;
+        if      (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_brand, SCS_VALUE_TYPE_string)) copyString(g_now.vehicleBrand, a->value.value_string.value);
+        else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_name, SCS_VALUE_TYPE_string))  copyString(g_now.vehicleName, a->value.value_string.value);
+        else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_id, SCS_VALUE_TYPE_string))    copyString(g_now.vehicleId, a->value.value_string.value);
+        else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_fuel_capacity, SCS_VALUE_TYPE_float)) g_now.fuelCapacity = a->value.value_float.value;
+        else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_rpm_limit, SCS_VALUE_TYPE_float))     g_now.rpmLimit = a->value.value_float.value;
+        else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_count, SCS_VALUE_TYPE_u32))
+            g_now.wheelCount = a->value.value_u32.value < kMaxWheels ? a->value.value_u32.value : kMaxWheels;
+        else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_radius, SCS_VALUE_TYPE_float))   g_now.wheels[a->index].radius = a->value.value_float.value;
+        else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_powered, SCS_VALUE_TYPE_bool))   g_now.wheels[a->index].powered = a->value.value_bool.value;
+        else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_steerable, SCS_VALUE_TYPE_bool)) g_now.wheels[a->index].steerable = a->value.value_bool.value;
     }
 }
 
-static void shm_flush() {
-    if (!g_shm_ptr) return;
-    // Seqlock write: odd counter marks write in progress
-    ++g_shm_ptr->write_counter;
-    g_data.version      = PITWALL_SHM_VERSION;
-    g_data.timestamp_ms = GetTickCount64();
-    // Copy everything after write_counter (offset 8)
-    memcpy(reinterpret_cast<char*>(g_shm_ptr)  + 8,
-           reinterpret_cast<const char*>(&g_data) + 8,
-           sizeof(TelemetryData) - 8);
-    ++g_shm_ptr->write_counter;  // even = write done
+// ---- channels: the context points at the destination field ---------------------
+
+SCSAPI_VOID storeFloat(const scs_string_t, const scs_u32_t, const scs_value_t* const v, const scs_context_t ctx) {
+    *static_cast<float*>(ctx) = v ? v->value_float.value : 0.0f;
+}
+SCSAPI_VOID storeBool(const scs_string_t, const scs_u32_t, const scs_value_t* const v, const scs_context_t ctx) {
+    *static_cast<uint8_t*>(ctx) = v && v->value_bool.value ? 1 : 0;
+}
+SCSAPI_VOID storeS32(const scs_string_t, const scs_u32_t, const scs_value_t* const v, const scs_context_t ctx) {
+    *static_cast<int32_t*>(ctx) = v ? v->value_s32.value : 0;
+}
+SCSAPI_VOID storeU32(const scs_string_t, const scs_u32_t, const scs_value_t* const v, const scs_context_t ctx) {
+    *static_cast<uint32_t*>(ctx) = v ? v->value_u32.value : 0;
+}
+SCSAPI_VOID storePlacement(const scs_string_t, const scs_u32_t, const scs_value_t* const v, const scs_context_t) {
+    if (!v) return;
+    const auto& p = v->value_dplacement;
+    g_now.motion.x = p.position.x;
+    g_now.motion.y = p.position.y;
+    g_now.motion.z = p.position.z;
+    g_now.motion.heading = p.orientation.heading;
+    g_now.motion.pitch   = p.orientation.pitch;
+    g_now.motion.roll    = p.orientation.roll;
+    g_now.hasPlacement = 1;
+}
+SCSAPI_VOID storeAcceleration(const scs_string_t, const scs_u32_t, const scs_value_t* const v, const scs_context_t) {
+    if (!v) return;
+    g_now.accelX = v->value_fvector.x;
+    g_now.accelY = v->value_fvector.y;
+    g_now.accelZ = v->value_fvector.z;
 }
 
-static void shm_cleanup() {
-    if (g_shm_ptr) { ZeroMemory(g_shm_ptr, sizeof(TelemetryData)); UnmapViewOfFile(g_shm_ptr); g_shm_ptr = nullptr; }
-    if (g_shm_handle) { CloseHandle(g_shm_handle); g_shm_handle = nullptr; }
-}
+} // namespace
 
-// ── Channel callbacks ─────────────────────────────────────────────────────────
-// All callbacks run on the game's simulation thread — no locking needed.
-// Indexed access: for per-wheel channels, `index` is the wheel slot.
+SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version, const scs_telemetry_init_params_t* const params) {
+    if (version != SCS_TELEMETRY_VERSION_1_00 && version != SCS_TELEMETRY_VERSION_1_01) return SCS_RESULT_unsupported;
+    const auto* p = static_cast<const scs_telemetry_init_params_v100_t*>(params);
 
-#define CB_F(fn, fld) \
-    static void __cdecl fn(const char*, scs_u32_t, const scs_value_t* v, scs_context_t) \
-        { if (v) g_data.fld = v->value.float_value; }
-#define CB_I(fn, fld) \
-    static void __cdecl fn(const char*, scs_u32_t, const scs_value_t* v, scs_context_t) \
-        { if (v) g_data.fld = v->value.s32_value; }
-#define CB_B(fn, fld) \
-    static void __cdecl fn(const char*, scs_u32_t, const scs_value_t* v, scs_context_t) \
-        { if (v) g_data.fld = v->value.bool_value ? 1u : 0u; }
+    std::memset(&g_now, 0, sizeof g_now);
+    g_now.paused = 1;                    // the game starts paused and sends "started" later
+    g_now.gameVersion = p->common.game_version;
+    g_lastTime = 0;
+    g_newPhysicsFrame = false;
+    if (!openSharedMemory()) {
+        p->common.log(SCS_LOG_TYPE_error, "[PitWall] cannot create shared memory");
+        return SCS_RESULT_generic_error;
+    }
 
-CB_F(cb_speed,        speed)
-CB_F(cb_rpm,          rpm)
-CB_I(cb_gear,         gear)
-CB_I(cb_gear_dash,    gear_dash)
-CB_F(cb_steer,        steer)
-CB_F(cb_throttle,     throttle)
-CB_F(cb_brake,        brake)
-CB_F(cb_clutch,       clutch)
-CB_B(cb_engine_on,    engine_on)
-CB_B(cb_electric_on,  electric_on)
-CB_F(cb_spd_limit,    spd_limit)
-CB_F(cb_route_dist,   route_dist)
-CB_F(cb_odometer,     odometer)
-CB_B(cb_cruise_on,    cruise_on)
-CB_F(cb_cruise_spd,   cruise_spd)
-CB_F(cb_fuel,         fuel)
-CB_F(cb_fuel_range,   fuel_range)
-CB_F(cb_fuel_avg,     fuel_avg)
-CB_B(cb_fuel_warn,    fuel_warn)
-CB_F(cb_oil_pres,     oil_pres)
-CB_B(cb_oil_warn,     oil_warn)
-CB_F(cb_oil_temp,     oil_temp)
-CB_F(cb_water_temp,   water_temp)
-CB_B(cb_water_warn,   water_warn)
-CB_F(cb_brake_temp,   brake_temp)
-CB_F(cb_air_pres,     air_pres)
-CB_B(cb_air_warn,     air_warn)
-CB_B(cb_air_emerg,    air_emerg)
-CB_F(cb_battery,      battery)
-CB_B(cb_bat_warn,     bat_warn)
-CB_B(cb_adblue_warn,  adblue_warn)
-CB_F(cb_wear_engine,  wear_engine)
-CB_F(cb_wear_trans,   wear_trans)
-CB_F(cb_wear_cabin,   wear_cabin)
-CB_F(cb_wear_chassis, wear_chassis)
-CB_F(cb_wear_wheels,  wear_wheels)
-CB_B(cb_park_brake,   park_brake)
-CB_B(cb_motor_brake,  motor_brake)
-CB_B(cb_diff_lock,    diff_lock)
-CB_B(cb_lift_axle,    lift_axle)
-CB_I(cb_retarder,     retarder)
-CB_B(cb_lt_park,      lt_park)
-CB_B(cb_lt_low,       lt_low)
-CB_B(cb_lt_high,      lt_high)
-CB_B(cb_lt_beacon,    lt_beacon)
-CB_B(cb_lt_brake,     lt_brake)
-CB_B(cb_lt_reverse,   lt_reverse)
-CB_B(cb_wipers,       wipers)
-CB_B(cb_blink_l,      blink_l)
-CB_B(cb_blink_r,      blink_r)
-CB_B(cb_hazard,       hazard)
+    const bool eventsOk =
+        p->register_for_event(SCS_TELEMETRY_EVENT_frame_start, onFrameStart, nullptr) == SCS_RESULT_ok &&
+        p->register_for_event(SCS_TELEMETRY_EVENT_frame_end, onFrameEnd, nullptr) == SCS_RESULT_ok &&
+        p->register_for_event(SCS_TELEMETRY_EVENT_paused, onPause, nullptr) == SCS_RESULT_ok &&
+        p->register_for_event(SCS_TELEMETRY_EVENT_started, onPause, nullptr) == SCS_RESULT_ok &&
+        p->register_for_event(SCS_TELEMETRY_EVENT_configuration, onConfiguration, nullptr) == SCS_RESULT_ok;
+    if (!eventsOk) {
+        p->common.log(SCS_LOG_TYPE_error, "[PitWall] cannot register for telemetry events");
+        closeSharedMemory();
+        return SCS_RESULT_generic_error;
+    }
 
-#undef CB_F
-#undef CB_I
-#undef CB_B
-
-static void __cdecl cb_wheel_susp(const char*, scs_u32_t idx, const scs_value_t* v, scs_context_t) {
-    if (v && idx < PITWALL_MAX_WHEELS) g_data.wheels[idx].susp_defl = v->value.float_value;
-}
-static void __cdecl cb_wheel_vel(const char*, scs_u32_t idx, const scs_value_t* v, scs_context_t) {
-    if (v && idx < PITWALL_MAX_WHEELS) g_data.wheels[idx].angular_vel = v->value.float_value;
-}
-static void __cdecl cb_wheel_ground(const char*, scs_u32_t idx, const scs_value_t* v, scs_context_t) {
-    if (v && idx < PITWALL_MAX_WHEELS) g_data.wheels[idx].on_ground = v->value.bool_value ? 1u : 0u;
-}
-
-// ── Event callbacks ───────────────────────────────────────────────────────────
-static void __cdecl cb_frame_end(scs_event_t, const void*, scs_context_t) {
-    shm_flush();
-}
-static void __cdecl cb_paused(scs_event_t, const void*, scs_context_t) {
-    g_data.sdk_active = 1; g_data.paused = 1;
-}
-static void __cdecl cb_started(scs_event_t, const void*, scs_context_t) {
-    g_data.sdk_active = 1; g_data.paused = 0;
-}
-
-static void __cdecl cb_config(scs_event_t, const void* info, scs_context_t) {
-    auto* cfg = static_cast<const scs_telemetry_configuration_t*>(info);
-    if (!cfg || !cfg->id || !cfg->attributes) return;
-
-    if (strcmp(cfg->id, "truck") == 0) {
-        for (const scs_named_value_t* a = cfg->attributes; a->name; ++a) {
-            if (!strcmp(a->name, SCS_TELEMETRY_TRUCK_ATTRIBUTE_fuel_capacity))
-                g_data.fuel_cap = a->value.value.float_value;
-            else if (!strcmp(a->name, SCS_TELEMETRY_TRUCK_ATTRIBUTE_rpm_limit))
-                g_data.rpm_max = a->value.value.float_value;
-            else if (!strcmp(a->name, SCS_TELEMETRY_TRUCK_ATTRIBUTE_wheel_count))
-                g_data.wheel_count = a->value.value.u32_value;
-            else if (!strcmp(a->name, SCS_TELEMETRY_TRUCK_ATTRIBUTE_wheel_radius) && a->index < PITWALL_MAX_WHEELS)
-                g_data.wheels[a->index].radius = a->value.value.float_value;
-            else if (!strcmp(a->name, SCS_TELEMETRY_TRUCK_ATTRIBUTE_wheel_powered) && a->index < PITWALL_MAX_WHEELS)
-                g_data.wheels[a->index].powered = a->value.value.bool_value ? 1u : 0u;
-            else if (!strcmp(a->name, SCS_TELEMETRY_TRUCK_ATTRIBUTE_wheel_simulated) && a->index < PITWALL_MAX_WHEELS)
-                g_data.wheels[a->index].simulated = a->value.value.bool_value ? 1u : 0u;
+    // A missing channel must not disable the whole plugin: report it and go on.
+    const auto channel = [p](const char* name, scs_u32_t index, scs_value_type_t type,
+                             scs_telemetry_channel_callback_t cb, void* target) {
+        // no_value: the callback also fires with NULL when the value disappears (no vehicle).
+        if (p->register_for_channel(name, index, type, SCS_TELEMETRY_CHANNEL_FLAG_no_value, cb, target) != SCS_RESULT_ok
+            && (index == SCS_U32_NIL || index == 0)) {
+            char text[160] = "[PitWall] channel is not available: ";
+            strncat(text, name, sizeof text - std::strlen(text) - 1);
+            p->common.log(SCS_LOG_TYPE_warning, text);
         }
-    } else if (strcmp(cfg->id, "job") == 0) {
-        // Clear job fields on new config (may arrive with nullptr string to clear)
-        g_data.cargo[0] = g_data.source_city[0] = g_data.dest_city[0] = '\0';
-        g_data.cargo_mass = 0.f; g_data.planned_km = 0;
+    };
+    const auto f = [&](const char* n, float& d)    { channel(n, SCS_U32_NIL, SCS_VALUE_TYPE_float, storeFloat, &d); };
+    const auto b = [&](const char* n, uint8_t& d)  { channel(n, SCS_U32_NIL, SCS_VALUE_TYPE_bool, storeBool, &d); };
 
-        for (const scs_named_value_t* a = cfg->attributes; a->name; ++a) {
-            if (!strcmp(a->name, SCS_TELEMETRY_JOB_ATTRIBUTE_cargo)
-                && a->value.type == SCS_VALUE_TYPE_string && a->value.value.string_value)
-                strncpy_s(g_data.cargo, a->value.value.string_value, 63);
-            else if (!strcmp(a->name, SCS_TELEMETRY_JOB_ATTRIBUTE_cargo_mass))
-                g_data.cargo_mass = a->value.value.float_value;
-            else if (!strcmp(a->name, SCS_TELEMETRY_JOB_ATTRIBUTE_destination_city)
-                && a->value.type == SCS_VALUE_TYPE_string && a->value.value.string_value)
-                strncpy_s(g_data.dest_city, a->value.value.string_value, 63);
-            else if (!strcmp(a->name, SCS_TELEMETRY_JOB_ATTRIBUTE_source_city)
-                && a->value.type == SCS_VALUE_TYPE_string && a->value.value.string_value)
-                strncpy_s(g_data.source_city, a->value.value.string_value, 63);
-            else if (!strcmp(a->name, SCS_TELEMETRY_JOB_ATTRIBUTE_planned_distance_km))
-                g_data.planned_km = a->value.value.u32_value;
-        }
-    }
-}
+    channel(SCS_TELEMETRY_TRUCK_CHANNEL_world_placement, SCS_U32_NIL, SCS_VALUE_TYPE_dplacement, storePlacement, nullptr);
+    channel(SCS_TELEMETRY_TRUCK_CHANNEL_local_linear_acceleration, SCS_U32_NIL, SCS_VALUE_TYPE_fvector, storeAcceleration, nullptr);
+    channel(SCS_TELEMETRY_TRUCK_CHANNEL_engine_gear, SCS_U32_NIL, SCS_VALUE_TYPE_s32, storeS32, &g_now.motion.gear);
+    channel(SCS_TELEMETRY_CHANNEL_game_time, SCS_U32_NIL, SCS_VALUE_TYPE_u32, storeU32, &g_now.gameMinutes);
 
-// ── SCS plugin entry points ───────────────────────────────────────────────────
-extern "C" {
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_speed, g_now.motion.speed);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_engine_rpm, g_now.motion.rpm);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_effective_throttle, g_now.motion.throttle);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_effective_brake, g_now.motion.brake);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_effective_clutch, g_now.motion.clutch);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_effective_steering, g_now.motion.steer);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_fuel, g_now.motion.fuel);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_navigation_speed_limit, g_now.speedLimit);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_cruise_control, g_now.cruiseSpeed);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_navigation_distance, g_now.navDistance);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_navigation_time, g_now.navTime);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_odometer, g_now.odometer);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_fuel_range, g_now.fuelRange);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_fuel_average_consumption, g_now.fuelAverage);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_oil_pressure, g_now.oilPressure);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_oil_temperature, g_now.oilTemp);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_water_temperature, g_now.waterTemp);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_brake_temperature, g_now.brakeTemp);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_brake_air_pressure, g_now.airPressure);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_battery_voltage, g_now.battery);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_wear_engine, g_now.wearEngine);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_wear_transmission, g_now.wearTransmission);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_wear_cabin, g_now.wearCabin);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_wear_chassis, g_now.wearChassis);
+    f(SCS_TELEMETRY_TRUCK_CHANNEL_wear_wheels, g_now.wearWheels);
 
-__declspec(dllexport)
-scs_result_t __cdecl scs_telemetry_init(
-    scs_u32_t   version,
-    const void* params_raw)
-{
-    if (version < SCS_TELEMETRY_VERSION_1_00)
-        return SCS_RESULT_unsupported;
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_engine_enabled, g_now.engineOn);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_electric_enabled, g_now.electricOn);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_parking_brake, g_now.parkingBrake);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_motor_brake, g_now.motorBrake);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_light_low_beam, g_now.lowBeam);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_light_high_beam, g_now.highBeam);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_light_brake, g_now.brakeLight);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_light_reverse, g_now.reverseLight);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_lblinker, g_now.leftBlinker);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_rblinker, g_now.rightBlinker);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_hazard_warning, g_now.hazard);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_wipers, g_now.wipers);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_fuel_warning, g_now.fuelWarning);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_oil_pressure_warning, g_now.oilWarning);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_water_temperature_warning, g_now.waterWarning);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_brake_air_pressure_warning, g_now.airWarning);
+    b(SCS_TELEMETRY_TRUCK_CHANNEL_battery_voltage_warning, g_now.batteryWarning);
 
-    auto* p = static_cast<const scs_telemetry_init_params_t*>(params_raw);
-    if (!p || !p->register_for_event || !p->register_for_channel)
-        return SCS_RESULT_invalid_parameter;
-
-    ZeroMemory(&g_data, sizeof(g_data));
-    g_data.fuel_cap = 400.f;
-    g_data.rpm_max  = 3500.f;
-
-    shm_init();
-
-    // ── Events ────────────────────────────────────────────────────────────────
-    p->register_for_event(SCS_TELEMETRY_EVENT_frame_end,     cb_frame_end, nullptr);
-    p->register_for_event(SCS_TELEMETRY_EVENT_paused,        cb_paused,    nullptr);
-    p->register_for_event(SCS_TELEMETRY_EVENT_started,       cb_started,   nullptr);
-    p->register_for_event(SCS_TELEMETRY_EVENT_configuration, cb_config,    nullptr);
-
-    // ── Scalar channels ───────────────────────────────────────────────────────
-#define REG(ch, type, cb) \
-    p->register_for_channel(ch, SCS_U32_NIL, type, SCS_TELEMETRY_CHANNEL_FLAG_none, cb, nullptr)
-
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_speed,                        SCS_VALUE_TYPE_float, cb_speed);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_engine_rpm,                   SCS_VALUE_TYPE_float, cb_rpm);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_engine_gear,                  SCS_VALUE_TYPE_s32,   cb_gear);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_displayed_gear,               SCS_VALUE_TYPE_s32,   cb_gear_dash);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_input_steer,                  SCS_VALUE_TYPE_float, cb_steer);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_input_throttle,               SCS_VALUE_TYPE_float, cb_throttle);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_input_brake,                  SCS_VALUE_TYPE_float, cb_brake);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_input_clutch,                 SCS_VALUE_TYPE_float, cb_clutch);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_engine_enabled,               SCS_VALUE_TYPE_bool,  cb_engine_on);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_electric_enabled,             SCS_VALUE_TYPE_bool,  cb_electric_on);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_navigation_speed_limit,       SCS_VALUE_TYPE_float, cb_spd_limit);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_navigation_distance,          SCS_VALUE_TYPE_float, cb_route_dist);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_odometer,                     SCS_VALUE_TYPE_float, cb_odometer);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_cruise_control,               SCS_VALUE_TYPE_bool,  cb_cruise_on);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_cruise_control_speed,         SCS_VALUE_TYPE_float, cb_cruise_spd);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_fuel,                         SCS_VALUE_TYPE_float, cb_fuel);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_fuel_range,                   SCS_VALUE_TYPE_float, cb_fuel_range);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_fuel_average_consumption,     SCS_VALUE_TYPE_float, cb_fuel_avg);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_fuel_warning,                 SCS_VALUE_TYPE_bool,  cb_fuel_warn);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_oil_pressure,                 SCS_VALUE_TYPE_float, cb_oil_pres);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_oil_pressure_warning,         SCS_VALUE_TYPE_bool,  cb_oil_warn);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_oil_temperature,              SCS_VALUE_TYPE_float, cb_oil_temp);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_water_temperature,            SCS_VALUE_TYPE_float, cb_water_temp);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_water_temperature_warning,    SCS_VALUE_TYPE_bool,  cb_water_warn);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_brake_temperature,            SCS_VALUE_TYPE_float, cb_brake_temp);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_brake_air_pressure,           SCS_VALUE_TYPE_float, cb_air_pres);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_brake_air_pressure_warning,   SCS_VALUE_TYPE_bool,  cb_air_warn);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_brake_air_pressure_emergency, SCS_VALUE_TYPE_bool,  cb_air_emerg);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_battery_voltage,              SCS_VALUE_TYPE_float, cb_battery);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_battery_voltage_warning,      SCS_VALUE_TYPE_bool,  cb_bat_warn);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_adblue_warning,               SCS_VALUE_TYPE_bool,  cb_adblue_warn);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_wear_engine,                  SCS_VALUE_TYPE_float, cb_wear_engine);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_wear_transmission,            SCS_VALUE_TYPE_float, cb_wear_trans);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_wear_cabin,                   SCS_VALUE_TYPE_float, cb_wear_cabin);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_wear_chassis,                 SCS_VALUE_TYPE_float, cb_wear_chassis);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_wear_wheels,                  SCS_VALUE_TYPE_float, cb_wear_wheels);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_parking_brake,                SCS_VALUE_TYPE_bool,  cb_park_brake);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_motor_brake,                  SCS_VALUE_TYPE_bool,  cb_motor_brake);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_differential_lock,            SCS_VALUE_TYPE_bool,  cb_diff_lock);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_lift_axle,                    SCS_VALUE_TYPE_bool,  cb_lift_axle);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_retarder_level,               SCS_VALUE_TYPE_s32,   cb_retarder);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_light_parking,                SCS_VALUE_TYPE_bool,  cb_lt_park);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_light_low_beam,               SCS_VALUE_TYPE_bool,  cb_lt_low);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_light_high_beam,              SCS_VALUE_TYPE_bool,  cb_lt_high);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_light_beacon,                 SCS_VALUE_TYPE_bool,  cb_lt_beacon);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_light_brake,                  SCS_VALUE_TYPE_bool,  cb_lt_brake);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_light_reverse,                SCS_VALUE_TYPE_bool,  cb_lt_reverse);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_wipers,                       SCS_VALUE_TYPE_bool,  cb_wipers);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_blinker_left,                 SCS_VALUE_TYPE_bool,  cb_blink_l);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_blinker_right,                SCS_VALUE_TYPE_bool,  cb_blink_r);
-    REG(SCS_TELEMETRY_TRUCK_CHANNEL_hazard_warning,               SCS_VALUE_TYPE_bool,  cb_hazard);
-#undef REG
-
-    // ── Indexed wheel channels (0..PITWALL_MAX_WHEELS-1) ─────────────────────
-    for (scs_u32_t i = 0; i < PITWALL_MAX_WHEELS; ++i) {
-        p->register_for_channel(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_susp_deflection, i,
-            SCS_VALUE_TYPE_float, SCS_TELEMETRY_CHANNEL_FLAG_none, cb_wheel_susp,  nullptr);
-        p->register_for_channel(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_velocity,        i,
-            SCS_VALUE_TYPE_float, SCS_TELEMETRY_CHANNEL_FLAG_none, cb_wheel_vel,   nullptr);
-        p->register_for_channel(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_on_ground,       i,
-            SCS_VALUE_TYPE_bool,  SCS_TELEMETRY_CHANNEL_FLAG_none, cb_wheel_ground, nullptr);
+    for (scs_u32_t i = 0; i < kMaxWheels; ++i) {
+        channel(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_susp_deflection, i, SCS_VALUE_TYPE_float, storeFloat, &g_now.wheels[i].suspension);
+        channel(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_velocity, i, SCS_VALUE_TYPE_float, storeFloat, &g_now.wheels[i].angularVelocity);
+        channel(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_on_ground, i, SCS_VALUE_TYPE_bool, storeBool, &g_now.wheels[i].onGround);
     }
 
+    p->common.log(SCS_LOG_TYPE_message, "[PitWall] telemetry plugin ready");
     return SCS_RESULT_ok;
 }
 
-__declspec(dllexport)
-void __cdecl scs_telemetry_shutdown(void) {
-    shm_cleanup();
-}
-
-} // extern "C"
+SCSAPI_VOID scs_telemetry_shutdown(void) { closeSharedMemory(); }
 
 BOOL APIENTRY DllMain(HMODULE, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_DETACH) shm_cleanup();
+    if (reason == DLL_PROCESS_DETACH) closeSharedMemory();
     return TRUE;
 }

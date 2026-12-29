@@ -1,0 +1,358 @@
+#include "app.h"
+#include "game.h"
+#include "saves.h"
+
+namespace pitwall {
+
+static std::string dump(const Json& j) { return j.dump(-1, ' ', false, Json::error_handler_t::replace); }
+// Strings from the game may contain broken UTF-8 (mods); storage needs valid text.
+static std::string clean(const std::string& s) { return Json::parse(dump(Json(s))).get<std::string>(); }
+
+App::App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::string selftest)
+    : host_(std::move(host)), dataDir_(std::move(dataDir)), pluginDll_(std::move(pluginDll)), selftest_(std::move(selftest)) {
+    config_ = Json::parse(readFile(dataDir_ / "config.json").value_or("{}"), nullptr, false);
+    if (!config_.is_object()) config_ = Json::object();
+    if (!config_.contains("gamePath")) config_["gamePath"] = pathUtf8(game::locate());
+    engine_.onEvent = [this](const EngineEvent& e) { if (!seeding_) send("race", {{"type", e.type}, {"text", e.text}}); };
+    engine_.onRun = [this](Run&& r) { finishRun(std::move(r)); };
+    engine_.autoRearm = config_.value("autoRearm", true);
+    hud_.setEnabled(config_.value("hud", false));
+    openLibrary(demo || config_.value("demo", false));
+}
+
+void App::saveConfig() { writeFileAtomic(dataDir_ / "config.json", dump(config_)); }
+
+void App::send(const char* event, const Json& data) { host_.post("{\"event\":\"" + std::string(event) + "\",\"data\":" + dump(data) + "}"); }
+
+// Demo data lives in its own folder and never mixes with real runs.
+void App::openLibrary(bool demo) {
+    engine_.setTrack(std::nullopt);
+    if (roads_) roads_->flush();
+    demo_ = demo;
+    connection_ = Connection::Offline;
+    snapshot_ = {}; car_ = {};
+    recording_ = false; recorded_.clear(); newRoads_ = Json::array(); pinnedReference_.clear();
+    const fs::path root = demo ? dataDir_ / "demo" : dataDir_;
+    store_ = std::make_unique<Store>(root);
+    roads_ = std::make_unique<RoadMap>(root / "roads.bin");
+    driver_ = demo ? std::make_unique<DemoDriver>(std::random_device{}()) : nullptr;
+    if (demo && store_->tracks().empty() && store_->runs().empty()) seedDemo();
+    selectTrack(config_.value(demo ? "demoTrack" : "track", ""));
+}
+
+void App::seedDemo() {
+    seeding_ = true;
+    const Track t = store_->saveTrack(DemoDriver::demoTrack());
+    DemoDriver d(7);
+    engine_.setTrack(t); engine_.setVehicle("PitWall Demo GT"); engine_.arm();
+    for (int i = 0; i < 60 * 60 * 30 && store_->runs().size() < 6; ++i) {
+        const Phase p = engine_.phase();
+        const size_t before = store_->runs().size();
+        const MotionSample m = d.step(1 / 60.0, p != Phase::Running, p == Phase::Running);
+        engine_.feed(m);
+        roads_->add(m.x, m.z);
+        if (store_->runs().size() != before) d.retune();
+    }
+    seeding_ = false;
+}
+
+void App::selectTrack(const std::string& id) {
+    const auto it = store_->tracks().find(id);
+    pinnedReference_.clear();
+    if (it == store_->tracks().end()) engine_.setTrack(std::nullopt);
+    else { engine_.setTrack(it->second); refreshReference(); }
+    config_[demo_ ? "demoTrack" : "track"] = it == store_->tracks().end() ? "" : id;
+    saveConfig();
+}
+
+void App::refreshReference() {
+    if (!engine_.track()) return;
+    const Track& t = *engine_.track();
+    if (!pinnedReference_.empty() && !store_->runs().count(pinnedReference_)) pinnedReference_.clear();
+    const auto id = pinnedReference_.empty() ? store_->bestRunId(t) : std::optional(pinnedReference_);
+    if (!id) engine_.setReference(std::nullopt);
+    else if (!engine_.reference() || engine_.reference()->id != *id) engine_.setReference(store_->loadRun(*id));
+    engine_.setBestSectors(store_->bestSectors(t));
+}
+
+void App::finishRun(Run&& r) {
+    const std::string id = store_->saveRun(r);
+    refreshReference();
+    if (seeding_) return;
+    if (driver_) driver_->retune();
+    if (id.empty()) send("race", {{"type", "warning"}, {"text", "Не удалось сохранить заезд на диск"}});
+    else send("runs", {{"runs", runList()}, {"added", id}});
+}
+
+void App::feed(const MotionSample& s) {
+    if (recording_ && (recorded_.empty() || length(Vec2{s.x, s.z} - recorded_.back()) >= 4)) {
+        if (!recorded_.empty() && length(Vec2{s.x, s.z} - recorded_.back()) > 200) recorded_.clear();   // teleported
+        recorded_.push_back({s.x, s.z});
+    }
+    for (const auto& p : roads_->add(s.x, s.z)) newRoads_.push_back({p.x, p.z, p.start ? 1 : 0});
+    engine_.feed(s);
+    car_ = s;
+}
+
+void App::tick(double seconds) {
+    std::vector<MotionSample> samples;
+    if (driver_) {
+        demoDebt_ = std::min(demoDebt_ + seconds, 0.5);
+        for (; demoDebt_ >= 1 / 60.0; demoDebt_ -= 1 / 60.0) {
+            const Phase p = engine_.phase();
+            // The demo driver knows only its own start box; elsewhere it just laps.
+            const bool ownTrack = engine_.track() && !engine_.track()->gates.empty() && engine_.track()->gates[0].id == "demo0";
+            const bool wait = ownTrack && engine_.track()->standingStart && (p == Phase::Approach || p == Phase::Staged || p == Phase::Lights);
+            feed(driver_->step(1 / 60.0, wait, !wait));
+        }
+        snapshot_ = driver_->snapshot();
+        connection_ = Connection::Live;
+    } else {
+        const Connection was = connection_;
+        connection_ = source_.poll(samples, snapshot_);
+        if (connection_ == Connection::Offline && was != Connection::Offline) { engine_.connectionLost(); roads_->breakLine(); }
+        if (connection_ == Connection::Live || connection_ == Connection::Paused)
+            engine_.setVehicle(clean(std::string(snapshot_.vehicleBrand) + (snapshot_.vehicleBrand[0] ? " " : "") + snapshot_.vehicleName));
+        for (const MotionSample& s : samples) feed(s);
+        if (connection_ == Connection::Live || connection_ == Connection::Paused) car_ = snapshot_.motion;
+    }
+    if ((sinceFlush_ += seconds) > 10) { sinceFlush_ = 0; roads_->flush(); }
+    if ((sincePush_ += seconds) >= 0.045) { sincePush_ = 0; pushLive(); hud_.update(engine_, car_, connection_ == Connection::Live); }
+}
+
+static const char* connectionName(Connection c) {
+    switch (c) {
+    case Connection::Offline: return "offline";
+    case Connection::Waiting: return "waiting";
+    case Connection::Paused: return "paused";
+    case Connection::Live: return "live";
+    case Connection::WrongVersion: return "wrongVersion";
+    }
+    return "";
+}
+
+void App::pushLive() {
+    Json j{{"connection", connectionName(connection_)}, {"demo", demo_}, {"race", engine_.status()}, {"recording", recording_}};
+    if (recording_) j["recordedPoints"] = recorded_.size();
+    if (connection_ == Connection::Live || connection_ == Connection::Paused) {
+        const Snapshot& s = snapshot_;
+        const MotionSample& m = car_;
+        j["car"] = {{"x", m.x}, {"y", m.y}, {"z", m.z}, {"h", m.heading}, {"speed", m.speed}, {"rpm", m.rpm}, {"gear", m.gear},
+                    {"throttle", m.throttle}, {"brake", m.brake}, {"clutch", m.clutch}, {"steer", m.steer}, {"fuel", m.fuel}, {"damage", m.damage}};
+        j["state"] = {{"vehicle", clean(std::string(s.vehicleBrand) + " " + s.vehicleName)}, {"rpmLimit", s.rpmLimit}, {"fuelCapacity", s.fuelCapacity},
+                      {"speedLimit", s.speedLimit}, {"fuelRange", s.fuelRange}, {"fuelAverage", s.fuelAverage}, {"odometer", s.odometer},
+                      {"oilPressure", s.oilPressure}, {"oilTemp", s.oilTemp}, {"waterTemp", s.waterTemp}, {"brakeTemp", s.brakeTemp},
+                      {"airPressure", s.airPressure}, {"battery", s.battery}, {"gameMinutes", s.gameMinutes},
+                      {"wear", {s.wearEngine, s.wearTransmission, s.wearCabin, s.wearChassis, s.wearWheels}},
+                      {"engineOn", !!s.engineOn}, {"parkingBrake", !!s.parkingBrake}, {"lowBeam", !!s.lowBeam}, {"highBeam", !!s.highBeam},
+                      {"hazard", !!s.hazard}, {"wipers", !!s.wipers}, {"fuelWarning", !!s.fuelWarning}, {"oilWarning", !!s.oilWarning},
+                      {"waterWarning", !!s.waterWarning}, {"airWarning", !!s.airWarning}, {"batteryWarning", !!s.batteryWarning}};
+        Json wheels = Json::array();
+        for (uint32_t i = 0; i < std::min(s.wheelCount, kMaxWheels); ++i) {
+            const WheelState& w = s.wheels[i];
+            // Surface speed against road speed; meaningless while almost standing.
+            const double surface = w.angularVelocity * 2 * kPi * w.radius;
+            const double slip = std::abs(m.speed) > 2 ? (surface - m.speed) / std::abs(m.speed) : 0;
+            wheels.push_back({{"ground", !!w.onGround}, {"powered", !!w.powered}, {"suspension", w.suspension}, {"slip", std::clamp(slip, -1.0, 1.0)}});
+        }
+        j["state"]["wheels"] = std::move(wheels);
+    }
+    if (!newRoads_.empty()) { j["roads"] = std::move(newRoads_); newRoads_ = Json::array(); }
+    send("live", j);
+}
+
+Json App::runList() const { Json a = Json::array(); for (const auto& [id, r] : store_->runs()) a.push_back(r); return a; }
+Json App::trackList() const {
+    Json a = Json::array();
+    for (const auto& [id, t] : store_->tracks()) { Json j = t; j["problem"] = t.problem(); j["bestRun"] = store_->bestRunId(t).value_or(""); a.push_back(std::move(j)); }
+    return a;
+}
+
+Json App::gameState() const {
+    static constexpr const char* names[] = {"noGame", "missing", "outdated", "installed"};
+    const std::string cfg = readFile(game::documents() / "config.cfg").value_or("");
+    return {{"path", config_.value("gamePath", "")}, {"plugin", names[int(game::pluginState(pathFromUtf8(config_.value("gamePath", "")), pluginDll_))]},
+            {"running", game::isRunning()}, {"hasConfig", !cfg.empty()},
+            {"console", configVar(cfg, "g_console") == "1" && configVar(cfg, "g_developer") == "1"},
+            {"textSaves", configVar(cfg, "g_save_format") == "2"}};
+}
+
+Json App::state() const {
+    Json roads = Json::array();
+    for (const auto& p : roads_->points()) roads.push_back({p.x, p.z, p.start ? 1 : 0});
+    return {{"version", PITWALL_VERSION}, {"demo", demo_}, {"hud", hud_.enabled()}, {"dataDir", pathUtf8(dataDir_)}, {"selftest", selftest_},
+            {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
+            {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_}};
+}
+
+void App::onMessage(const std::string& text) {
+    Json id;
+    try {
+        const Json m = Json::parse(text);
+        id = m.at("id");
+        const std::string method = m.at("method");
+        const Json p = m.value("params", Json::object());
+        if (method == "runs.get") {          // stored text goes through as is: traces are large
+            const auto run = store_->loadRunText(p.at("id"));
+            if (!run) throw std::runtime_error("Запись заезда не найдена на диске");
+            host_.post("{\"id\":" + dump(id) + ",\"result\":" + *run + "}");
+            return;
+        }
+        if (method == "dev.capture" && !selftest_.empty()) {
+            host_.capture(p.at("name"), [this, id](bool ok) { host_.post(dump({{"id", id}, {"result", ok}})); });
+            return;
+        }
+        host_.post(dump({{"id", id}, {"result", call(method, p)}}));
+    } catch (const Json::exception& e) {
+        host_.post(dump({{"id", id}, {"error", std::string("Неверный запрос: ") + e.what()}}));
+    } catch (const std::exception& e) {
+        host_.post(dump({{"id", id}, {"error", e.what()}}));
+    }
+}
+
+Json App::call(const std::string& method, const Json& p) {
+    if (method == "state") return state();
+
+    // ---- tracks
+    if (method == "tracks.save") {
+        Track t = p.at("track").get<Track>();
+        const Track saved = store_->saveTrack(t);
+        // Editing the selected track must reach race control; cosmetic edits keep it armed.
+        if (engine_.track() && engine_.track()->id == saved.id) {
+            const bool armed = engine_.phase() != Phase::Idle && engine_.phase() != Phase::NoTrack;
+            engine_.setTrack(saved); pinnedReference_.clear(); refreshReference();
+            if (armed) engine_.arm();
+        }
+        return {{"id", saved.id}, {"tracks", trackList()}};
+    }
+    if (method == "tracks.delete") {
+        const std::string id = p.at("id");
+        if (engine_.track() && engine_.track()->id == id) selectTrack("");
+        store_->deleteTrack(id);
+        return {{"tracks", trackList()}};
+    }
+    if (method == "tracks.select") { selectTrack(p.at("id")); return true; }
+
+    // ---- path recording
+    if (method == "record.start") { recorded_.clear(); recording_ = true; return true; }
+    if (method == "record.stop") {
+        recording_ = false;
+        Json a = Json::array();
+        for (const Vec2& v : recorded_) a.push_back({v.x, v.z});
+        return a;
+    }
+
+    // ---- race control
+    if (method == "race.arm") {
+        if (engine_.track() && !engine_.track()->problem().empty()) throw std::runtime_error(engine_.track()->problem());
+        if (!engine_.track()) throw std::runtime_error("Сначала выберите трассу");
+        engine_.arm(); return true;
+    }
+    if (method == "race.stop") { engine_.stop(); return true; }
+    if (method == "race.autoRearm") { engine_.autoRearm = p.at("on"); config_["autoRearm"] = engine_.autoRearm; saveConfig(); return true; }
+    if (method == "race.reference") { pinnedReference_ = p.at("id"); refreshReference(); return true; }
+
+    // ---- runs
+    if (method == "runs.delete") {
+        Json failed = Json::array();
+        for (const std::string id : p.at("ids")) if (!store_->deleteRun(id)) failed.push_back(id);
+        refreshReference();
+        return {{"runs", runList()}, {"tracks", trackList()}, {"failed", failed}};
+    }
+    if (method == "runs.restore") {
+        for (const std::string id : p.at("ids")) store_->restoreRun(id);
+        refreshReference();
+        return {{"runs", runList()}, {"tracks", trackList()}};
+    }
+    if (method == "runs.comment") { if (!store_->setComment(p.at("id"), p.at("text"))) throw std::runtime_error("Не удалось сохранить комментарий"); return true; }
+
+    // ---- pit
+    if (method == "pit.message") {
+        if (!hud_.enabled()) throw std::runtime_error("Включите HUD гонщика, иначе сообщение негде показать");
+        hud_.message(p.at("text"), std::clamp(p.value("seconds", 6.0), 1.0, 60.0)); return true;
+    }
+    if (method == "pit.hud") { hud_.setEnabled(p.at("on")); config_["hud"] = hud_.enabled(); saveConfig(); return true; }
+    if (method == "game.command") {
+        // Only known variables with numeric arguments may be typed into the console.
+        static const std::vector<std::string> allowed{"g_set_time", "g_set_weather", "g_traffic", "g_police", "g_fatigue", "g_fuel_simulation"};
+        std::vector<std::string> out;
+        for (const std::string c : p.at("commands")) {
+            const std::string name = c.substr(0, c.find(' '));
+            if (std::find(allowed.begin(), allowed.end(), name) == allowed.end() ||
+                c.find_first_not_of("0123456789. ", name.size()) != std::string::npos) throw std::runtime_error("Недопустимая команда: " + c);
+            out.push_back(c);
+        }
+        if (!gameState().at("console").get<bool>()) throw std::runtime_error("Сначала включите консоль игры");
+        game::sendConsole(out);
+        return true;
+    }
+
+    // ---- game installation
+    if (method == "game.state") return gameState();
+    if (method == "game.browse") { const fs::path f = host_.pickFolder(); return f.empty() ? Json() : Json(pathUtf8(f)); }
+    if (method == "game.detect") return pathUtf8(game::locate());
+    if (method == "game.setPath") {
+        const fs::path path = pathFromUtf8(p.at("path"));
+        if (!game::isGameFolder(path)) throw std::runtime_error("В этой папке нет bin\\win_x64\\eurotrucks2.exe");
+        config_["gamePath"] = pathUtf8(path); saveConfig();
+        return gameState();
+    }
+    if (method == "game.installPlugin") { game::installPlugin(pathFromUtf8(config_.value("gamePath", "")), pluginDll_); return gameState(); }
+    if (method == "game.removePlugin") { game::removePlugin(pathFromUtf8(config_.value("gamePath", ""))); return gameState(); }
+    if (method == "game.configure") {
+        if (game::isRunning()) throw std::runtime_error("Закройте игру: при выходе она перезапишет настройки");
+        const fs::path file = game::documents() / "config.cfg";
+        const auto cfg = readFile(file);
+        if (!cfg) throw std::runtime_error("Файл config.cfg не найден. Запустите игру один раз и закройте её");
+        std::vector<std::pair<std::string, std::string>> vars;
+        if (p.value("console", false)) { vars.push_back({"g_console", "1"}); vars.push_back({"g_developer", "1"}); }
+        if (p.value("textSaves", false)) vars.push_back({"g_save_format", "2"});
+        std::error_code ec;
+        fs::path backup = file; backup += ".pitwall.bak";
+        fs::copy_file(file, backup, fs::copy_options::skip_existing, ec);
+        if (!fs::exists(backup, ec) || !writeFileAtomic(file, setConfigVars(*cfg, vars))) throw std::runtime_error("Не удалось изменить config.cfg");
+        return gameState();
+    }
+
+    // ---- money and level
+    if (method == "saves.list") return {{"running", game::isRunning()}, {"profiles", listProfiles(game::documents())}};
+    if (method == "saves.levelXp") return levelToXp(std::clamp(p.at("level").get<int>(), 0, 1000));
+    if (method == "saves.apply") {
+        std::optional<int64_t> money, xp;
+        if (p.contains("money") && !p["money"].is_null()) money = std::clamp<int64_t>(p["money"].get<int64_t>(), 0, 999'999'999'999);
+        if (p.contains("level") && !p["level"].is_null()) xp = levelToXp(std::clamp(p["level"].get<int>(), 0, 1000));
+        if (!money && !xp) throw std::runtime_error("Укажите деньги или уровень");
+        applySave(game::documents(), p.at("path"), money, xp);
+        return listProfiles(game::documents());
+    }
+
+    // ---- misc
+    if (method == "demo.set") { const bool on = p.at("on"); config_["demo"] = on; openLibrary(on); return state(); }
+    if (method == "roads.clear") { roads_->clear(); return true; }
+    if (method == "file.save") {
+        const fs::path f = host_.pickFile(p.at("name"), true);
+        if (f.empty()) return false;
+        if (!writeFileAtomic(f, p.at("text"))) throw std::runtime_error("Не удалось записать файл");
+        return true;
+    }
+    if (method == "file.open") {
+        const fs::path f = host_.pickFile("", false);
+        if (f.empty()) return nullptr;
+        const auto data = readFile(f);
+        if (!data) throw std::runtime_error("Не удалось прочитать файл");
+        return *data;
+    }
+    if (method == "dev.hud" && !selftest_.empty()) {
+        if (p.contains("message")) hud_.message(p["message"], 5);
+        std::error_code ec; fs::create_directories(dataDir_ / "shots", ec);
+        hud_.saveNextFrame((dataDir_ / "shots" / (p.at("name").get<std::string>() + ".png")).wstring());
+        return true;
+    }
+    if (method == "dev.quit" && !selftest_.empty()) {
+        writeFileAtomic(dataDir_ / "selftest.json", p.dump(1));
+        host_.quit(p.value("ok", false) ? 0 : 1);
+        return true;
+    }
+    throw std::runtime_error("Неизвестный метод " + method);
+}
+}

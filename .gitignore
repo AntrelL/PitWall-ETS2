@@ -1,6 +1,5 @@
 build/
-thirdparty/webview2/
+.tools/
+.vs/
 *.user
 *.suo
-.vs/
-pitwall-ets2.config

@@ -1,0 +1,7 @@
+#include "src/app/resources.h"
+RES_HTML   RCDATA "src/ui/index.html"
+RES_CSS    RCDATA "src/ui/app.css"
+RES_JS     RCDATA "app.bundle.js"
+RES_PLUGIN RCDATA "ets2-pitwall.dll"
+RES_LOADER RCDATA "thirdparty/webview2/WebView2Loader.dll"
+1 24 "src/app/app.manifest"
