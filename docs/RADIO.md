@@ -44,7 +44,7 @@ amplitude. The volume on the radio page is only that of the radio.
 
 In a race everything the driver hears is real: the engineer on the radio and the [start signals](#start-signals). The voice of the computer
 is off and only meant for trying things alone; it says the metres to the place, laps, warnings and typed messages. Without a Russian voice in the system it
-speaks English. Prompts recorded by a real person are [planned](PLANS.md#recorded-prompts).
+speaks English. There will be no recorded phrases either: [only live](PLANS.md#voice-only-live).
 
 ## Start signals
 

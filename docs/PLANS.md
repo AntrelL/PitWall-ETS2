@@ -21,8 +21,7 @@ Done for Windows in 0.8.0: [RADIO.md](RADIO.md). Left:
   - Linux: the stream of the game in PipeWire or PulseAudio, not the monitor of the whole output, for the same reason.
   - Mixed in before the compression, only while the talk button is held, with the slider "Car noise".
   - The same capture gives the sound for the video recording and the live camera.
-- Spoken prompts for the pit box, as for the place on the grid.
-- With several drivers: a channel for each of them and one for all.
+- With several drivers: channels of a team, and one of the race control for all. See [Teams](#teams-and-what-a-rival-may-see).
 
 ## Extra screens: phones, tablets, small displays
 
@@ -46,6 +45,35 @@ The driver puts a phone behind the wheel and sees a dashboard; the engineer may 
 - The grid already has places. Names, colours and the compass go through `driversNow()` in `map.js`, which returns a list. Needed: `Link` with several drivers, a race engine for each of them, common lights, positions and gaps.
 - The clocks of the computers must be matched for the common start: the lights go out at an agreed moment, not when a message arrives.
 
+### Teams and what a rival may see
+
+Asked for by the owner on 2026-12-29. A race has teams, a team has engineers, one or more drivers and its own pits. Both must work:
+
+- **Two drivers of one team**: a common pit, the engineer sees everything of both cars.
+- **Two drivers of two teams**: separate pits and engineers. Of the other team only what a real pit wall gets from race control is visible.
+
+| Data | Own team | Rival |
+| --- | --- | --- |
+| Place on the map, position, gap in seconds | yes | yes |
+| Lap and sector times, best lap, laps done | yes | yes |
+| In the pits, number of stops, penalties, retired | yes | yes |
+| Name, team, colour, car model | yes | yes |
+| Pedals, steering, revs, gear, slip, temperatures | yes | no |
+| Fuel, damage, setup, money | yes | no |
+| Radio, log, routes and private markers | yes | no |
+| Live camera, recorded telemetry | yes | after the race, if that team allows it |
+
+Last rows and the speed trap are a proposal. Consequences for the design:
+
+- **The limit is where the data is sent, not where it is drawn.** A program of a rival never receives the hidden values, otherwise anybody could read
+  them from the connection.
+- So there are two links: a full one inside the team (as today), and a public one to the **race control**, the program that holds the race. It gets
+  position and times of every car and sends the public table back.
+- One clock and one timing for all: every driver's own program times the crossings (that is exact to the frame), race control only compares them.
+- A pit belongs to a team. Repair, fuel and setups work only in the own one. Two cars of one team share it: the second one waits, as in reality.
+- Radio channels are kept apart by a key of the team, not only by frequency. Listening to rivals could be an option of the race, as it is in some series.
+- Race control sets the rules before the start: teams, laps, track, which data is public.
+
 ## Pit stop
 
 The pit box is entered with the same drawing as the place on the grid: `drawBox()` in `race.js` needs only a place and a heading.
@@ -68,11 +96,10 @@ The pit box is entered with the same drawing as the place on the grid: `drawBox(
 - Garages the drivers own in the game appear as bases, read from the save. A list shows or hides each of them, by driver. A base can serve
   as pits, too.
 
-## Recorded prompts
+## Voice: only live
 
-No synthetic voices in the finished program: that is the user's decision. A page where the engineer records the phrases with the own microphone
-("box this lap", numbers, "left", "right", "stop"), listens and records again. The program plays them through the radio exactly like live speech.
-Phrases that were not recorded stay silent. The recordings are copied to the driver together with the library.
+Decided by the owner on 2026-12-29: no synthetic voice and no phrases recorded in advance. What the driver hears in a race is a person who talks at
+that moment, and the start signals. The computer voice stays an option for trying things alone, off by default.
 
 ## Weather
 
@@ -136,8 +163,8 @@ The user marks points, the program finds the way along the roads, as a navigator
 
 Asked for by the owner on 2026-12-29. Needs several drivers on the link and the team accounting.
 
-- **Setup**: solo or several drivers, track, laps, kind of start, places on the grid, a car for every driver. A setup can be saved and used again.
+- **Setup**: solo or several drivers, [one team or several](#teams-and-what-a-rival-may-see), track, laps, kind of start, places on the grid, a car for every driver. A setup can be saved and used again.
 - **During the race**: positions, gap to the leader and to the car ahead, laps left, best lap and sectors of each driver.
 - **Result**: final places, total time, gaps, best laps, penalties and retirements; kept in the archive.
 - **Replay**: all cars on one map and one time axis, the data of any chosen driver, and the camera recording of each of them (see the synchronous
-  video). The clocks of the PCs differ, so every recording and trace is placed on the common time of the race.
+  video); of another team only what it allows. The clocks of the PCs differ, so every recording and trace is placed on the common time of the race.
