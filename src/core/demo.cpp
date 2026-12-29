@@ -36,6 +36,27 @@ Track DemoDriver::demoTrack() {
     return t;
 }
 
+Track DemoDriver::rallyTrack() {
+    const auto p = line();
+    Track t;
+    t.name = "Демо-ралли";
+    t.circuit = false; t.standingStart = false;
+    t.notes = "Участок из точки А в точку Б, старт с хода";
+    const char* names[] = {"Старт", "Отсечка 1", "Отсечка 2", "Финиш"};
+    for (int i = 0; i < 4; ++i) {
+        const size_t k = 130 + i * 190;
+        Gate g;
+        g.id = "rally" + std::to_string(i);
+        g.name = names[i];
+        g.x = p[k].x; g.z = p[k].z;
+        g.heading = dirToHeading(p[k + 1] - p[k - 1]);
+        g.width = 16;
+        t.gates.push_back(g);
+    }
+    for (size_t i = 110; i <= 720; i += 6) t.path.push_back(p[i]);
+    return t;
+}
+
 DemoDriver::DemoDriver(uint32_t seed) : path_(line()), rng_(seed) {
     const size_t n = path_.size();
     cum_.assign(n, 0); limit_.assign(n, 60);
@@ -95,8 +116,11 @@ MotionSample DemoDriver::step(double dt, bool wantStart, bool go) {
     const Vec2 p = c + rightOf(headingToDir(h)) * (wobble_ * 1.5);
     const double turn = wrapHalfTurn(h - heading_);
     heading_ = h;
+    accel_ += (a - accel_) * std::min(1.0, dt * 8);
+    // Turning left (counter-clockwise) pushes the acceleration to the left, i.e. to negative x.
+    lateral_ += (-turn * 2 * kPi / dt * v_ - lateral_) * std::min(1.0, dt * 3);
     m.t = t_; m.x = p.x; m.y = 20; m.z = p.z;
-    m.heading = float(h);
+    m.heading = float(wrapTurn(h - (v_ > 5 ? lateral_ / 9.81 * 5 / 360 : 0)));     // the nose points into the corner
     m.speed = float(v_);
     static constexpr double top[] = {0, 13, 22, 32, 43, 54, 70};
     int gear = v_ < 0.05 ? 0 : 1;
@@ -104,9 +128,15 @@ MotionSample DemoDriver::step(double dt, bool wantStart, bool go) {
     m.gear = gear;
     m.rpm = float(gear ? 1100 + 6100 * std::min(1.0, v_ / top[gear]) : 900);
     m.throttle = float(throttle_); m.brake = float(brake_);
-    m.steer = float(std::clamp(turn / std::max(v_ * dt, 0.01) * 60, -1.0, 1.0));
+    m.steer = float(std::clamp(-lateral_ / std::max(v_ * v_, 25.0) * 40, -1.0, 1.0));
     m.fuel = float(fuel_); m.damage = float(damage_);
-    return last_ = m;
+    if (gear != gear_) clutch_ = 1;
+    gear_ = gear;
+    clutch_ = v_ < 0.05 ? 1 : std::max(0.0, clutch_ - dt * 4);
+    m.clutch = float(clutch_);
+    last_ = m;
+    last_.slip = m.slip = worstSlip(snapshot());
+    return m;
 }
 
 Snapshot DemoDriver::snapshot() const {
@@ -118,11 +148,14 @@ Snapshot DemoDriver::snapshot() const {
     s.odometer = float(4210 + s_ / 1000);
     s.oilPressure = 62; s.oilTemp = 98; s.waterTemp = 91; s.battery = 14.1f; s.airPressure = 125;
     s.brakeTemp = float(90 + 260 * brake_);
+    s.accelX = float(lateral_); s.accelZ = float(-accel_);
     s.gameMinutes = 14 * 60 + 20;
     s.engineOn = s.electricOn = s.lowBeam = 1;
     s.brakeLight = brake_ > 0.05;
     s.wheelCount = 4;
-    for (int i = 0; i < 4; ++i) s.wheels[i] = {0.33f, float(0.02 * brake_), float(v_ / (2 * kPi * 0.33)), 1, uint8_t(i > 1), uint8_t(i < 2), 0};
+    // Rear wheels spin under power at low speed, front ones slide under braking.
+    const double spin = v_ > 0.1 ? 0.45 * throttle_ * std::max(0.0, 1 - v_ / 16) : 0, lock = 0.4 * std::max(0.0, brake_ - 0.35);
+    for (int i = 0; i < 4; ++i) s.wheels[i] = {0.33f, float(0.02 * brake_), float(v_ * (i > 1 ? 1 / (1 - spin) : 1 - lock) / (2 * kPi * 0.33)), 1, uint8_t(i > 1), uint8_t(i < 2), 0};
     std::strcpy(s.vehicleBrand, "PitWall");
     std::strcpy(s.vehicleName, "Demo GT");
     std::strcpy(s.vehicleId, "demo.gt");

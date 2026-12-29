@@ -1,72 +1,108 @@
 // ---- pit wall engineer --------------------------------------------------------------------
 function PitView() {
+  const map = new MapView({ follow: true, draw(m) {
+    const t = trackById(S.selectedTrack), l = S.live;
+    if (t) { m.track(closedPath(t), sectorTint(t, l)); t.gates.forEach((g, i) => m.gate(g, { start: i === 0, label: gateLabel(g, i, t.circuit, t.gates.length) })); }
+    if (l && l.target) m.pin(l.target.x, l.target.z, l.target.name, '#5fb3ff', true);
+    if (l && l.car) m.car(l.car, l.connection === 'live' ? '#5fb3ff' : '#77828f', true);
+  } });
+  map.content = () => { const t = trackById(S.selectedTrack); return t && [...t.path, ...t.gates.map(g => [g.x, g.z])]; };
+  map.scale = .55; map.fitted = true;
+  const clock = Clock(), sectors = SectorBar(), records = Records(), log = h('div.log.grow', { 'aria-label': 'Журнал' });
+  const standard = ['Бокс, бокс', 'Темп хороший', 'Прибавь', 'Береги машину', 'Последний круг', 'Береги топливо', 'Жёлтые флаги', 'Стоп, заезд окончен'];
+  const phrases = h('div.stack');
+  let editing = false;
+  function renderPhrases() {
+    const list = S.ui.phrases || standard, area = h('textarea', { rows: 9, 'aria-label': 'Быстрые сообщения, по одному в строке', value: list.join('\n') });
+    fill(phrases, editing ? [area, h('div.row', {}, h('button.primary', { onclick: act(async () => { S.ui.phrases = area.value.split('\n').map(x => x.trim().slice(0, 60)).filter(Boolean).slice(0, 24); await rpc('ui.set', { phrases: S.ui.phrases }); editing = false; renderPhrases(); }) }, 'Сохранить'), h('button', { onclick: () => { editing = false; renderPhrases(); } }, 'Отмена'), h('span.dim', {}, 'По одному сообщению в строке'))]
+      : [h('div.phrases', {}, list.map(t => h('button', { onclick: () => sendText(t) }, t))), h('div', {}, h('button.quiet', { onclick: () => { editing = true; renderPhrases(); } }, 'Изменить сообщения'))]);
+  }
+  renderPhrases();
   const text = h('input', { placeholder: 'Например: бокс в конце круга', maxlength: 60, 'aria-label': 'Сообщение' });
   const sendText = act(async t => { if (!t) return; await rpc('pit.message', { text: t, seconds: 7 }); toast('Показано гонщику: ' + t); });
   const hud = h('input', { type: 'checkbox', checked: S.hud, onchange: act(async () => { await rpc('pit.hud', { on: hud.checked }); S.hud = hud.checked; }) });
   const command = (...commands) => act(async () => { await rpc('game.command', { commands }); toast('Команда отправлена в игру'); });
   const time = h('select', { style: 'width:90px', 'aria-label': 'Время' }, Array.from({ length: 24 }, (_, i) => h('option', { value: i, selected: i === 12 }, i + ':00')));
-  const world = h('div.section');
+  const world = h('div.card');
   function render() {
     const g = S.game;
     fill(world, h('h2', {}, 'Мир игры'),
-      h('p.dim', {}, 'Команды вводятся в консоль игры на этом компьютере: окно игры на секунду выходит вперёд. Отправляйте их, когда машина стоит.'),
+      h('p.dim', {}, 'Команды вводятся в консоль игры на этом компьютере: окно игры на секунду выходит вперёд. Отправляйте их, когда машина стоит. Настройки двигателя и коробки на ходу пока недоступны.'),
       !g.console ? h('div.note.warn.row', {}, h('span.grow', {}, g.hasConfig ? 'Консоль игры выключена.' : 'Игра ещё ни разу не запускалась, файла настроек нет.'), g.hasConfig && h('button', { onclick: act(async () => { S.game = await rpc('game.configure', { console: true }); render(); toast('Консоль включена. Запустите игру'); }) }, 'Включить консоль')) : null,
-      h('div.row.wrap', {}, h('span.dim', { style: 'width:90px' }, 'Время'), time, h('button', { disabled: !g.console, onclick: () => command(`g_set_time ${time.value} 0`)() }, 'Установить'), [['Рассвет', 6], ['Полдень', 12], ['Закат', 19], ['Ночь', 0]].map(([n, v]) => h('button', { disabled: !g.console, onclick: command(`g_set_time ${v} 0`) }, n))),
-      h('div.row.wrap', {}, h('span.dim', { style: 'width:90px' }, 'Погода'), h('button', { disabled: !g.console, onclick: command('g_set_weather 0') }, 'Ясно'), h('button', { disabled: !g.console, onclick: command('g_set_weather 1') }, 'Дождь')),
-      h('div.row.wrap', {}, h('span.dim', { style: 'width:90px' }, 'Дорога'), h('button', { disabled: !g.console, onclick: command('g_traffic 0', 'g_police 0', 'g_fatigue 0') }, 'Гоночный режим: без трафика, штрафов и усталости'), h('button', { disabled: !g.console, onclick: command('g_traffic 1', 'g_police 1', 'g_fatigue 1') }, 'Вернуть как было')));
+      h('div.worldrow', {}, h('span.dim', {}, 'Время'), h('div.row.wrap', {}, time, h('button', { disabled: !g.console, onclick: () => command(`g_set_time ${time.value} 0`)() }, 'Установить'), [['Рассвет', 6], ['Полдень', 12], ['Закат', 19], ['Ночь', 0]].map(([n, v]) => h('button', { disabled: !g.console, onclick: command(`g_set_time ${v} 0`) }, n)))),
+      h('div.worldrow', {}, h('span.dim', {}, 'Погода'), h('div.row.wrap', {}, h('button', { disabled: !g.console, onclick: command('g_set_weather 0') }, 'Ясно'), h('button', { disabled: !g.console, onclick: command('g_set_weather 1') }, 'Дождь'))),
+      h('div.worldrow', {}, h('span.dim', {}, 'Дорога'), h('div.row.wrap', {}, h('button', { disabled: !g.console, onclick: command('g_traffic 0', 'g_police 0', 'g_fatigue 0') }, 'Гоночный режим: без трафика, штрафов и усталости'), h('button', { disabled: !g.console, onclick: command('g_traffic 1', 'g_police 1', 'g_fatigue 1') }, 'Вернуть как было'))));
   }
   render();
-  const el = h('div.page', {}, h('div.stack', {},
-    h('div.section', {}, h('h2', {}, 'Связь с гонщиком'), h('label.check', {}, hud, 'Показывать HUD поверх игры'),
-      h('p.dim', {}, 'HUD ведёт к старту, показывает светофор, время, отставание и направление на следующую точку. Игра должна работать в окне без рамки.'),
-      h('form.row', { onsubmit: e => { e.preventDefault(); sendText(text.value.trim()); text.value = ''; } }, text, h('button.primary', {}, 'Отправить')),
-      h('div.row.wrap', {}, ['Бокс, бокс', 'Темп хороший', 'Прибавь', 'Береги машину', 'Последний круг', 'Стоп, заезд окончен'].map(t => h('button', { onclick: () => sendText(t) }, t)))),
-    world,
-    h('div.section', {}, h('h2', {}, 'Настройки машины'), h('p.dim', {}, 'Менять двигатель, коробку и подвеску на ходу пока нельзя: официальный SDK игры открыт только на чтение, а моды она читает при запуске. Что для этого нужно, описано в docs/LIVE-TUNING.md.'))));
-  return { el, live() {}, refresh: render, destroy() {} };
+  const refreshLog = () => fill(log, S.log.length ? S.log.map(logRow) : 'Здесь появятся события заезда и отправленные сообщения.');
+  refreshLog();
+  const el = h('div.pit', {}, h('div.pitwork.scroll', {},
+      h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Связь с гонщиком'), h('label.check', { title: 'Игра должна работать в окне без рамки' }, hud, 'HUD поверх игры')),
+        h('form.row', { onsubmit: e => { e.preventDefault(); sendText(text.value.trim()); text.value = ''; } }, text, h('button.primary', {}, 'Отправить')), phrases),
+      world, h('div.card.grow', {}, h('h2', {}, 'Журнал'), log)),
+    h('div.pitlive', {}, h('div.panel.pad.stack', {}, clock.el, sectors.el), records.el, map.el));
+  return { el, map, live(l) { clock.update(l); sectors.update(l); records.update(l); map.dirty = true; }, log: refreshLog, trackChanged() { map.dirty = true; }, refresh() { hud.checked = S.hud; render(); if (!editing) renderPhrases(); }, destroy: () => map.destroy() };
 }
 
 // ---- money and level -------------------------------------------------------------------------
-function ProfileView() {
-  const body = h('div.stack', { style: 'gap:28px' });
+function profileCards() {
+  const body = h('div', { style: 'display:contents' });
   let data = null, path = '';
   const age = m => m < 60 ? plural(m, 'минуту', 'минуты', 'минут') + ' назад' : m < 1440 ? plural(Math.floor(m / 60), 'час', 'часа', 'часов') + ' назад' : plural(Math.floor(m / 1440), 'день', 'дня', 'дней') + ' назад';
   const load = act(async () => { data = await rpc('saves.list'); S.game = await rpc('game.state'); render(); });
   function render() {
-    const g = S.game, text = data.profiles.flatMap(p => p.saves.filter(s => s.text).map(s => ({ ...s, profile: p })));
+    const g = S.game, all = data.profiles.flatMap(p => p.saves.map(s => ({ ...s, profile: p }))).sort((a, b) => a.ageMinutes - b.ageMinutes), text = all.filter(s => s.text);
     const cur = text.find(s => s.path === path) || text[0]; path = cur ? cur.path : '';
     const money = h('input', { type: 'number', min: 0, max: 999999999999, value: cur && cur.money != null ? cur.money : '' }), level = h('input', { type: 'number', min: 0, max: 1000, value: cur && cur.level != null ? cur.level : '' });
-    fill(body, h('div.section', {}, h('h2', {}, 'Деньги и уровень'), h('p.dim', {}, 'Меняет одиночное сохранение. Перед записью рядом создаётся резервная копия.'),
+    fill(body, h('div.card', {}, h('h2', {}, 'Деньги и уровень'), h('p.dim', {}, 'Меняет одиночное сохранение. Перед записью рядом создаётся резервная копия.'),
       data.running && h('div.note.warn', {}, 'Игра запущена. Выйдите в главное меню или закройте её, иначе она может перезаписать сохранение.'),
-      cur ? [h('label.field', {}, 'Сохранение', h('select', { onchange: e => { path = e.target.value; render(); } }, text.map(s => h('option', { value: s.path, selected: s.path === path }, `${s.profile.name}: ${s.folder}, ${age(s.ageMinutes)}`)))),
+      cur ? [h('div', {}, h('b', {}, `${cur.profile.name}: ${cur.folder}`), h('span.dim', {}, ', ' + age(cur.ageMinutes))),
         cur.profile.steamCloud && h('div.note.warn', {}, 'Профиль хранится в Steam Cloud: Steam может вернуть старую версию. Надёжнее отключить облако для этого профиля в игре.'),
         h('div.row', {}, h('label.field.grow', {}, 'Деньги, €', money), h('label.field.grow', {}, 'Уровень', level)),
         h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { const num = e => e.value === '' ? null : Math.round(+e.value); data.profiles = await rpc('saves.apply', { path, money: num(money), level: num(level) === cur.level ? null : num(level) }); render(); toast('Готово. Загрузите это сохранение в игре'); }) }, 'Записать'),
           [1e6, 1e7, 1e8].map(v => h('button', { onclick: () => { money.value = v; } }, (v / 1e6) + ' млн €')))]
         : h('p', {}, data.profiles.length ? 'Подходящих сохранений нет: они в зашифрованном формате.' : 'Профили игры не найдены. Запустите игру и создайте профиль.')),
-      h('div.section', {}, h('h2', {}, 'Формат сохранений'), h('p.dim', {}, g.textSaves ? 'Текстовый формат включён. Каждое новое сохранение можно изменить.' : 'Чтобы сохранения можно было менять, игра должна писать их текстом. Включите формат, запустите игру и сохранитесь.'),
-        h('div.row', {}, !g.textSaves && h('button', { disabled: !g.hasConfig, onclick: act(async () => { S.game = await rpc('game.configure', { textSaves: true }); render(); toast('Готово. Сохранитесь в игре и вернитесь сюда'); }) }, 'Включить текстовый формат'), h('button', { onclick: load }, 'Обновить список'))));
+      h('div.card', {}, h('h2', {}, 'Формат сохранений'), h('p.dim', {}, g.textSaves ? 'Текстовый формат включён. Каждое новое сохранение можно изменить.' : 'Чтобы сохранения можно было менять, игра должна писать их текстом. Включите формат, запустите игру и сохранитесь.'),
+        h('div.row', {}, !g.textSaves && h('button', { disabled: !g.hasConfig, onclick: act(async () => { S.game = await rpc('game.configure', { textSaves: true }); render(); toast('Готово. Сохранитесь в игре и вернитесь сюда'); }) }, 'Включить текстовый формат'), h('button', { onclick: load }, 'Обновить список'))),
+      h('div.card.flush', {}, h('h2', {}, 'Сохранения'), all.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Профиль'), h('th', {}, 'Сохранение'), h('th', {}, 'Когда'), h('th.num', {}, 'Деньги'), h('th.num', {}, 'Уровень'))),
+        h('tbody', {}, all.map(s => h('tr', { class: !s.text ? 'next' : 'click' + (s.path === path ? ' sel' : ''), onclick: () => { if (s.text) { path = s.path; render(); } } }, h('td.ell', {}, s.profile.name), h('td.ell', {}, s.folder), h('td', {}, age(s.ageMinutes)), h('td.num', {}, s.text && s.money != null ? s.money.toLocaleString('ru') + ' €' : ''), h('td.num', {}, s.text ? String(s.level ?? '') : 'зашифровано')))))
+        : h('p.dim', {}, 'Пусто. Когда игра будет установлена, создайте в ней профиль и сохранитесь. Все сохранения появятся в этой таблице.')));
   }
   load();
-  return { el: h('div.page', {}, body), live() {}, refresh() {}, destroy() {} };
+  return body;
 }
 
 // ---- settings -----------------------------------------------------------------------------------
+function updateBlock() {
+  const u = S.update || { status: 'idle' }, install = act(installUpdate);
+  const line = { idle: 'Проверки ещё не было.', checking: 'Проверяю…', upToDate: 'Установлена последняя версия.', available: `Доступна версия ${u.version}.`, downloading: `Скачиваю версию ${u.version}…`, ready: 'Скачано, осталось перезапустить программу.', failed: u.error }[u.status];
+  return [h('div', { class: u.status === 'failed' ? 'yellow' : '' }, line), u.notes && ['available', 'ready'].includes(u.status) && h('div.notes', {}, u.notes),
+    h('div.row', {}, (u.status === 'available' || u.status === 'ready' || u.status === 'failed' && u.version) && h('button.primary', { onclick: install }, 'Обновить до ' + u.version), h('button', { disabled: u.status === 'checking' || u.status === 'downloading', onclick: act(() => rpc('update.check')) }, 'Проверить'), h('span.dim', {}, 'Сейчас ' + S.version))];
+}
+
 function SettingsView() {
-  const body = h('div.stack', { style: 'gap:28px' });
+  const body = h('div', { style: 'display:contents' });
+  let screens = null;
+  const second = h('select', { 'aria-label': 'Раздел на втором мониторе', style: 'width:180px' }, Object.entries(Views).filter(([, v]) => v[0]).map(([k, v]) => h('option', { value: k, selected: k === 'board' }, v[0])));
+  const loadScreens = () => rpc('window.list').then(x => { screens = x; render(); }, () => {});
   const set = f => act(async () => { S.game = await f(); render(); });
   function render() {
     const g = S.game, path = h('input', { value: g.path || '', placeholder: 'Папка, в которой лежит bin\\win_x64\\eurotrucks2.exe' });
     const save = p => rpc('game.setPath', { path: p });
     const status = { noGame: 'Сначала укажите папку игры.', missing: 'Плагин не установлен.', outdated: 'В игре стоит другая версия плагина, её нужно обновить.', installed: 'Плагин установлен.' }[g.plugin];
-    fill(body, h('div.section', {}, h('h2', {}, 'Игра'), h('div.row', {}, path, h('button', { onclick: set(() => save(path.value.trim())) }, 'Применить'), h('button', { onclick: act(async () => { const p = await rpc('game.browse'); if (p) { S.game = await save(p); render(); } }) }, 'Обзор'), h('button', { onclick: act(async () => { const p = await rpc('game.detect'); if (!p) throw new Error('В библиотеках Steam игра не найдена, укажите папку вручную'); S.game = await save(p); render(); }) }, 'Найти')),
+    fill(body, h('div.card', {}, h('h2', {}, 'Игра'), h('div.row', {}, path, h('button', { onclick: set(() => save(path.value.trim())) }, 'Применить'), h('button', { onclick: act(async () => { const p = await rpc('game.browse'); if (p) { S.game = await save(p); render(); } }) }, 'Обзор'), h('button', { onclick: act(async () => { const p = await rpc('game.detect'); if (!p) throw new Error('В библиотеках Steam игра не найдена, укажите папку вручную'); S.game = await save(p); render(); }) }, 'Найти')),
       h('div.row.wrap', {}, h('span', { class: g.plugin === 'installed' ? 'green' : 'yellow' }, status), g.plugin !== 'noGame' && g.plugin !== 'installed' && h('button.primary', { onclick: act(async () => { S.game = await rpc('game.installPlugin'); render(); toast('Плагин установлен. Перезапустите игру'); }) }, g.plugin === 'outdated' ? 'Обновить плагин' : 'Установить плагин'), (g.plugin === 'installed' || g.plugin === 'outdated') && h('button', { onclick: set(() => rpc('game.removePlugin')) }, 'Удалить плагин')),
       h('p.dim', {}, 'При первом запуске игра спросит о сторонних дополнениях SDK. Ответьте «ОК».')),
-      h('div.section', {}, h('h2', {}, 'Демо-режим'), h('p.dim', {}, 'Виртуальный гонщик ездит по встроенной трассе. Данные демо хранятся отдельно от настоящих.'), h('div', {}, h('button', { onclick: () => setDemo(!S.demo) }, S.demo ? 'Выключить демо' : 'Включить демо'))),
-      h('div.section', {}, h('h2', {}, 'Карта дорог'), h('p.dim', {}, `Карта рисуется по проеханным дорогам, поэтому подходит для любых модов карт. Точек сейчас: ${S.roads.count}.`), h('div', {}, h('button.danger', { disabled: !S.roads.count, onclick: act(async () => { if (await ask({ title: 'Стереть карту дорог?', text: 'Её придётся проехать заново. Трассы и заезды останутся.', ok: 'Стереть', danger: true })) { await rpc('roads.clear'); S.roads = new Roads([]); render(); } }) }, 'Стереть карту'))),
-      h('div.section', {}, h('h2', {}, 'О программе'), h('p.dim', {}, `Версия ${S.version}. Данные: ${S.dataDir}`)));
+      h('div.card', {}, h('h2', {}, 'Экраны'), h('p.dim', {}, 'Любой раздел можно открыть в отдельном окне кнопкой в шапке. Программа запомнит, где стояло каждое окно, и откроет их так же.'),
+        screens && h('div.monitors', {}, screens.monitors.map((m, i) => h('div.monitor', { style: `aspect-ratio:${m.w}/${m.h}` }, h('b.num', {}, `${m.w} × ${m.h}`), h('span.dim', {}, i ? 'второе окно' : 'главное окно')))),
+        screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Развернуть станцию'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, 'Сейчас подключён один монитор.')),
+      h('div.card', {}, h('h2', {}, 'Обновления'), updateBlock()),
+      h('div.card', {}, h('h2', {}, 'Демо-режим'), h('p.dim', {}, 'Виртуальный гонщик ездит по встроенной трассе. Данные демо хранятся отдельно от настоящих.'), h('div', {}, h('button', { onclick: () => setDemo(!S.demo) }, S.demo ? 'Выключить демо' : 'Включить демо'))),
+      h('div.card', {}, h('h2', {}, 'Карта дорог'), h('p.dim', {}, `Дороги рисуются там, где гонщик уже проехал, поэтому подходят для любых модов карт. Точек сейчас: ${S.roads.count}. Города взяты из игры, берега и границы реальные и сходятся с игрой приблизительно.`), h('div', {}, h('button.danger', { disabled: !S.roads.count, onclick: act(async () => { if (await ask({ title: 'Стереть карту дорог?', text: 'Её придётся проехать заново. Трассы и заезды останутся.', ok: 'Стереть', danger: true })) { await rpc('roads.clear'); S.roads = new Roads([]); render(); } }) }, 'Стереть карту'))),
+      h('div.card', {}, h('h2', {}, 'О программе'), h('p.dim', {}, `Версия ${S.version}. Данные: ${S.dataDir}`)));
   }
   render();
+  loadScreens();
   rpc('game.state').then(g => { S.game = g; render(); }, () => {});
-  return { el: h('div.page', {}, body), live() {}, refresh: render, destroy() {} };
+  return { el: h('div.page', {}, h('div.masonry', {}, body, profileCards())), live() {}, refresh: render, destroy() {} };
 }

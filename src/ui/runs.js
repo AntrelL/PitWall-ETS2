@@ -1,8 +1,49 @@
 // ---- archive of runs ------------------------------------------------------------------
 const RunsState = { track: '', text: '', validOnly: false, sort: 'startedAt', desc: true, picked: new Set() };
 
+// How the time improves from run to run: one track, one distance, the oldest on the left.
+function Progress() {
+  const canvas = h('canvas', { 'aria-label': 'Прогресс по заездам' }), title = h('h3'), note = h('span.dim'), el = h('div.progress.panel.hidden', {}, h('div.row', {}, title, note), h('div.roll.grow', {}, canvas));
+  let list = [], points = [], over = null;
+  function update(rows) {
+    // The most driven combination among the filtered runs.
+    const groups = new Map();
+    for (const r of rows) if (r.finished && r.plannedLaps) { const k = [r.trackId, r.trackRevision, r.plannedLaps].join(); groups.has(k) ? groups.get(k).push(r) : groups.set(k, [r]); }
+    list = [...groups.values()].sort((a, b) => b.length - a.length)[0] || [];
+    list = list.slice().sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
+    el.classList.toggle('hidden', list.length < 2);
+    if (list.length < 2) return;
+    title.textContent = 'Прогресс: ' + list[0].trackName + (list[0].circuit ? ', ' + plural(list[0].plannedLaps, 'круг', 'круга', 'кругов') : '');
+    draw();
+  }
+  function draw() {
+    if (list.length < 2 || !canvas.clientWidth) return;
+    const [g, w, hh] = sizeCanvas(canvas), L = 84, R = 24, T = 12, B = 26, times = list.map(r => r.total);
+    let lo = Math.min(...times), hi = Math.max(...times); const spread = Math.max(hi - lo, .2); lo -= spread * .12; hi += spread * .12;
+    const X = i => L + i / (list.length - 1) * (w - L - R), Y = t => T + (hi - t) / (hi - lo) * (hh - T - B);     // faster is lower on the clock and on the chart
+    const raw = (hi - lo) / 4, step = [.05, .1, .2, .5, 1, 2, 5, 10, 20, 30, 60, 120, 300].find(s => s >= raw) || 600;
+    g.font = '12px Bahnschrift,Segoe UI'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineWidth = 1;
+    for (let t = Math.ceil(lo / step) * step; t < hi; t += step) { g.strokeStyle = '#232b34'; g.beginPath(); g.moveTo(L, Math.round(Y(t)) + .5); g.lineTo(w - R, Math.round(Y(t)) + .5); g.stroke(); g.fillStyle = '#77828f'; g.fillText(fmtTime(t, step < 1 ? 1 : 0), L - 10, Y(t)); }
+    // Record at each moment as steps, runs as dots.
+    let best = Infinity; g.strokeStyle = TIMING.purple; g.lineWidth = 1.5; g.beginPath();
+    list.forEach((r, i) => { if (!r.valid) return; const was = best; best = Math.min(best, r.total); if (was === Infinity) g.moveTo(X(i), Y(best)); else { g.lineTo(X(i), Y(was)); g.lineTo(X(i), Y(best)); } });
+    if (best < Infinity) g.lineTo(X(list.length - 1), Y(best)); g.stroke();
+    points = list.map((r, i) => [X(i), Y(r.total), r]);
+    const record = Math.min(...list.filter(r => r.valid).map(r => r.total));
+    for (const [x, y, r] of points) { g.beginPath(); g.arc(x, y, r === over ? 7 : 5, 0, 7); g.fillStyle = r.valid ? (r.total === record ? TIMING.purple : '#eef1f4') : '#171c22'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = r.valid ? '#171c22' : '#77828f'; g.stroke(); }
+    g.fillStyle = '#77828f'; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillText(fmtDate(list[0].startedAt), L, hh - 6); g.textAlign = 'right'; g.fillText(fmtDate(list[list.length - 1].startedAt), w - R, hh - 6);
+    note.textContent = over ? `${fmtTime(over.total)}  ${fmtDate(over.startedAt)}${over.valid ? '' : ', не в зачёт'}` : 'Линия показывает рекорд, точка открывает реплей';
+  }
+  const hit = e => { const p = points.map(p => [Math.hypot(p[0] - e.offsetX, p[1] - e.offsetY), p[2]]).sort((a, b) => a[0] - b[0])[0]; return p && p[0] < 16 ? p[1] : null; };
+  canvas.addEventListener('pointermove', e => { const o = hit(e); if (o !== over) { over = o; canvas.style.cursor = o ? 'pointer' : ''; draw(); } });
+  canvas.addEventListener('pointerleave', () => { over = null; draw(); });
+  canvas.addEventListener('click', e => { const r = hit(e); if (r) openReplay(r.id); });
+  const observer = new ResizeObserver(() => requestAnimationFrame(draw)); observer.observe(canvas);
+  return { el, update, destroy: () => observer.disconnect() };
+}
+
 function RunsView() {
-  const head = h('div.filters.panel'), body = h('div.grow.scroll.panel');
+  const head = h('div.filters.panel'), body = h('div.grow.scroll.panel'), progress = Progress();
   const st = RunsState;
   const bestOf = r => { let b = Infinity; for (const q of S.runs) if (q.trackId === r.trackId && q.trackRevision === r.trackRevision && q.plannedLaps === r.plannedLaps && q.valid) b = Math.min(b, q.total); return b; };
   const columns = [
@@ -41,6 +82,7 @@ function RunsView() {
   }
   function renderBody() {
     const list = rows();
+    progress.update(list);
     if (!S.runs.length) { fill(body, h('div.empty', {}, h('h2', {}, 'Заездов пока нет'), h('p', {}, 'Выберите трассу, нажмите «Ждать старт» и проедьте её. Запись появится здесь сама.'), h('button.primary', { onclick: () => go('race') }, 'К гонке'))); return; }
     if (!list.length) { fill(body, h('div.empty', {}, 'Под фильтр ничего не подошло.', h('button', { onclick: () => { Object.assign(st, { track: '', text: '', validOnly: false }); render(); } }, 'Сбросить фильтр'))); return; }
     const all = list.every(r => st.picked.has(r.id));
@@ -52,7 +94,7 @@ function RunsView() {
   }
   function render() { for (const id of st.picked) if (!runById(id)) st.picked.delete(id); renderHead(); renderBody(); }
   render();
-  return { el: h('div.runs', {}, head, body), refresh: render, live() {}, destroy() {} };
+  return { el: h('div.runs', {}, head, body, progress.el), refresh: render, live() {}, destroy: () => progress.destroy() };
 }
 const openReplay = (id, other) => go('replay', { id, other });
 
@@ -113,7 +155,7 @@ function ReplayView({ id, other }) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hh);
     const T = run.trace, L = 112, R = 14, end = T.d[T.d.length - 1] || 1, X = d => L + d / end * (w - L - R);
     let top = 1; for (const v of T.v) top = Math.max(top, v); if (ref) for (const v of ref.trace.v) top = Math.max(top, v);
-    const lanes = [['Скорость', .40], ['Газ / тормоз', .2], ['Передача', .17], ref && ['Отставание, с', .23]].filter(Boolean), sum = lanes.reduce((a, l) => a + l[1], 0);
+    const slips = T.slip && T.slip.some(v => Math.abs(v) > .05), lanes = [['Скорость', .36], ['Педали', .2], slips && ['Скольжение', .14], ['Передача', .14], ref && ['Отставание, с', .23]].filter(Boolean), sum = lanes.reduce((a, l) => a + l[1], 0);
     let y = 10; const area = {};
     g.font = '13px Segoe UI'; g.textBaseline = 'top';
     for (const [n, share] of lanes) { const H = (hh - 20) * share / sum - 10; area[n] = [y, H]; g.fillStyle = '#a3adb9'; g.textAlign = 'left'; g.fillText(n, 12, y); g.strokeStyle = '#2a313b'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, y + H + .5); g.lineTo(w - R, y + H + .5); g.stroke(); y += H + 10; }
@@ -126,7 +168,9 @@ function ReplayView({ id, other }) {
     };
     if (ref) { const L2 = ref.link, back = d => { for (let i = 1; i < L2.length; i++) if (d <= L2[i][1]) return L2[i - 1][0] + (L2[i][0] - L2[i - 1][0]) * (d - L2[i - 1][1]) / (L2[i][1] - L2[i - 1][1] || 1); return null; }; line(ref, 'v', 'Скорость', 0, top, B, back); }
     line(run, 'v', 'Скорость', 0, top, A);
-    line(run, 'thr', 'Газ / тормоз', 0, 1, '#3ddc84'); line(run, 'brk', 'Газ / тормоз', 0, 1, '#ff5449');
+    if (T.clu) line(run, 'clu', 'Педали', 0, 1, '#5c6875');
+    line(run, 'thr', 'Педали', 0, 1, '#3ddc84'); line(run, 'brk', 'Педали', 0, 1, '#ff5449');
+    if (slips) line(run, 'slip', 'Скольжение', -1, 1, '#ffcf40');
     let gears = 1; for (const v of T.gear) gears = Math.max(gears, v); line(run, 'gear', 'Передача', 0, gears, '#eef1f4');
     g.fillStyle = '#77828f'; g.font = '12px Bahnschrift,Segoe UI';
     g.fillText(Math.round(kmh(top)) + ' км/ч', 12, area['Скорость'][0] + 18); g.fillText('макс. ' + gears, 12, area['Передача'][0] + 18);

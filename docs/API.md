@@ -31,6 +31,15 @@
 | `saves.list` | — | `running`, `profiles` |
 | `saves.levelXp` | `level` | опыт для уровня |
 | `saves.apply` | `path`, `money`, `level` | профили |
+| `pit.target` | `x`, `z`, `name`, пусто — отменить | `true` |
+| `markers.save` | `markers`: `id, name, x, z` | `true` |
+| `ui.set` | `layers`, `phrases` | `true`. Поля дополняют сохранённые |
+| `update.check` / `update.install` | — | состояние / оно же, ход виден в событии `update` |
+| `window.page` | `page`, `title` | `true`. Окно сообщает, что в нём открыто |
+| `window.open` | `page` | id окна |
+| `window.arrange` | `page` для второго монитора | `true` |
+| `window.fullscreen` / `window.close` | — | `true` или `false` |
+| `window.list` | — | `windows`, `monitors` |
 | `demo.set` | `on` | новое состояние |
 | `roads.clear` | — | `true` |
 | `file.save` / `file.open` | `name`, `text` / — | `true` / текст |
@@ -40,6 +49,9 @@
 
 - `live`, 20 раз в секунду: `connection`, `car`, `state`, `race`, новые точки `roads`, признак `recording`.
 - `race`: `type` (`phase`, `gate`, `lap`, `finish`, `warning`, `info`) и `text`.
+- `sync`: что изменило другое окно, `from` — его id. `reload`, `roadsCleared` — сменилась библиотека, стёрта карта.
+- `update`: `status` (`idle`, `checking`, `upToDate`, `available`, `downloading`, `ready`, `failed`), `version`, `notes`, `error`.
+- `notice`: `text`, сообщение пользователю.
 - `runs`: полный список после нового заезда, `added` — его id.
 
 При подключении через Steam те же сообщения пойдут по сети, см. [STEAM.md](STEAM.md).

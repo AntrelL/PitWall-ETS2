@@ -114,7 +114,7 @@ function simplify(p, eps) {                    // Douglas-Peucker, iterative
 }
 
 // ---- application state -----------------------------------------------------------
-const S = { tracks: [], runs: [], roads: null, live: null, game: {}, selectedTrack: '', view: null };
+const S = { hist: [], markers: [], ui: {}, tracks: [], runs: [], roads: null, live: null, game: {}, selectedTrack: '', view: null };
 const trackById = id => S.tracks.find(t => t.id === id);
 const runById = id => S.runs.find(r => r.id === id);
 const isFinish = (circuit, i, n) => !circuit && i === n - 1;

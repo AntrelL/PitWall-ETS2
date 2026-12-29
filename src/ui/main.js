@@ -1,9 +1,26 @@
 // ---- shell -------------------------------------------------------------------------------------
-const Views = { race: ['Гонка', RaceView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], profile: ['Профиль', ProfileView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
+const Views = { race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
 S.log = [];
 const connEl = h('div.conn', {}, h('i'), h('span', {}, 'Нет связи'));
 const trackSelect = h('select', { 'aria-label': 'Трасса', onchange: act(() => selectTrack(trackSelect.value)) });
 const demoBadge = h('span.badge.hidden', {}, 'Демо');
+
+const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; };
+const updateBtn = h('button.primary.hidden', { onclick: act(() => installUpdate()) });
+async function installUpdate() {
+  if (Draft.dirty && !await ask({ title: 'Обновить сейчас?', text: `Трасса «${Draft.track.name}» не сохранена, изменения пропадут при перезапуске.`, ok: 'Обновить', danger: true })) return;
+  await rpc('update.install');
+}
+function showUpdate(u) {
+  S.update = u;
+  updateBtn.classList.toggle('hidden', !['available', 'downloading', 'ready'].includes(u.status));
+  updateBtn.disabled = u.status === 'downloading';
+  updateBtn.textContent = u.status === 'downloading' ? 'Обновляю…' : 'Обновить';
+  updateBtn.title = 'Новая версия ' + u.version;
+  if (S.viewName === 'settings') S.view.refresh();
+}
+on('update', showUpdate);
+on('notice', n => toast(n.text));
 
 function go(name, params) {
   if (S.view) S.view.destroy();
@@ -11,6 +28,8 @@ function go(name, params) {
   S.view = Views[name][1](params);
   fill($('#view'), S.view.el);
   if (S.live) S.view.live(S.live);
+  const page = name === 'replay' ? 'runs' : name;
+  rpc('window.page', { page, title: Views[page][0] }).catch(() => {});
   document.querySelectorAll('nav button').forEach(b => b.dataset.view === (name === 'replay' ? 'runs' : name) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 }
 function updateTop() {
@@ -23,7 +42,7 @@ async function selectTrack(id) {
   S.selectedTrack = id; S.pinnedReference = ''; S.lastRun = null; updateTop();
   if (S.view && S.view.trackChanged) S.view.trackChanged();
 }
-function apply(state) { Object.assign(S, state, { roads: new Roads(state.roads), live: null, lastRun: null, log: [] }); Draft.track = null; Draft.dirty = false; Draft.undo = []; Draft.redo = []; RunsState.picked.clear(); RunsState.track = ''; updateTop(); }
+function apply(state) { Object.assign(MapLayers, (state.ui || {}).layers); Object.assign(S, state, { hist: [], roads: new Roads(state.roads), live: null, lastRun: null, log: [] }); Draft.track = null; Draft.dirty = false; Draft.undo = []; Draft.redo = []; RunsState.picked.clear(); RunsState.track = ''; updateTop(); }
 const setDemo = act(async on => { apply(await rpc('demo.set', { on })); go('race'); });
 
 const names = { offline: 'Нет связи с игрой', waiting: 'Игра загружается', paused: 'Пауза', live: 'На связи', wrongVersion: 'Обновите плагин' };
@@ -31,6 +50,11 @@ on('live', l => {
   if (!S.roads) return;
   if (l.roads) S.roads.add(l.roads);
   S.live = l;
+  if (l.car && l.connection === 'live') {
+    const c = l.car, a = l.state.accel || [0, 0, 0], t = performance.now() / 1000;
+    S.hist.push({ t, v: Math.abs(kmh(c.speed)), rpm: c.rpm, limit: l.state.rpmLimit, thr: c.throttle, brk: c.brake, clu: c.clutch, slip: c.slip || 0, gear: c.gear, steer: c.steer, gx: -a[0] / 9.81, gz: a[2] / 9.81 * -1 });
+    while (S.hist[0].t < t - HISTORY - 1) S.hist.shift();
+  }
   connEl.className = 'conn ' + l.connection; connEl.lastChild.textContent = names[l.connection];
   if (S.view) S.view.live(l);
 });
@@ -41,15 +65,33 @@ on('race', e => {
   S.log.length = Math.min(S.log.length, 60);
   if (S.view && S.view.log) S.view.log();
 });
+// Another window has changed something: take the new state over.
+on('sync', d => {
+  if (d.from === BOOT.id) return;
+  const was = S.selectedTrack;
+  const { from, ...rest } = d;
+  Object.assign(S, rest); updateTop();
+  if (rest.ui && rest.ui.layers) Object.assign(MapLayers, rest.ui.layers);
+  if (was !== S.selectedTrack) { S.lastRun = null; if (S.view && S.view.trackChanged) S.view.trackChanged(); }
+  if (S.view) S.view.refresh();
+});
+on('reload', act(async d => { if (d.from === BOOT.id) return; const page = S.viewName === 'replay' ? 'runs' : S.viewName; apply(await rpc('state')); go(page); }));
+on('roadsCleared', d => { if (d.from !== BOOT.id) { S.roads = new Roads([]); if (S.view) S.view.refresh(); } });
 on('runs', d => { S.runs = d.runs; S.lastRun = d.added; if (S.view) S.view.refresh(); });
 
 async function boot() {
   fill($('#top'), h('div.brand', {}, 'PitWall'), h('nav', { 'aria-label': 'Разделы' }, Object.entries(Views).filter(([, v]) => v[0]).map(([k, v]) => h('button', { 'data-view': k, onclick: () => go(k) }, v[0]))),
-    h('div.right', {}, demoBadge, trackSelect, connEl));
-  apply(await rpc('state'));
-  go('race');
-  if (!S.demo && S.game.plugin !== 'installed' && !S.runs.length)
+    h('div.right', {}, updateBtn, demoBadge, trackSelect, connEl,
+      h('div.row', { style: 'gap:2px' }, h('button.quiet.icon', { title: 'Открыть этот раздел в новом окне', 'aria-label': 'В новом окне', onclick: act(() => rpc('window.open', { page: S.viewName === 'replay' ? 'runs' : S.viewName })) }, icon('M6 3H3v10h10v-3M9 2.5h4.5V7M13.2 2.8 7.5 8.5')),
+        h('button.quiet.icon', { title: 'На весь экран (F11)', 'aria-label': 'На весь экран', onclick: act(() => rpc('window.fullscreen')) }, icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10')))));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'F11') { e.preventDefault(); rpc('window.fullscreen'); }
+    if (e.altKey && /^Digit[1-7]$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); go(Object.keys(Views)[e.code[5] - 1]); }
+  });
+  apply(await rpc('state')); showUpdate(S.update);
+  go(Views[BOOT.page] ? BOOT.page : 'race');
+  if (BOOT.main && !S.demo && S.game.plugin !== 'installed' && !S.runs.length)
     toast('Плагин ещё не установлен в игру', { action: 'Настроить', onaction: () => go('settings') });
-  if (S.selftest) selftest(S.selftest);
+  if (S.selftest && BOOT.main) selftest(S.selftest);
 }
 boot().catch(e => toast(e.message, { error: true, ms: 60000 }));

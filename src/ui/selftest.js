@@ -1,5 +1,6 @@
 // ---- end-to-end check inside the real window: PitWall-ETS2.exe --selftest <part> --data <dir>---------
 async function selftest(part) {
+  const [kind, size] = part.split('-');
   const begin = performance.now();
   const report = [], sleep = ms => new Promise(r => setTimeout(r, ms));
   const check = (name, ok, extra) => report.push({ name, ok: !!ok, extra: extra === undefined ? null : extra, at: Math.round(performance.now() - begin) });
@@ -9,21 +10,56 @@ async function selftest(part) {
   window.addEventListener('error', e => check('js error', false, e.message));
   window.addEventListener('unhandledrejection', e => check('rejection', false, String(e.reason)));
   const finish = () => rpc('dev.quit', { ok: report.every(r => r.ok), report });
-  setTimeout(() => { check('time limit', false); finish(); }, 50000);
+  setTimeout(() => { check('time limit', false); finish(); }, 75000);
   try {
     const until = async (f, ms) => { for (let t = 0; t < ms; t += 50) { if (f()) return true; await sleep(50); } return false; };
     check('live', await until(() => S.live && S.live.connection === 'live', 5000));
-    check('demo seeded', S.tracks.length === 1 && S.runs.length === 6);
-    await selectTrack(S.tracks[0].id);
+    check('demo seeded', S.tracks.length === 2 && S.runs.length === 6);
+    const byName = n => S.tracks.find(t => t.name === n), ring = byName('Демо-кольцо');
+    await selectTrack(ring.id);
     await until(() => S.live.race.phase === 'idle', 2000); await sleep(100);
-    if (part === 'race') {
+    const page = async (k, wait = 500) => { go(k); await sleep(wait); check(k + ' overflow', !overflow().length, overflow()); await shot(k); };
+    if (kind === 'update') {
+      if (S.version === '0.0.1') {
+        await rpc('update.check');
+        if (!await until(() => S.update.status === 'available', 20000)) { check('update offered', false, S.update); return await finish(); }
+        await rpc('update.install'); await sleep(25000); check('restarted', false, S.update);   // the new copy writes the report
+      } else { await rpc('update.check'); check('updated copy runs', await until(() => S.update.status === 'upToDate', 20000), { version: S.version, update: S.update }); }
+    }
+    if (kind === 'screens') {
+      click('Ждать старт'); await until(() => S.live.race.phase === 'running', 45000); await sleep(1500); await shot('launch'); await sleep(10500);
+      for (const k of ['race', 'board', 'map', 'pit', 'tracks', 'runs', 'settings']) await page(k);
+    }
+    if (kind === 'map') {
+      go('map'); await sleep(300); const v = S.view, m = v.map;
+      m.fit(EUROPE); await shot('europe'); check('cities drawn', m.shown.length > 60, m.shown.length);
+      const s0 = m.scale, r = m.canvas.getBoundingClientRect(), at = [r.left + 200, r.top + 200], w0 = m.event({ offsetX: 200, offsetY: 200 });
+      m.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -700, clientX: at[0], clientY: at[1], cancelable: true })); await sleep(700);
+      const w1 = m.event({ offsetX: 200, offsetY: 200 }); check('wheel zooms around the cursor', m.scale > s0 * 2 && Math.hypot(w1.x - w0.x, w1.z - w0.z) * m.scale < 1.5, [m.scale / s0, (w1.x - w0.x) * m.scale]);
+      const input = $('.atlas input[type=search]'); input.value = 'Berlin'; input.dispatchEvent(new Event('input')); const found = document.querySelectorAll('.atlas .item'); check('search', found.length === 1, found.length); found[0].click(); await sleep(900);
+      const berlin = CITIES.find(c => c[0] === 'Berlin'); check('flies to the city', Math.hypot(m.cx - berlin[2], m.cz - berlin[3]) < 1, [m.cx, m.cz]);
+      await v.api.saveMarkers([{ id: 'a', name: 'Сервис', x: berlin[2] + 2000, z: berlin[3] - 1500 }]); check('marker stored', (await rpc('state')).markers.length === 1);
+      await v.api.guide({ name: 'Berlin', x: berlin[2], z: berlin[3] }); check('driver guided', await until(() => S.live.target && S.live.target.name === 'Berlin', 1000)); await shot('berlin');
+      await rpc('dev.hud', { name: 'hud-target', target: [berlin[2], berlin[3], 'Berlin'] }); await sleep(200);
+      v.api.setRuler(true); v.map.onpointer('click', { x: 0, z: 0 }); v.map.onpointer('click', { x: 3000, z: 4000 }); check('ruler', $('.dist').textContent === '5.00 км', $('.dist').textContent);
+      // A second window follows what happens in the first one.
+      const id = await rpc('window.open', { page: 'board' }); await sleep(3500);
+      check('two windows', (await rpc('window.list')).windows.length === 2); await rpc('dev.capture', { name: 'second-window', window: id });
+      await rpc('tracks.select', { id: '' }); await sleep(300); await rpc('dev.capture', { name: 'second-window-synced', window: id });
+      if ((await rpc('window.list')).monitors.length > 1) {
+        await rpc('window.arrange', { page: 'board' }); await sleep(1200);
+        const [a, b] = (await rpc('window.list')).windows.map(w => w.rect); check('one window per monitor', a[2] <= b[0] + 20 || b[2] <= a[0] + 20, [a, b]);
+        await shot('station-main'); await rpc('dev.capture', { name: 'station-second', window: id });
+      }
+    }
+    if (kind === 'race') {
     click('Ждать старт');
     check('approach', await until(() => S.live.race.phase === 'approach', 1000)); await shot('race-approach'); await rpc('dev.hud', { name: 'hud-approach' });
     check('lights', await until(() => S.live.race.phase === 'lights' && S.live.race.lights >= 3, 40000), S.live.race.phase); await shot('race-lights'); await rpc('dev.hud', { name: 'hud-lights' });
     check('running', await until(() => S.live.race.phase === 'running', 9000));
-    await sleep(6000); check('delta', S.live.race.delta != null, S.live.race.delta); check('race overflow', !overflow().length, overflow()); await shot('race-running'); await rpc('dev.hud', { name: 'hud-running', message: 'Бокс в конце круга' }); await sleep(200);
+    await sleep(6000); check('delta', S.live.race.delta != null, S.live.race.delta); await shot('race-running'); await rpc('dev.hud', { name: 'hud-running', message: 'Бокс в конце круга' }); await sleep(200);
     }
-    if (part === 'editor') {
+    if (kind === 'editor') {
     go('tracks'); await sleep(300);
     const v = S.view, c = v.map, before = Draft.track.gates.length;
     v.api.setMode('gate');
@@ -46,9 +82,15 @@ async function selftest(part) {
     v.api.change(t => { t.name = 'Проверка'; t.circuit = false; t.path = [[0, 0], [0, -400], [300, -400]]; });
     click('Разделить на секторы'); await sleep(100); $('#dialog input').value = '3'; click('Разделить'); await sleep(100);
     check('split sprint', Draft.track.gates.length === 4 && Math.abs(Draft.track.gates[0].heading) < 1e-6, Draft.track.gates.map(g => [g.x, g.z, g.heading]));
-    await v.api.save(); check('saved', S.tracks.length === 2 && !Draft.dirty);
+    await v.api.save(); check('saved', S.tracks.length === 3 && !Draft.dirty);
     }
-    if (part === 'archive') {
+    if (kind === 'editor') {
+      // A rally stage: from A to B, and the same road the other way.
+      const rally = byName('Демо-ралли'); await selectTrack(rally.id); await S.view.api.open(rally); await sleep(300); await shot('rally');
+      const g0 = Draft.track.gates[0].id; click('Развернуть трассу'); check('stage reversed', Draft.track.gates[3].id === g0 && Math.abs(angleDiff(Draft.track.gates[3].heading, rally.gates[0].heading)) > .499); click('Отменить');
+      go('race'); click('Ждать старт'); check('stage runs', await until(() => S.live.race.phase === 'running' && S.live.race.run.passes.length > 0, 60000), S.live.race.phase); await shot('rally-race');
+    }
+    if (kind === 'archive') {
     go('runs'); await sleep(200); check('runs table', document.querySelectorAll('tbody tr').length === S.runs.length); check('runs overflow', !overflow().length, overflow()); await shot('runs');
     const n = S.runs.length; document.querySelectorAll('tbody input')[0].click(); click('Удалить'); check('deleted', await until(() => S.runs.length === n - 1, 1000));
     click('Вернуть'); check('restored', await until(() => S.runs.length === n, 1000));
@@ -58,7 +100,6 @@ async function selftest(part) {
     check('delta ends with the time gap', Math.abs(last - (runById(a).total - runById(b).total)) < .1, [last, runById(a).total - runById(b).total]);
     check('replay overflow', !overflow().length, overflow()); await shot('replay');
     S.view.api.setPlaying(true); await sleep(1000); S.view.api.setPlaying(false); check('playback', Math.abs(S.view.api.state().time - 61) < .4, S.view.api.state().time);
-    for (const k of ['pit', 'profile', 'settings']) { go(k); await sleep(700); check(k + ' overflow', !overflow().length, overflow()); await shot(k); }
     let refused = false; try { await rpc('game.command', { commands: ['quit'] }); } catch { refused = true; } check('unknown console command refused', refused);
     }
   } catch (e) { check('exception', false, e.stack || String(e)); }

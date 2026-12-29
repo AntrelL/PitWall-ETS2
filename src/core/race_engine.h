@@ -37,6 +37,10 @@ public:
     // The box is behind the line: from 1 cm to kBoxLength.
     static constexpr double kBoxLength = 8, kMaxHeadingError = 10, kStopSpeed = 0.3;
     static constexpr double kFalseStartMove = 0.3, kGateHeight = 7, kTraceStep = 0.05;
+    // The next line also counts when it is passed beside the road, up to this far from its end.
+    static constexpr double kWideMargin = 30;
+    // Farther from the route than the first number is an excursion, closer than the second ends it.
+    static constexpr double kOffRoute = 40, kBackOnRoute = 20;
 
     std::function<void(const EngineEvent&)> onEvent;
     std::function<void(Run&&)>              onRun;
@@ -62,6 +66,10 @@ public:
     std::optional<double> delta() const { return delta_; }
     int nextGate() const { return nextGate_; }
     int lap() const { return lap_; }
+    // Where the driver should steer: the route ahead, or the way back to it. Empty without a route.
+    std::optional<Vec2> guide() const { return phase_ == Phase::Running ? guide_ : std::nullopt; }
+    bool offRoute() const { return offRoute_; }
+    double routeOffset() const { return routeOffset_; }
     Json status() const;
 
 private:
@@ -76,8 +84,10 @@ private:
     void violation(const std::string& text);
     void record(const MotionSample& s, double t);
     void updateDelta();
+    void updateRoute(const MotionSample& s);
+    Vec2 routeAt(double distance) const;
     // Interpolated crossing 0..1 between previous and current sample; +1 forward, -1 backward.
-    int crossing(const Gate& g, const MotionSample& a, const MotionSample& b, double& f) const;
+    int crossing(const Gate& g, const MotionSample& a, const MotionSample& b, double& f, double margin = 0, bool* wide = nullptr) const;
 
     std::optional<Track> track_;
     std::optional<Run> reference_;
@@ -101,6 +111,12 @@ private:
     int lap_ = 0, nextGate_ = 0;
     size_t refIndex_ = 0;
     std::optional<double> delta_;
+
+    std::vector<Vec2> route_;                 // closed on a circuit
+    double routeLength_ = 0, routePos_ = 0, routeOffset_ = 0, routeEnd_ = 0;
+    bool offRoute_ = false;
+    int excursions_ = 0;
+    std::optional<Vec2> guide_;
 };
 
 } // namespace pitwall

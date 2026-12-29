@@ -5,27 +5,34 @@
 #include <memory>
 #include "demo.h"
 #include "hud.h"
+#include "updater.h"
 #include "store.h"
 #include "telemetry_source.h"
 
 namespace pitwall {
 
 struct Host {
-    std::function<void(const std::string&)> post;                       // JSON text to the UI
+    std::function<void(int window, const std::string&)> post;           // JSON text to the UI, 0 = every window
+    std::function<Json(int window, const std::string& method, const Json&)> window;   // methods window.*
     std::function<fs::path()> pickFolder;
     std::function<fs::path(const std::string& name, bool save)> pickFile;
-    std::function<void(const std::string& name, std::function<void(bool)>)> capture;
+    std::function<void(int window, const std::string& name, std::function<void(bool)>)> capture;
     std::function<void(int)> quit;
 };
 
 class App {
 public:
     App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::string selftest);
-    void onMessage(const std::string& text);
+    void onMessage(int window, const std::string& text);
     void tick(double seconds);                                          // seconds since the previous tick
+
+    // Positions and pages of all windows, owned by the host.
+    Json layout() const { return config_.value("windows", Json::array()); }
+    void setLayout(Json windows) { if (config_.value("windows", Json()) != windows) { config_["windows"] = std::move(windows); saveConfig(); } }
 
 private:
     Json call(const std::string& method, const Json& p);
+    void sync(int from, const std::string& method);                     // tells every window what has changed
     void send(const char* event, const Json& data);
     void openLibrary(bool demo);
     void seedDemo();
@@ -39,6 +46,10 @@ private:
     Json gameState() const;
     Json runList() const;
     Json trackList() const;
+    Json markers() const;
+    Json updateState() const;
+    void setTarget(std::optional<Vec2> at, const std::string& name);
+    void updatePlugin();                                                // after an update of the program
 
     Host host_;
     fs::path dataDir_;
@@ -52,10 +63,15 @@ private:
     ShmSource source_;
     std::unique_ptr<DemoDriver> driver_;
     Hud hud_;
+    Updater updater_;
+    double sinceUpdateCheck_ = 0;
+    std::optional<Vec2> target_;                    // where the engineer sends the driver
+    std::string targetName_;
 
     Connection connection_ = Connection::Offline;
     Snapshot snapshot_{};
     MotionSample car_{};
+    double drift_ = 0;                                                  // degrees between the nose and the movement, positive = nose to the left
     std::string pinnedReference_;                                       // chosen by the engineer
     double demoDebt_ = 0, sincePush_ = 0, sinceFlush_ = 0;
     bool recording_ = false;

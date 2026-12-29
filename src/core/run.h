@@ -22,6 +22,7 @@ struct Lap { double time = 0; bool valid = true; };
 struct TracePoint {
     float t, x, y, z, heading, speed, rpm, throttle, brake, steer, fuel, dist;
     int   gear;
+    float clutch = 0, slip = 0;
 };
 
 struct Run {

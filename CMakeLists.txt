@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PitWall-ETS2 VERSION 0.3.0 LANGUAGES CXX RC)
+project(PitWall-ETS2 VERSION 0.4.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,7 +8,13 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 add_compile_options(-Wall -Wextra -fms-extensions -Wno-language-extension-token -Wno-microsoft)
-add_compile_definitions(PITWALL_VERSION="${PROJECT_VERSION}" UNICODE _UNICODE _WIN32_WINNT=0x0A00)
+# Overridden only to test updating from an older version.
+set(FAKE_VERSION "" CACHE STRING "Version the program reports instead of its own")
+set(APP_VERSION "${PROJECT_VERSION}")
+if(FAKE_VERSION)
+    set(APP_VERSION "${FAKE_VERSION}")
+endif()
+add_compile_definitions(PITWALL_VERSION="${APP_VERSION}" UNICODE _UNICODE _WIN32_WINNT=0x0A00)
 add_link_options(-static -s)
 
 # Telemetry plugin loaded by the game.
@@ -28,11 +34,12 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
     # The single executable carries the UI, the plugin and the WebView2 loader as resources.
     add_executable(PitWall-ETS2 WIN32
         src/app/main.cpp src/app/app.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
+        src/app/updater.cpp
         src/app/resources.rc)
     target_include_directories(PitWall-ETS2 PRIVATE src/app)
     target_include_directories(PitWall-ETS2 SYSTEM PRIVATE thirdparty/webview2)
-    target_link_libraries(PitWall-ETS2 PRIVATE core ole32 shell32 shlwapi gdiplus comdlg32 uuid dwmapi)
-    set(UI_JS base.js map.js race.js tracks.js runs.js pages.js selftest.js main.js)
+    target_link_libraries(PitWall-ETS2 PRIVATE core ole32 shell32 shlwapi gdiplus comdlg32 uuid dwmapi winhttp bcrypt)
+    set(UI_JS base.js land.js cities.js map.js widgets.js race.js board.js atlas.js tracks.js runs.js pages.js selftest.js main.js)
     list(TRANSFORM UI_JS PREPEND "${CMAKE_SOURCE_DIR}/src/ui/")
     add_custom_command(OUTPUT app.bundle.js COMMAND ${CMAKE_COMMAND} -E cat ${UI_JS} > app.bundle.js DEPENDS ${UI_JS} VERBATIM)
     set(UI_FILES ${CMAKE_SOURCE_DIR}/src/ui/index.html ${CMAKE_SOURCE_DIR}/src/ui/app.css ${CMAKE_BINARY_DIR}/app.bundle.js)

@@ -52,6 +52,7 @@ void publish() {
                           g_now.wearChassis, g_now.wearWheels};
     g_now.motion.damage = 0;
     for (float w : wear) if (w > g_now.motion.damage) g_now.motion.damage = w;
+    g_now.motion.slip = worstSlip(g_now);
     g_now.motion.epoch = g_epoch;
     g_now.updatedMs = GetTickCount64();
 

@@ -4,7 +4,7 @@ namespace pitwall {
 
 std::string Track::problem() const {
     if (gates.empty()) return "Поставьте линию старта";
-    if (!circuit && gates.size() < 2) return "Для спринта нужна линия финиша";
+    if (!circuit && gates.size() < 2) return "Для трассы из точки в точку нужна линия финиша";
     for (size_t i = 0; i < gates.size(); ++i)
         for (size_t j = i + 1; j < gates.size(); ++j)
             if (length(Vec2{gates[i].x, gates[i].z} - Vec2{gates[j].x, gates[j].z}) < 5 &&

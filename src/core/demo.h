@@ -10,6 +10,7 @@ class DemoDriver {
 public:
     explicit DemoDriver(uint32_t seed = 1);
     static Track demoTrack();
+    static Track rallyTrack();                        // a stage from A to B on the same road
     // Advances the simulation. wantStart: the engine waits for a start; go: driving is allowed.
     MotionSample step(double dt, bool wantStart, bool go);
     Snapshot snapshot() const;
@@ -20,8 +21,10 @@ private:
     std::vector<Vec2> path_;
     std::vector<double> cum_, limit_;                 // distance and corner speed per vertex
     double total_ = 0, s_ = 0, v_ = 0, t_ = 0, pace_ = 1, wobble_ = 0, fuel_ = 60, damage_ = 0;
-    double throttle_ = 0, brake_ = 0, heading_ = 0;
+    double throttle_ = 0, brake_ = 0, heading_ = 0, accel_ = 0, lateral_ = 0;
     std::mt19937 rng_;
+    int gear_ = 0;
+    double clutch_ = 0;
     MotionSample last_{};
 };
 }

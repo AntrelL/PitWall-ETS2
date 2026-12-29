@@ -13,7 +13,7 @@ namespace pitwall {
 
 constexpr char     kSharedMemoryName[] = "Local\\PitWallETS2Data";
 constexpr uint32_t kProtocolMagic      = 0x4C575450; // "PTWL"
-constexpr uint32_t kProtocolVersion    = 3;
+constexpr uint32_t kProtocolVersion    = 4;
 constexpr uint32_t kRingCapacity       = 4096;       // over a minute at 60 fps
 constexpr uint32_t kMaxWheels          = 14;
 
@@ -30,7 +30,7 @@ struct MotionSample {
     float   damage;            // 0..1, worst of all wear channels
     int32_t gear;              // <0 reverse, 0 neutral
     uint32_t epoch;            // changes when the physics clock restarts (save loaded etc.)
-    uint32_t reserved;
+    float    slip;             // the worst wheel: -1 locked .. 0 rolling .. 1 spinning on the spot
 };
 
 struct WheelState {
@@ -73,6 +73,24 @@ struct Snapshot {
     char     vehicleName[64];
     char     vehicleId[64];
 };
+
+// Slip of one wheel. The larger of both speeds is the base, so a standing start gives sane numbers too.
+inline float wheelSlip(const WheelState& w, float speed) {
+    if (!w.onGround || w.radius <= 0) return 0;
+    const float surface = w.angularVelocity * 6.2831853f * w.radius;
+    const float a = surface < 0 ? -surface : surface, b = speed < 0 ? -speed : speed;
+    const float base = a > b ? a : b;
+    if (base < 1.5f) return 0;                         // creeping: only noise
+    return (a - b) / base;
+}
+inline float worstSlip(const Snapshot& s) {
+    float worst = 0;
+    for (uint32_t i = 0; i < s.wheelCount && i < kMaxWheels; ++i) {
+        const float v = wheelSlip(s.wheels[i], s.motion.speed);
+        if ((v < 0 ? -v : v) > (worst < 0 ? -worst : worst)) worst = v;
+    }
+    return worst;
+}
 
 struct SharedBlock {
     uint32_t magic;

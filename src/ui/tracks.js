@@ -13,7 +13,8 @@ function TracksView() {
       const t = Draft.track;
       if (t) {
         const path = t.circuit && t.path.length > 2 && !drawing ? [...t.path, t.path[0]] : t.path;
-        m.line(path, '#5fb3ff', 4);
+        if (!drawing) m.track(path);
+        m.line(path, '#5fb3ff', drawing ? 4 : 2);
         if (drawing && ghost && t.path.length) m.line([t.path[t.path.length - 1], [ghost.x, ghost.z]], '#5fb3ff', 2, [6, 6]);
         t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && t.standingStart, selected: i === sel, color: i === sel ? '#5fb3ff' : '#eef1f4', label: gateLabel(g, i, t.circuit, t.gates.length) }));
         if (sel >= 0 && mode === 'select') { const [x, y] = handle(m, t.gates[sel]); m.g.beginPath(); m.g.arc(x, y, 7, 0, 7); m.g.fillStyle = '#5fb3ff'; m.g.fill(); }
@@ -164,6 +165,13 @@ function TracksView() {
       t.gates = out; sel = -1;
     });
   });
+  // The same road driven the other way. The start line of a circuit stays first.
+  const reverse = () => change(t => {
+    t.path.reverse(); t.gates.reverse();
+    if (t.circuit) t.gates.unshift(t.gates.pop());
+    for (const g of t.gates) g.heading = (g.heading + .5) % 1;
+    sel = -1;
+  });
   const exportTrack = act(async () => { if (await rpc('file.save', { name: Draft.track.name.replace(/[\\/:*?"<>|]/g, '_') + '.pitwall.json', text: JSON.stringify(Draft.track, null, 1) })) toast('Трасса сохранена в файл'); });
   const importTrack = act(async () => {
     const text = await rpc('file.open');
@@ -201,12 +209,12 @@ function TracksView() {
     const n = t.gates.length;
     fill(inspector,
       field('Название', h('input', { value: t.name, maxlength: 80, oninput: e => change(t => { t.name = e.target.value; }, { merge: 'name' }) })),
-      h('div.row', {}, field('Тип', h('select', { onchange: e => change(t => { t.circuit = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.circuit }, 'Кольцо'), h('option', { value: '0', selected: !t.circuit }, 'Спринт'))),
+      h('div.row', {}, field('Тип', h('select', { onchange: e => change(t => { t.circuit = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.circuit }, 'Кольцо'), h('option', { value: '0', selected: !t.circuit }, 'Из А в Б (ралли)'))),
         field('Старт', h('select', { onchange: e => change(t => { t.standingStart = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.standingStart }, 'С места'), h('option', { value: '0', selected: !t.standingStart }, 'С хода'))),
         t.circuit && field('Кругов', h('input', { type: 'number', min: 0, max: 999, value: t.laps, title: '0 — без ограничения', onchange: e => change(t => { t.laps = clamp(Math.round(+e.target.value || 0), 0, 999); }) }))),
       t.circuit && t.laps === 0 && h('p.dim', {}, '0 кругов: заезд идёт, пока инженер его не остановит.'),
       h('div.dim', {}, t.path.length > 1 ? 'Длина маршрута ' + fmtDist(pathLength(t.path)) : 'Маршрут не задан. Он не обязателен, но помогает расставить линии.'),
-      h('div.row.wrap', {}, h('button', { onclick: split }, 'Разделить на секторы'), t.path.length > 0 && h('button.quiet', { onclick: () => change(t => { t.path = []; }) }, 'Стереть маршрут')),
+      h('div.row.wrap', {}, h('button', { onclick: split }, 'Разделить на секторы'), n > 0 && h('button', { title: 'Те же линии в обратном направлении', onclick: reverse }, 'Развернуть трассу'), t.path.length > 0 && h('button.quiet', { onclick: () => change(t => { t.path = []; }) }, 'Стереть маршрут')),
       h('h3', {}, 'Линии по порядку проезда'),
       n ? h('div.gates', {}, t.gates.map((q, i) => h('div.gate', { class: i === sel ? 'sel' : '', onclick: () => { sel = i; render(); } },
         h('span.n', {}, String(i + 1)), h('span.grow.ell', {}, gateLabel(q, i, t.circuit, n)),
@@ -229,7 +237,7 @@ function TracksView() {
     // While typing keep the focused input alive.
     if (typeof typing === 'string' && !typing.startsWith('rotate')) renderFoot(); else renderInspector();
     fill(list, S.tracks.map(t => h('button.item', { 'aria-current': String(!!Draft.track && Draft.track.id === t.id), onclick: () => open(t) }, h('div', {}, t.name),
-      h('div.dim', {}, (t.circuit ? 'Кольцо' : 'Спринт') + ', ' + plural(t.gates.length, 'линия', 'линии', 'линий')), t.problem && h('div.yellow', {}, t.problem))),
+      h('div.dim', {}, (t.circuit ? 'Кольцо' : 'Из А в Б') + ', ' + plural(t.gates.length, 'линия', 'линии', 'линий')), t.problem && h('div.yellow', {}, t.problem))),
       Draft.track && !Draft.track.id && h('button.item', { 'aria-current': 'true' }, Draft.track.name, h('div.dim', {}, 'Не сохранена')));
   }
   const keys = e => {
@@ -245,5 +253,5 @@ function TracksView() {
   document.addEventListener('keydown', keys);
   const el = h('div.tracks', {}, h('aside.panel', {}, h('div.pad.row', { style: 'border-bottom:1px solid var(--line)' }, h('button.primary', { onclick: () => open(newTrack()) }, 'Новая'), h('button', { onclick: importTrack }, 'Из файла')), list), map.el, h('aside.panel', {}, inspector, foot));
   if (!Draft.track && S.tracks.length) load(trackById(S.selectedTrack) || S.tracks[0]); else render();
-  return { el, map, live() { renderBar(true); map.dirty = true; if (!map.fitted) map.fit(); }, refresh: () => render(), destroy() { document.removeEventListener('keydown', keys); map.destroy(); }, api: { setMode, addGate, save, open, change, onpointer, step, sel: () => sel } };
+  return { el, map, live() { renderBar(true); map.dirty = true; if (!map.fitted) map.fit(); }, refresh() { const now = Draft.track && trackById(Draft.track.id); if (now && !Draft.dirty && now.updatedAt !== Draft.track.updatedAt) load(now); else render(); }, destroy() { document.removeEventListener('keydown', keys); map.destroy(); }, api: { setMode, addGate, save, open, change, onpointer, step, sel: () => sel } };
 }

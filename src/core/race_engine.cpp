@@ -62,12 +62,14 @@ void RaceEngine::connectionLost() {
     haveLast_ = false;
 }
 
-int RaceEngine::crossing(const Gate& g, const MotionSample& a, const MotionSample& b, double& f) const {
+int RaceEngine::crossing(const Gate& g, const MotionSample& a, const MotionSample& b, double& f, double margin, bool* wide) const {
     const Vec2 dir = headingToDir(g.heading), c{g.x, g.z}, pa{a.x, a.z}, pb{b.x, b.z};
     const double sa = dot(pa - c, dir), sb = dot(pb - c, dir);
     if ((sa < 0) == (sb < 0)) return 0;
     f = sa / (sa - sb);
-    if (std::abs(dot(pa + (pb - pa) * f - c, rightOf(dir))) > g.width / 2) return 0;
+    const double aside = std::abs(dot(pa + (pb - pa) * f - c, rightOf(dir)));
+    if (aside > g.width / 2 + margin) return 0;
+    if (wide) *wide = aside > g.width / 2;
     // Bridges and tunnels: a line on another level must not trigger.
     if (g.hasHeight && std::abs(a.y + (b.y - a.y) * f - g.y) > kGateHeight) return 0;
     return sa < 0 ? 1 : -1;
@@ -183,6 +185,17 @@ void RaceEngine::begin(double t, const MotionSample& s) {
     nextGate_ = track_->gates.size() > 1 ? 1 : 0;
     refIndex_ = 0;
     delta_.reset();
+    route_ = track_->path;
+    if (track_->circuit && route_.size() > 2) route_.push_back(route_.front());
+    routeLength_ = routeOffset_ = routePos_ = routeEnd_ = 0;
+    offRoute_ = false; excursions_ = 0; guide_.reset();
+    if (route_.size() < 2) route_.clear();
+    else {
+        for (size_t i = 0; i + 1 < route_.size(); ++i) routeLength_ += length(route_[i + 1] - route_[i]);
+        const Gate &first = track_->gates.front(), &end = track_->circuit ? first : track_->gates.back();
+        routePos_ = nearestOnPath(route_, {first.x, first.z}).distance;
+        routeEnd_ = nearestOnPath(route_, {end.x, end.z}).distance;
+    }
     setPhase(Phase::Running);
     emit("info", "Старт!");
 }
@@ -198,15 +211,17 @@ void RaceEngine::feedRunning(const MotionSample& s) {
     updateDelta();
 
     // Several lines may be crossed between two samples: handle them in time order.
-    struct Hit { double f; int gate, dir; };
+    struct Hit { double f; int gate, dir; bool wide; };
     std::vector<Hit> hits;
     if (s.t > last_.t)
         for (int i = 0; i < static_cast<int>(track_->gates.size()); ++i) {
             double f;
-            if (const int d = crossing(track_->gates[i], last_, s, f)) {
+            bool wide = false;
+            if (const int d = crossing(track_->gates[i], last_, s, f, i == nextGate_ ? kWideMargin : 0, &wide)) {
+                if (wide && d < 0) continue;
                 // The flying start itself is the crossing that started the clock.
                 if (last_.t + (s.t - last_.t) * f <= t0_ + 1e-9) continue;
-                hits.push_back({f, i, d});
+                hits.push_back({f, i, d, wide});
             }
         }
     std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.f < b.f; });
@@ -218,6 +233,11 @@ void RaceEngine::feedRunning(const MotionSample& s) {
         }
         if (h.gate == 0 && !leftBox_) { leftBox_ = true; continue; }   // driving out of the box
         const double v = last_.speed + (s.speed - last_.speed) * h.f;
+        if (h.wide) {                                  // off the road or in the oncoming lane: the clock goes on
+            const std::string text = "Линия «" + track_->gates[h.gate].name + "» пройдена в стороне от дороги, время засчитано";
+            run_.notes.push_back(text);
+            emit("warning", text);
+        }
         passGate(h.gate, last_.t + (s.t - last_.t) * h.f, v);
     }
 }
@@ -268,6 +288,7 @@ void RaceEngine::finish(bool finished, const std::string& reason) {
         // An open-ended session is measured up to its last completed lap.
         run_.total = finished && !run_.laps.empty() ? lapStart_ - t0_ : last_.t - t0_;
     }
+    if (excursions_) run_.notes.push_back("Съездов с трассы: " + std::to_string(excursions_));
     if (!finished) { run_.valid = false; if (!reason.empty()) run_.notes.push_back(reason); }
     run_.fuelUsed = std::max(0.0, startFuel_ - last_.fuel);
     run_.damage = std::max(0.0, last_.damage - startDamage_);
@@ -281,8 +302,40 @@ void RaceEngine::finish(bool finished, const std::string& reason) {
 void RaceEngine::record(const MotionSample& s, double t) {
     if (lastTrace_ >= 0 && t - lastTrace_ < kTraceStep - 1e-6) return;
     lastTrace_ = t;
+    updateRoute(s);
     run_.trace.push_back({float(t), float(s.x), float(s.y), float(s.z), s.heading, s.speed, s.rpm,
-                          s.throttle, s.brake, s.steer, s.fuel, float(run_.distance), s.gear});
+                          s.throttle, s.brake, s.steer, s.fuel, float(run_.distance), s.gear, s.clutch, s.slip});
+}
+
+Vec2 RaceEngine::routeAt(double d) const {
+    d = track_->circuit ? std::fmod(std::fmod(d, routeLength_) + routeLength_, routeLength_) : std::clamp(d, 0.0, routeLength_);
+    for (size_t i = 0; i + 1 < route_.size(); ++i) {
+        const double len = length(route_[i + 1] - route_[i]);
+        if (d <= len && len > 0) return route_[i] + (route_[i + 1] - route_[i]) * (d / len);
+        d -= len;
+    }
+    return route_.back();
+}
+
+// Keeps track of the place on the saved route. It never changes the route or the timing.
+void RaceEngine::updateRoute(const MotionSample& s) {
+    if (route_.empty()) return;
+    double run = 0, best = 1e300, offset = 0, pos = 0;
+    for (size_t i = 0; i + 1 < route_.size(); ++i) {
+        const Vec2 ab = route_[i + 1] - route_[i], p = Vec2{s.x, s.z} - route_[i];
+        const double len = length(ab), f = len > 1e-9 ? std::clamp(dot(p, ab) / (len * len), 0.0, 1.0) : 0.0;
+        const double off = length(p - ab * f), d = run + len * f;
+        double jump = std::abs(d - routePos_);
+        if (track_->circuit) jump = std::min(jump, routeLength_ - jump);
+        // Where the road crosses itself or runs side by side, stay on the part being driven.
+        if (const double cost = off + jump * 0.02; cost < best) { best = cost; offset = off; pos = d; }
+        run += len;
+    }
+    routePos_ = pos;
+    routeOffset_ = offset;
+    if (!offRoute_ && offset > kOffRoute) { offRoute_ = true; ++excursions_; emit("warning", "Съезд с трассы"); }
+    else if (offRoute_ && offset < kBackOnRoute) { offRoute_ = false; emit("info", "Гонщик вернулся на трассу"); }
+    guide_ = routeAt(offRoute_ ? pos : pos + std::max(30.0, s.speed * 1.5));
 }
 
 void RaceEngine::updateDelta() {
@@ -321,6 +374,13 @@ Json RaceEngine::status() const {
         j["run"] = {{"elapsed", elapsed()}, {"lap", lap_}, {"plannedLaps", run_.plannedLaps}, {"nextGate", nextGate_},
                     {"lapTime", last_.t - lapStart_}, {"passes", std::move(passes)}, {"laps", std::move(laps)},
                     {"valid", run_.valid}, {"distance", run_.distance}, {"topSpeed", run_.topSpeed}, {"reaction", run_.reaction}};
+        if (!route_.empty()) {
+            double left = routeEnd_ - routePos_;
+            if (track_->circuit && left < 0) left += routeLength_;
+            j["run"]["left"] = std::max(0.0, left);          // to the finish of the stage or the end of the lap
+            j["run"]["offRoute"] = offRoute_;
+            j["run"]["routeOffset"] = routeOffset_;
+        }
         j["delta"] = delta_ ? Json(*delta_) : Json();
     }
     if (reference_) {

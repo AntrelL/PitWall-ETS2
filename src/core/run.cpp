@@ -44,6 +44,8 @@ Json runToJson(const Run& r) {
     column("fuel", [](auto& p) { return r3(p.fuel); });
     column("d", [](auto& p) { return r3(p.dist); });
     column("gear", [](auto& p) { return p.gear; });
+    column("clu", [](auto& p) { return r3(p.clutch); });
+    column("slip", [](auto& p) { return r3(p.slip); });
     j["trace"] = std::move(c);
     return j;
 }
@@ -72,6 +74,8 @@ Run runFromJson(const Json& j) {
             r.trace[i] = {c.at("t").at(i), c.at("x").at(i), c.at("y").at(i), c.at("z").at(i), c.at("h").at(i),
                           c.at("v").at(i), c.at("rpm").at(i), c.at("thr").at(i), c.at("brk").at(i), c.at("str").at(i),
                           c.at("fuel").at(i), c.at("d").at(i), c.at("gear").at(i)};
+        // Runs recorded before 0.4.0 do not have these.
+        if (c.contains("clu") && c.contains("slip")) for (size_t i = 0; i < n; ++i) { r.trace[i].clutch = c["clu"].at(i); r.trace[i].slip = c["slip"].at(i); }
     }
     return r;
 }

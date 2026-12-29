@@ -54,8 +54,9 @@ void Hud::update(const RaceEngine& e, const MotionSample& car, bool live) {
     if (phase == Phase::Running && wasLights_) goUntil_ = now + 1500;
     wasLights_ = phase == Phase::Lights;
     const bool racing = live && phase != Phase::NoTrack && phase != Phase::Idle;
+    const bool guiding = live && !racing && target_;
     const bool show = enabled_ && hwnd_;
-    if ((!show && dump_.empty()) || (!racing && !hasMessage)) { hide(); return; }
+    if ((!show && dump_.empty()) || (!racing && !guiding && !hasMessage)) { hide(); return; }
 
     // Top centre of the monitor with the game, or of the primary one. Designed for 1080p.
     const HWND game = FindWindowW(L"prism3d", nullptr);
@@ -107,10 +108,12 @@ void Hud::update(const RaceEngine& e, const MotionSample& car, bool live) {
                 text(L"к лучшему", 18, {250, 74, 190, 32}, dim, StringAlignmentCenter);
             }
             const Gate& n = t.gates[size_t(e.nextGate())];
-            arrow(500, 48, bearing({n.x, n.z}), amber);
-            std::swprintf(b, 96, L"%.0f м", length(Vec2{n.x - car.x, n.z - car.z}));
+            // Along the saved route, so the arrow follows the bends; without a route straight to the line.
+            const auto guide = e.guide();
+            arrow(500, 48, bearing(guide ? *guide : Vec2{n.x, n.z}), e.offRoute() ? red : amber);
+            std::swprintf(b, 96, L"%.0f м", e.offRoute() ? e.routeOffset() : length(Vec2{n.x - car.x, n.z - car.z}));
             text(b, 22, {530, 30, 86, 36}, ink);
-            text(wide(n.name), 16, {440, 84, 172, 26}, dim, StringAlignmentCenter);
+            text(e.offRoute() ? L"Назад на трассу" : wide(n.name), 16, {440, 84, 172, 26}, dim, StringAlignmentCenter);
         } else if (phase == Phase::Lights) {
             const int on = e.status().value("lights", 0);
             for (int i = 0; i < 5; ++i) {
@@ -130,6 +133,15 @@ void Hud::update(const RaceEngine& e, const MotionSample& car, bool live) {
                 text(b, 20, {18, 62, 584, 40}, s.inBox && s.straight ? green : amber, StringAlignmentCenter);
             }
         }
+    }
+    if (guiding) {
+        g.FillRectangle(&panel, 0, 0, kWidth, 120);
+        const double d = length(*target_ - Vec2{car.x, car.z});
+        wchar_t b[64];
+        if (d >= 1000) std::swprintf(b, 64, L"%.1f км", d / 1000); else std::swprintf(b, 64, L"%.0f м", d);
+        arrow(80, 60, bearing(*target_), amber);
+        text(wide(targetName_), 24, {150, 10, 452, 44}, dim);
+        text(b, 42, {150, 50, 452, 60}, ink);
     }
     if (hasMessage) {
         SolidBrush msg(Color(235, 255, 190, 60));

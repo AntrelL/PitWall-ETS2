@@ -80,7 +80,7 @@ static void crookedStart() {
 }
 static void missedGate() {
     Rig r(sprint(false));
-    r.drive(0, -20, 6); r.drive(20, 0, 1); r.drive(0, -20, 5); r.drive(-20, 0, 1); r.drive(0, -20, 7);
+    r.drive(0, -20, 6); r.drive(60, 0, 1); r.drive(0, -20, 5); r.drive(-60, 0, 1); r.drive(0, -20, 7);
     CHECK(r.runs.size() == 1); if (r.runs.empty()) return;
     CHECK(r.runs[0].finished && !r.runs[0].valid && r.runs[0].passes[0].missed && !r.runs[0].notes.empty());
 }
@@ -118,6 +118,37 @@ static void circuits() {
     r.drive(0, -25, 1); r.e.stop();
     CHECK(r.runs.size() == 1 && r.runs[0].finished && r.runs[0].laps.size() == 3);
     if (r.runs.size() == 1) NEAR(r.runs[0].total, r.runs[0].laps[0].time + r.runs[0].laps[1].time + r.runs[0].laps[2].time, 1e-9);
+}
+// Leaving the road must not disturb the timing: the route is fixed and never recalculated.
+static void excursion() {
+    Track t = sprint(false); t.path = {{0, 20}, {0, -400}};
+    Rig r(t);
+    r.drive(0, -20, 6);                              // z = -20
+    CHECK(r.e.phase() == Phase::Running && r.e.guide().has_value());
+    if (r.e.guide()) { NEAR(r.e.guide()->x, 0, 1e-6); CHECK(r.e.guide()->z < r.s.z - 25); }
+    r.drive(20, 0, 1); r.drive(0, -20, 5);           // over the oncoming lane, past line 1 at x = 20
+    CHECK(r.e.nextGate() == 2 && r.warnings.size() == 1 && !r.e.offRoute());
+    r.drive(30, 0, 2);                               // far into the field: x = 80
+    CHECK(r.e.offRoute() && r.warnings.size() == 2);
+    if (r.e.guide()) NEAR(r.e.guide()->x, 0, 1e-6);  // the way back
+    r.drive(-40, 0, 2); CHECK(!r.e.offRoute());
+    r.drive(0, -20, 8);
+    CHECK(r.runs.size() == 1); if (r.runs.empty()) return;
+    CHECK(r.runs[0].finished && r.runs[0].valid && r.runs[0].passes.size() == 2 && r.runs[0].notes.size() == 2);
+    Rig q(t); q.drive(0, -20, 6); q.drive(60, 0, 1); q.drive(0, -20, 5); q.drive(-60, 0, 1); q.drive(0, -20, 8);
+    CHECK(q.runs.size() == 1 && !q.runs[0].valid);   // a real shortcut is still not counted
+}
+static void rallyStage() {
+    RaceEngine e{3}; DemoDriver d{5}; std::vector<Run> runs; bool spin = false, clutch = false;
+    e.onRun = [&](Run&& r) { runs.push_back(std::move(r)); };
+    Track t = DemoDriver::rallyTrack(); t.id = "r"; CHECK(t.problem().empty() && !t.circuit);
+    e.setTrack(t); e.arm();
+    for (int i = 0; i < 60 * 400 && runs.size() < 2; ++i) { const auto m = d.step(1 / 60.0, false, true); spin |= m.slip > 0.2f; clutch |= m.clutch > 0.5f; e.feed(m); }
+    CHECK(spin && clutch);
+    CHECK(runs.size() == 2); if (runs.size() != 2) return;
+    for (const Run& r : runs) CHECK(r.finished && r.valid && r.passes.size() == 3 && r.laps.size() == 1 && r.notes.empty());
+    const Run back = runFromJson(runToJson(runs[0])); CHECK(back.trace.size() == runs[0].trace.size());
+    NEAR(back.trace[5].slip, runs[0].trace[5].slip, 1e-3);
 }
 static void deltaToReference() {
     Rig a(sprint(false)); a.drive(0, -20, 18);
@@ -195,7 +226,7 @@ static void saves(const fs::path& dir) {
 int main() {
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
-    teleportAndEpoch(); circuits(); deltaToReference(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
+    teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

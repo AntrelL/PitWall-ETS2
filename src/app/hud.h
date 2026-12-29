@@ -1,5 +1,6 @@
 #pragma once
 // Click-through overlay for the driver: start guidance, lights, delta, next gate, pit messages.
+#include <optional>
 #include <string>
 #include "race_engine.h"
 struct HWND__;
@@ -12,6 +13,8 @@ public:
     bool enabled() const { return enabled_; }
     // Writes the next rendered frame to a PNG; works without showing the window (self-test).
     void saveNextFrame(std::wstring file) { startGraphics(); dump_ = std::move(file); }
+    // A place on the map the engineer sends the driver to; shown while no race is on.
+    void setTarget(std::optional<Vec2> at, const std::string& name) { target_ = at; targetName_ = name; }
     void message(const std::string& text, double seconds);
     // Called about 20 times a second.
     void update(const RaceEngine& engine, const MotionSample& car, bool live);
@@ -23,6 +26,8 @@ private:
     HWND__* hwnd_ = nullptr;
     unsigned long long gdiplus_ = 0, messageUntil_ = 0, goUntil_ = 0;
     bool wasLights_ = false;
+    std::optional<Vec2> target_;
+    std::string targetName_;
     std::wstring message_, dump_;
 };
 }
