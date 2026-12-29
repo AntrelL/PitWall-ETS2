@@ -269,6 +269,8 @@ std::unique_ptr<Channel> tcpConnect(const std::string& ip, uint16_t port, const 
 // ---- invitations ----
 static constexpr char kAlphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";    // 32 letters, none look alike
 
+std::string randomString(size_t n) { std::string s(n, '\0'); randomBytes(s.data(), n); return s; }
+
 std::string newLinkKey() {
     uint8_t r[12]; randomBytes(r, sizeof r);
     std::string s;

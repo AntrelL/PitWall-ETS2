@@ -12,6 +12,11 @@ Now the plugin passes every frame and the moment of crossing is calculated betwe
 **All work on the driver's computer.** Timing at the engineer's side would let the network delay distort the start lights, and a lost
 connection would spoil a run. So the engineer controls the driver's program instead of duplicating it.
 
+**A race exchanges records, not control.** Every program times its own driver to the frame. The one that holds the race only passes records on, so it can neither spoil
+a time nor see the data of another team.
+
+**A team is whoever has its key.** The secret part is encrypted by the sender, so the limit lies where the data leaves the computer, not where it is drawn.
+
 **Own encryption of the channel instead of TLS.** A common key from the invitation is enough, no certificates are needed.
 The primitives are ready-made, from Monocypher, the same on Windows and Linux.
 

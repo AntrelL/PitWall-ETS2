@@ -108,6 +108,21 @@ load the profile again. The bottom line tells whether the game has confirmed the
 
 ## Team
 
+"Members and race" holds the teams: name, colour, box, drivers and engineers. Tick "here" at the driver who drives on this computer: the name, the colour and the box of
+the team are then used on the map, in the pit stop and in the journal. Only your own team is needed, rivals come with the race.
+
+### Race with other drivers
+
+1. One driver presses "Open a race" and sends the invitation. The port is 47802; other networks need the same as in [REMOTE.md](REMOTE.md).
+2. The others paste it and press "Join". Everybody needs the same version of PitWall and the same track: send it with "To file" in "Tracks".
+3. All cars are on every map; the table with places and gaps is in "Race" and here. Engineers see it through their driver.
+
+The clock of each run is its own: gaps compare the times at the same line, so drivers can also start one after another. There is no common start signal yet.
+A rival gets only the place, times, laps, stops, name, team and car. Team mates enter the same "Team key" and also see fuel and damage of each other; this part is
+encrypted, the one who holds the race cannot read it either.
+
+### Money
+
 A journal of money: driver, car, kind, amount, comment, with totals for the team, every driver, car and kind. A prize is added, everything else is subtracted;
 a sign typed before the amount decides otherwise. The program does not read spending from the game yet. "To CSV" saves the filtered table.
 

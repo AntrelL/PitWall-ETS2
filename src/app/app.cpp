@@ -231,7 +231,7 @@ static bool starts(const std::string& s, std::initializer_list<const char*> list
 // What the driver's computer does for the engineer. Files, settings and the installation stay in the driver's hands; of the saves only a pit stop changes wear and fuel.
 static bool allowedRemotely(const std::string& m) {
     return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" || m == "map.tiles" || m == "map.overview" ||
-           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
+           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "room.", "driver."});
 }
 // Requests about this computer itself are never sent to the driver.
 static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo.", "screens.", "panels."}); }
@@ -451,10 +451,13 @@ void App::openLibrary(bool demo) {
         const Vec2 b = DemoDriver::pitBox();
         writeFileAtomic(root / "markers.json", dump(Json::array({{{"id", "demopit"}, {"name", english() ? "Pits" : "Питы"}, {"kind", "pit"}, {"x", b.x}, {"z", b.z}}})));
     }
+    try { team_ = checkedTeam(Json::parse(readFile(root / "team.json").value_or("{}"))); } catch (const std::exception&) { team_ = checkedTeam(Json::object()); }
+    lastRun_.reset(); race_ = Json();
     pitRead();
     if (demo && store_->tracks().empty() && store_->runs().empty()) seedDemo();
     selectTrack(config_.value(demo ? "demoTrack" : "track", ""));
     startWorld();
+    try { startRoom(); } catch (const std::exception&) {}
 }
 
 void App::seedDemo() {
@@ -476,7 +479,7 @@ void App::seedDemo() {
 
 void App::selectTrack(const std::string& id) {
     const auto it = store_->tracks().find(id);
-    pinnedReference_.clear();
+    pinnedReference_.clear(); lastRun_.reset();
     if (it == store_->tracks().end()) engine_.setTrack(std::nullopt);
     else { engine_.setTrack(it->second); refreshReference(); }
     config_[demo_ ? "demoTrack" : "track"] = it == store_->tracks().end() ? "" : id;
@@ -497,6 +500,7 @@ void App::finishRun(Run&& r) {
     const std::string id = store_->saveRun(r);
     refreshReference();
     if (seeding_) return;
+    lastRun_ = std::move(r); lastRun_->trace.clear();
     if (driver_) driver_->retune();
     if (id.empty()) send("race", {{"type", "warning"}, {"text", "Не удалось сохранить заезд на диск"}});
     else send("runs", {{"runs", runList()}, {"added", id}});
@@ -588,7 +592,7 @@ void App::tick(double seconds) {
         setTarget(std::nullopt, "");
     }
     guideStep(seconds);
-    if (!link_.remote()) pitStep(seconds);
+    if (!link_.remote()) { pitStep(seconds); roomStep(seconds); }
     if (world_.takeChange()) { send("world", worldState()); if (target_) findGuide(); }
     if (updater_.takeChange()) {
         send("update", updateState());
@@ -617,6 +621,7 @@ void App::pushLive() {
     Json j{{"connection", connectionName(connection_)}, {"demo", demo_}, {"race", engine_.status()}, {"recording", recording_}, {"pit", pitState()}};
     if (target_) j["target"] = {{"x", target_->x}, {"z", target_->z}, {"name", targetName_}};
     if (target_ && !guide_.empty()) j["target"]["left"] = guideLeft_;
+    if (!race_.is_null()) j["room"] = race_;
     if (recording_) j["recordedPoints"] = recorded_.size();
     if (connection_ == Connection::Live || connection_ == Connection::Paused) {
         const Snapshot& s = snapshot_;
@@ -671,7 +676,7 @@ Json App::state() const {
     Json out{{"demo", demo_}, {"hud", hud_.enabled()}, {"hudAvailable", Hud::kAvailable},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
-            {"markers", markers()}, {"team", team()}, {"pit", pitSettings()}, {"guide", pairs(guide_)}, {"world", worldState()}};
+            {"markers", markers()}, {"team", team()}, {"pit", pitSettings()}, {"room", room_.state()}, {"guide", pairs(guide_)}, {"world", worldState()}};
     out.update(ownState());
     return out;
 }
@@ -751,11 +756,14 @@ Json App::markers() const {
     return j.is_array() ? j : Json::array();
 }
 
-Json App::team() const {
-    Json t = Json::object();
-    try { t = checkedTeam(Json::parse(readFile(store_->root() / "team.json").value_or("{\"entries\":[]}"))); } catch (const std::exception&) { t = {{"entries", Json::array()}}; }
-    t["totals"] = teamTotals(t);
-    return t;
+Json App::team() const { Json t = team_; t["totals"] = teamTotals(t); return t; }
+void App::saveTeam(const Json& change) {
+    Json next = team_;
+    for (const char* k : {"entries", "teams", "people", "self"}) if (change.contains(k)) next[k] = change[k];
+    next = checkedTeam(next);
+    for (Json& t : next["teams"]) t["key"] = t["key"] == "" ? newLinkKey() : parseInvite("0.0.0.0 " + t["key"].get<std::string>()).key;
+    if (!writeFileAtomic(store_->root() / "team.json", dump(next))) throw std::runtime_error("Не удалось сохранить журнал команды");
+    team_ = std::move(next);
 }
 std::string App::author() const { return !remoteCall_ && config_.value("ui", Json::object()).value("role", "") == "driver" ? "driver" : "engineer"; }
 
@@ -1062,10 +1070,16 @@ Json App::call(const std::string& method, const Json& p) {
         pit_.marks = out;
         return true;
     }
-    if (method == "team.save") {
-        const Json t = checkedTeam(p);
-        if (!writeFileAtomic(store_->root() / "team.json", dump(t))) throw std::runtime_error("Не удалось сохранить журнал команды");
-        return team();
+    if (method == "team.save") { saveTeam(p); return team(); }
+
+    // ---- several drivers in one race
+    if (method == "room.host" || method == "room.join" || method == "room.leave") {
+        Json& r = config_["room"];
+        if (method == "room.host") { r["mode"] = p.at("mode") == "pc" ? "pc" : "net"; if (p.value("newKey", false)) r["key"] = newLinkKey(); }
+        else if (method == "room.join") { r["invite"] = p.at("invite"); r["mode"] = "join"; }
+        else r["mode"] = "off";
+        startRoom(); saveConfig();
+        return room_.state();
     }
     if (method == "ui.set") { if (!config_["ui"].is_object()) config_["ui"] = Json::object(); config_["ui"].update(p); saveConfig(); readTalkButton(); if (p.contains("h12")) showLayout(""); return true; }
     if (method == "ui.learn") { if ((learning_ = p.at("on").get<bool>())) input::startLearning(); return true; }

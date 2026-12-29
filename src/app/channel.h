@@ -43,6 +43,7 @@ struct Invite { std::string ip; uint16_t port = 0; std::string key; };
 Invite parseInvite(const std::string& text);             // throws with a Russian message
 std::string makeInvite(const std::string& ip, uint16_t port, const std::string& key);
 std::string newLinkKey();
+std::string randomString(size_t bytes);                 // from the system, good enough for keys
 std::vector<std::string> localAddresses();               // IPv4 of this computer, without loopback
 
 constexpr uint16_t kLinkPort = 47800;

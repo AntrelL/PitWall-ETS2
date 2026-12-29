@@ -9,6 +9,7 @@
 #include "hud.h"
 #include "link.h"
 #include "pit_stop.h"
+#include "room.h"
 #include "updater.h"
 #include "store.h"
 #include "screens.h"
@@ -61,6 +62,18 @@ private:
     Json team() const;                                                  // entries and totals
     std::string author() const;                                         // of the request being answered: engineer or driver
     bool remoteCall_ = false;
+    // ---- race of several drivers, race.cpp
+    Room room_;
+    Json team_ = Json::object();                                        // team.json
+    Json race_;                                                         // table of the drivers, null without a room
+    std::optional<Run> lastRun_;                                        // on this track, without the trace: the result stays in the table
+    double sinceRoom_ = 0;
+    Json selfPerson() const;                                            // empty when nobody is chosen
+    Json ownTeam() const;
+    void startRoom();                                                   // throws when the port is busy
+    Json publicRecord() const;
+    void roomStep(double seconds);
+    void saveTeam(const Json& change);                                  // fields that are left out stay
     // ---- pit stop, pit.cpp
     enum class PitPhase { Idle, Called, Save, Load };
     struct PitBox { std::string name; Vec2 at; double distance = 0; };

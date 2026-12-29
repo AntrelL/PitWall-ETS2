@@ -4,11 +4,9 @@
 #include "app.h"
 #include "game.h"
 #include "saves.h"
-#include "team.h"
 
 namespace pitwall {
 
-static std::string dump(const Json& j) { return j.dump(-1, ' ', false, Json::error_handler_t::replace); }
 static const char* const kPhases[] = {"idle", "called", "save", "load"};
 
 void App::pitRead() {
@@ -22,10 +20,12 @@ void App::pitRead() {
 
 Json App::pitSettings() const { return {{"rules", pitRulesJson(pit_.rules)}, {"order", pitOrderJson(pit_.order)}}; }
 
-// The marker "Pits" closest to the car.
+// The box of the own team, otherwise the marker "Pits" closest to the car.
 std::optional<App::PitBox> App::pitBox() const {
     std::optional<PitBox> best;
-    for (const Json& m : pit_.marks) if (m.value("kind", "") == "pit") {
+    const std::string own = ownTeam().value("pit", "");
+    const bool mine = !own.empty() && std::any_of(pit_.marks.begin(), pit_.marks.end(), [&](const Json& m) { return m.value("id", "") == own && m.value("kind", "") == "pit"; });
+    for (const Json& m : pit_.marks) if (m.value("kind", "") == "pit" && (!mine || m.value("id", "") == own)) {
         const Vec2 at{m.value("x", 0.0), m.value("z", 0.0)};
         const double d = length(at - Vec2{car_.x, car_.z});
         if (!best || d < best->distance) best = PitBox{m.value("name", ""), at, d};
@@ -187,9 +187,9 @@ void App::pitEnd(bool done, const MotionSample& s, double seconds) {
     if (!done) return;
 
     // The journal: one entry for each kind of work.
-    Json all = team();
+    Json all{{"entries", team_.at("entries")}};
     const Json drivers = config_.value("ui", Json::object()).value("drivers", Json::array());
-    const std::string name = drivers.empty() ? "" : drivers[0].value("name", "");
+    const std::string name = selfPerson().value("name", drivers.empty() ? "" : drivers[0].value("name", ""));
     const auto entry = [&](const char* kind, int64_t cost, const std::string& note) {
         if (cost > 0) all["entries"].push_back({{"id", newId()}, {"at", nowIso()}, {"driver", name}, {"car", vehicleName_}, {"kind", kind}, {"sum", -cost}, {"note", note}});
     };
@@ -197,7 +197,7 @@ void App::pitEnd(bool done, const MotionSample& s, double seconds) {
     std::snprintf(text, sizeof text, "Пит-стоп: %.0f л", p.litres); entry("fuel", p.fuelCost, text);
     std::snprintf(text, sizeof text, "Пит-стоп: ремонт %.1f %%", p.damage); entry("repair", p.repairCost, text);
     entry("tuning", p.setupCost, "Пит-стоп: " + stop.setup);
-    try { writeFileAtomic(store_->root() / "team.json", dump(checkedTeam(all))); } catch (const std::exception&) {}
+    try { saveTeam(all); } catch (const std::exception&) {}
     send("sync", {{"from", 0}, {"team", team()}});
     std::snprintf(text, sizeof text, "Пит-стоп выполнен за %.1f с. Поехали", seconds);
     pitSay(text);

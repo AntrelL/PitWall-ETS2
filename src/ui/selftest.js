@@ -149,7 +149,7 @@ async function selftest(part) {
       click('Взять'); check('setup from a preset', await until(() => d().setups[id].setups.length === 2, 2000) && d().missing.length === 0 && v.stored().active === d().setups[id].setups[1].id && d().setups[id].setups[1].values[file].differential_ratio === 4.4, d().setups[id]);
       $('.garage .setup').scrollTop = 1e6; await shot('garage-presets'); check('presets overflow', !overflow().length, overflow());
       // Accounts of the team.
-      go('team'); await sleep(300); const line = async (kind, sum) => { $('.teamform select').value = kind; $('.teamform input.num').value = sum; $('.teamform button').click(); await sleep(250); };
+      go('team'); await sleep(200); click('Деньги'); await sleep(300); const line = async (kind, sum) => { $('.teamform select').value = kind; $('.teamform input.num').value = sum; $('.teamform button').click(); await sleep(250); };
       await line('fuel', '1 200'); await line('prize', '5000'); await line('repair', '+300'); await line('fine', 'x');
       check('journal of the team', S.team.entries.length === 3 && S.team.totals.all.balance === 4100 && S.team.totals.all.expense === 1200, S.team); check('team overflow', !overflow().length, overflow()); await shot('team');
       $('.team tbody button').click(); check('entry deleted', await until(() => S.team.entries.length === 2, 1000)); go('garage'); await until(() => $('.garage .setuphead'), 2000); const w = S.view.api;
@@ -324,6 +324,17 @@ async function selftest(part) {
       const rally = byName('Демо-ралли'); await selectTrack(rally.id); await S.view.api.open(rally); await sleep(300); await shot('rally');
       const g0 = Draft.track.gates[0].id; click('Развернуть трассу'); check('stage reversed', Draft.track.gates[3].id === g0 && Math.abs(angleDiff(Draft.track.gates[3].heading, rally.gates[0].heading)) > .499); click('Отменить');
       go('race'); click('Ждать старт'); check('stage runs', await until(() => S.live.race.phase === 'running' && S.live.race.run.passes.length > 0, 60000), S.live.race.phase); await shot('rally-race');
+    }
+    if (kind === 'room') {
+      // This copy joins the race of another one. First as a rival, then with the key of the same team.
+      go('team'); await sleep(300); check('squad overflow', !overflow().length, overflow()); const dialog = async (button, text) => { click(button); await sleep(150); $('#dialog input').value = text; $('#dialog button[type=submit]').click(); await sleep(350); };
+      await dialog('Новая команда', 'Blue'); await dialog('Добавить участника', 'Антон'); check('team made', S.team.teams.length === 1 && S.team.teams[0].key.length === 14 && S.team.self === S.team.people[0].id && driverStyle(0).name === 'Антон', S.team);
+      await rpc('room.join', { invite: '127.0.0.1:47910 TEST-TEST-TEST' }); check('two in the race', await until(() => S.room.ready && (S.live.room || []).length === 2, 8000), [S.room, S.live.room]);
+      const other = () => (S.live.room || []).find(d => !d.own); check('rival on the map', await until(() => driversNow().length === 2, 3000) && other().name === 'Rival' && other().team === 'Red', other()); check('nothing private of a rival', other() && !other().mate && !JSON.stringify(other()).includes('fuel'), other());
+      const seen = [other().car[1], other().car[2]]; check('rival moves', await until(() => Math.hypot(other().car[1] - seen[0], other().car[2] - seen[1]) > 5, 30000), other().car); await shot('room-team');
+      if (S.live.race.phase === 'idle') await rpc('race.arm'); check('place in the race', await until(() => { const me = S.live.room.find(d => d.own); return me && me.place > 0; }, 5000), S.live.room); await until(() => S.live.race.phase === 'running' && S.live.race.run.passes.length > 0, 45000); go('race'); await sleep(600); check('table on the race page', document.querySelectorAll('.standings tr').length === 2 && !overflow().length, overflow()); await shot('room-race');
+      await rpc('team.save', { teams: S.team.teams.map(t => ({ ...t, key: 'team-team-team' })) }); check('team mate opens', await until(() => other() && other().mate && other().mate.fuel > 0, 3000), other()); await sleep(300); await shot('room-mate');
+      await rpc('room.leave'); check('alone again', await until(() => !S.live.room && driversNow().length === 1, 2000), S.live.room);
     }
     if (kind === 'pit') {
     // A race with a stop: the driver is called in, the clock is charged with the work, the money is in the journal.

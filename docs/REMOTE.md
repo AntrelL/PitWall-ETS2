@@ -34,6 +34,17 @@ After connecting and after every change the engineer's program asks for `library
   next to the other one, marked "(2)".
 - Markers are taken from the driver. Demo data is not copied.
 
+## Race of several drivers
+
+A second, separate connection (`src/app/room.cpp`, port 47802, `config.json` → `room`): one program holds the race, the programs of the other drivers join it. It only
+exchanges records ten times a second, nobody controls anybody. Engineers stay connected to their driver and get the table in the driver's `live` event.
+
+- **Public record**: name, team, car, place on the map, track, state and times of the run. `checkedPublic()` builds it and also filters what comes in, so a changed program
+  can neither leak more by accident nor send rubbish to the interface.
+- **Sealed part**: pedals, revs, fuel, damage, temperatures; XChaCha20-Poly1305 with a key made of the team key. A program that opens it is a team mate, there is no list of teams to trust.
+- Places and gaps are calculated by every program for itself (`standings()` in `src/core/standings.cpp`), only among cars on a track with the same lines (`trackPrint()`).
+- Not done: a common start by the clock of the race, sending the track to the guests, results of a race, replay with all cars.
+
 ## Inside
 
 | Layer | File | Task |

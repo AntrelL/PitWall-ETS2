@@ -142,8 +142,17 @@ const glide = new Glide(), shownCar = () => S.live && S.live.car ? glide.at() ||
 
 // Drivers have a name and a colour on every map. The link carries one driver so far, the list is ready for more.
 const DriverColors = [['Голубой', '#5fb3ff'], ['Оранжевый', '#ff9447'], ['Зелёный', '#5bd68a'], ['Розовый', '#ff7eb6'], ['Фиолетовый', '#b48cff'], ['Жёлтый', '#f2cf4a'], ['Бирюзовый', '#4fd1c5'], ['Белый', '#eef1f4']];
-const driverStyle = i => { const d = ((S.ui && S.ui.drivers) || [])[i] || {}; return { name: d.name || '', color: DriverColors.some(c => c[1] === d.color) ? d.color : DriverColors[i % DriverColors.length][1] }; };
-const driversNow = () => { const l = S.live; return l && l.car ? [{ ...driverStyle(0), car: shownCar(), live: l.connection === 'live' }] : []; };
+const driverStyle = i => { const self = !i && S.team && (S.team.people || []).find(p => p.id === S.team.self); if (self) { const t = S.team.teams.find(t => t.id === self.team); return { name: self.name, color: self.color || t && t.color || DriverColors[0][1] }; }
+  const d = ((S.ui && S.ui.drivers) || [])[i] || {}; return { name: d.name || '', color: DriverColors.some(c => c[1] === d.color) ? d.color : DriverColors[i % DriverColors.length][1] }; };
+// The other drivers of the race glide like the own one, each by the clock of their own game.
+const otherGlides = new Map(), othersColor = (d, i) => d.own ? driverStyle(0).color : d.color || DriverColors[(i + 1) % DriverColors.length][1];
+function pushOthers(l) {
+  const list = (l.room || []).filter(d => !d.own && d.car);
+  for (const id of [...otherGlides.keys()]) if (!list.some(d => d.id === id)) otherGlides.delete(id);
+  for (const d of list) { if (!otherGlides.has(d.id)) otherGlides.set(d.id, new Glide()); const g = otherGlides.get(d.id), [t, x, z, h, speed] = d.car, last = g.list[g.list.length - 1]; if (!last || last.t !== t || last.x !== x) g.push({ t, x, z, h, speed }); }
+}
+const driversNow = () => { const l = S.live; return [...(l && l.car ? [{ ...driverStyle(0), car: shownCar(), live: l.connection === 'live' }] : []),
+  ...(l && l.room || []).map((d, i) => !d.own && otherGlides.has(d.id) && { name: d.name, color: othersColor(d, i), car: otherGlides.get(d.id).at(), live: d.live }).filter(d => d && d.car)]; };
 // Degrees clockwise from north, as on a compass.
 const azimuth = h => Math.round(((1 - h) % 1 + 1) % 1 * 360) % 360;
 
@@ -464,7 +473,7 @@ class MapView {
   }
   // Compass: a needle for every driver, the azimuth in figures below.
   rose(g, w) {
-    const R = 40, x = w - R - 18, y = R + 18, list = driversNow();
+    const R = 40, x = w - R - 18, y = R + 18, list = driversNow().slice(0, 4);
     g.save(); g.translate(x, y); g.fillStyle = 'rgba(18,23,29,.9)'; g.strokeStyle = '#2c353f'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.stroke();
     g.strokeStyle = '#566273';
     for (let a = 0; a < 360; a += 15) if (a % 90) { const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180), r = a % 45 ? R - 4 : R - 7; g.beginPath(); g.moveTo(s * r, -c * r); g.lineTo(s * (R - 1), -c * (R - 1)); g.stroke(); }

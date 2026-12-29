@@ -44,7 +44,9 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `garage.preset.save` | `car`, `setup` (id), `name` | the same |
 | `garage.preset.apply` | `id`, `car`, `parts` | the same and `missing`: what the car cannot take, as `part.key` |
 | `garage.preset.delete` | `id` | the same |
-| `team.save` | `entries`: `id, at, driver, car, kind, sum, note` | `entries`, `totals`. Below zero is an expense; `kind`: `purchase`, `repair`, `tuning`, `fuel`, `fine`, `prize`, `other` |
+| `room.host` | `mode`: `pc`, `net`; `newKey` | `mode, ready, error, others, invites, invite`. Also `state.room` and the event `room` |
+| `room.join` / `room.leave` | `invite` / — | the same |
+| `team.save` | any of `teams`: `id, name, color, pit, key`; `people`: `id, name, role, team, color, car`; `self`; `entries`: `id, at, driver, car, kind, sum, note` | `entries`, `totals`. Below zero is an expense; `kind`: `purchase`, `repair`, `tuning`, `fuel`, `fine`, `prize`, `other` |
 | `pit.save` | `rules` (`radius, base, pump, repairTime, setupTime, fuelPrice, repairPrice, setupPrice`), `order` (`fuel`: `none`, `full`, `litres`, `laps`; `amount, repair, install, car, setup`); either may be left out | `rules`, `order`. Also `state.pit` |
 | `pit.call` | `on` | `true`. Calls the driver in; the work begins when the car stands in the box |
 | `pit.begin` / `pit.cancel` | — | `true` |
@@ -82,6 +84,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 - `live`, 20 times a second: `connection`, `car`, `state`, `race`, new points `roads`, the flag `recording`.
   `state.revZones` is where green, yellow and red begin; `race.staging` has `forward`, `side`, `headingError` relative to the place `x`, `z`,
   and `hint`, the instruction for the driver. The engineer's words are made in `race.js`. `race.countdown` has the seconds to the first light and to the start.
+- `live.room`: only in a race, everybody sorted by place: `id, own, name, team, teamColor, color, vehicle, live, car` (`[t, x, z, heading, speed]`), `track`, `run`, `place` (0: another track or not racing), `gap`, `interval`, `laps`, and `mate` for the own team.
 - `live.pit`: `phase` (`idle`, `called`, `save`, `load`), `box` (`name`, `distance`), `inBox`, `stopped`, `plan` (`litres, damage, seconds, cost, unknownLap`), `perLap`, `error`, `save`. `live.race.held`: the clock stands.
 - `race`: `type` (`phase`, `gate`, `lap`, `finish`, `warning`, `info`, `pit`) and `text`.
 - `radio`: a message of `radio.send` from another side with `from`. `ptt`: `down`, or `learned` and `name` after `ui.learn`.

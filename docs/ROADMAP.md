@@ -3,14 +3,15 @@
 ## 0.12.0
 
 Separate features. Each can be made and finished on its own; the version is ready when all have a tick or were moved to "Later".
-On 2026-12-29 the owner put general improvements first, teams next; the car of the team (1) and the checks in the game (7) wait.
+On 2026-12-29 the owner put general improvements first, teams next (both done); the car of the team (1) and the checks in the game (7) wait.
 
 | # | Feature | Finished when |
 |---|---|---|
 | 1 | **Car of the team**: BMW E39 M5 Sport Edition in 1.62, tuned in small steps from the way it is | the owner likes the way it drives |
 | 2 | **Variants of parts** in the mod, changed in the service of the game — [options](LIVE-TUNING.md#options) | another engine or suspension is fitted without leaving the profile |
 | ✓ | **Pit stop with a place and a price**: only inside the box, fuel by litres or laps, cost in the journal, time in the run | done, tried in demo mode |
-| 3 | **Teams**: teams with drivers, engineers, colours and cars, then several drivers at once — [plan](PLANS.md#teams-and-what-a-rival-may-see) | two drivers are on one map, of one team or of two |
+| ✓ | **Teams and several drivers**: teams with members, colours, boxes; a race that others join, places and gaps, data of the own team only with its key — [how](REMOTE.md#race-of-several-drivers) | done, tried with two copies in demo mode |
+| 3 | **Race events, the first part**: common start by the lights, the track is sent to the guests, results of a race are kept — [plan](PLANS.md#race-events) | a race of two from the lights to the result table |
 | 4 | **Real sound of the game behind the driver's voice**, Windows first — [plan](PLANS.md#radio) | the engineer hears the engine of the car |
 | 5 | **Map, the rest**: roads of map mods, ferries, one-way roads in Britain, "fastest" — [plan](PLANS.md#routes-by-points) | a route through Britain and over a ferry is right |
 | 6 | **Linux of the driver**: check with the real game, then HUD and console — [LINUX.md](LINUX.md#checked) | an evening with two computers without workarounds |
@@ -61,6 +62,7 @@ The game is on the development computer since 2026-12-29. What has no tick was o
 - [ ] Radio: is the voice near the edge of the range too easy to understand with real microphones and unknown phrases ([what to change](PLANS.md#edge-of-the-range))
 - [ ] Radio: real microphone, wheel button, the key inside the game, delay between two computers
 - [ ] Driver and engineer on two real computers
+- [ ] A race of two drivers on real computers, over the internet
 
 ## Done
 

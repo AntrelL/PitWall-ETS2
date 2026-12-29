@@ -2,6 +2,9 @@
 
 ## 0.12.0 — in progress
 
+- Teams: name, colour, box, drivers and engineers in the section "Team".
+- Race with other drivers: one opens it, the others join with an invitation. All cars on every map, places and gaps in a table.
+- Rivals get only place and times. Team mates with the same key also see fuel and damage; this part is encrypted.
 - Pit stop inside a race: a box on the map, the driver is called in, the clock stands while the game saves and loads, and only the calculated time of the work is added.
 - Pit stop: fuel by litres or for a number of laps, repair, a setup; time and price are shown before the stop, the costs go into the journal, the stops into the replay.
 

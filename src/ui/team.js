@@ -1,13 +1,13 @@
 // ---- accounts of the team ------------------------------------------------------------------------
 const MoneyKinds = { purchase: 'Покупка', repair: 'Ремонт', tuning: 'Тюнинг', fuel: 'Топливо', fine: 'Штраф', prize: 'Приз', other: 'Прочее' };
-const TeamState = { driver: '', kind: '' };          // filters, kept while the user walks between the pages
+const TeamState = { driver: '', kind: '', tab: 'squad' };          // filters, kept while the user walks between the pages
 const money = v => (v < 0 ? '−' : '') + String(Math.abs(Math.round(v))).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 
-function TeamView() {
+function MoneyView() {
   const side = h('div.stack'), table = h('div.card.flush.grow'), form = h('div.card');
   const entries = () => S.team.entries;
   const cars = () => [...new Set([...(GarageState.data ? GarageState.data.cars.map(c => c.name) : []), ...entries().map(e => e.car)].filter(Boolean))].sort();
-  const drivers = () => [...new Set([driverStyle(0).name, ...entries().map(e => e.driver)].filter(Boolean))].sort();
+  const drivers = () => [...new Set([driverStyle(0).name, ...peopleNow().filter(p => p.role === 'driver').map(p => p.name), ...entries().map(e => e.driver)].filter(Boolean))].sort();
   const store = act(async list => { S.team = await rpc('team.save', { entries: list }); render(); });
   const options = (id, list) => h('datalist', { id }, list.map(v => h('option', { value: v })));
 

@@ -11,6 +11,7 @@
 #include "saves.h"
 #include "save_cipher.h"
 #include "sii.h"
+#include "standings.h"
 #include "store.h"
 
 using namespace pitwall;
@@ -544,6 +545,24 @@ static void accounts() {
     CHECK(refuse({e("1", "", "", "fuel", 1), e("1", "", "", "fuel", 1)}) && refuse({e("1", "", "", "x", 1)}) && refuse({e("1", "", "", "fuel", "5")}) && refuse({e("1", "", "", "fuel", 1e13)}));
     CHECK(teamTotals(Json::object())["all"]["balance"] == 0);
 }
+static void teams() {
+    const Json t = checkedTeam({{"teams", {{{"id", "a"}, {"name", "Red"}, {"color", "#ff0000"}}}}, {"people", {{{"id", "1"}, {"name", "A"}, {"role", "driver"}, {"team", "a"}}, {{"id", "2"}, {"name", "B"}, {"role", "engineer"}, {"team", "gone"}}}}, {"self", "1"}});
+    CHECK(t["self"] == "1" && t["people"][0]["team"] == "a" && t["people"][1]["team"] == "" && t["entries"].empty() && checkedTeam(t) == t);
+    CHECK(checkedTeam({{"people", t["people"]}, {"self", "2"}})["self"] == "");                       // an engineer does not drive
+    const auto refuse = [&](const Json& j) { try { checkedTeam(j); } catch (const std::exception&) { return true; } return false; };
+    CHECK(refuse({{"teams", {{{"id", "a"}, {"name", ""}}}}}) && refuse({{"teams", {{{"id", "a"}, {"name", "x"}, {"color", "red"}}}}}) && refuse({{"people", {{{"id", "1"}, {"name", "A"}, {"role", "boss"}}}}}));
+
+    const auto car = [](const char* state, Json passes, const char* track = "T") { return checkedPublic({{"name", "n"}, {"live", true}, {"car", {1, 2, 3, .5, 40}}, {"track", {{"id", track}, {"name", "x"}}}, {"run", {{"state", state}, {"circuit", true}, {"gates", 3}, {"passes", passes}}}}); };
+    const Json p = standings({car("running", {{0, 1, 10.5}, {0, 2, 21}}), car("running", {{0, 1, 10}, {0, 2, 20}, {0, 0, 30}, {1, 1, 40}, {1, 2, 50}, {1, 0, 60}}), car("waiting", Json::array()), car("dnf", {{0, 1, 9}, {0, 2, 18}, {0, 0, 27}, {1, 1, 36}, {1, 2, 45}, {1, 0, 54}, {2, 1, 63}}),
+                             car("running", {{0, 1, 10.25}, {0, 2, 20.5}}), car("running", {{0, 1, 1}}, "other")}, "T");
+    CHECK(p[1]["place"] == 1 && p[4]["place"] == 2 && p[0]["place"] == 3 && p[3]["place"] == 4 && p[2]["place"] == 5 && p[5]["place"] == 0);
+    CHECK(p[1]["gap"].is_null() && p[4]["gap"] == .5 && p[0]["gap"] == 1 && p[0]["interval"] == .5 && p[0]["laps"] == 1 && p[3]["gap"].is_null());
+    // Strangers: nothing but the known fields gets through, whatever is sent.
+    const Json odd = checkedPublic({{"name", std::string(300, 'x')}, {"fuel", 5}, {"color", "url(x)"}, {"car", {1, "a", 1e300, nullptr, 2}}, {"run", {{"state", "won"}, {"lap", -5}, {"passes", {1, {1, 2}, {-1, 2, 3}}}}}});
+    CHECK(odd["name"].get<std::string>().size() == 80 && !odd.contains("fuel") && odd["color"] == "" && odd["car"] == Json({1.0, 0.0, 1e9, 0.0, 2.0}) && odd["run"]["state"] == "none" && odd["run"]["lap"] == 0 && odd["run"]["passes"].size() == 1);
+    CHECK(checkedPublic(Json::object())["live"] == false); bool threw = false; try { checkedPublic(5); } catch (const std::exception&) { threw = true; } CHECK(threw);
+    Track a = DemoDriver::demoTrack(), b = a; b.name = "other name"; CHECK(trackPrint(a) == trackPrint(b)); b.gates[1].x += 5; CHECK(trackPrint(a) != trackPrint(b));
+}
 // Hard acceleration at an uneven frame rate, 15 to 60 fps: the time is still right to a fraction of a millisecond.
 static void accuracy() {
     Rig r(sprint(false));
@@ -623,7 +642,7 @@ int main(int argc, char** argv) {
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); pitStop(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
-    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); accuracy(); gameRoads(dir / "a");
+    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); teams(); accuracy(); gameRoads(dir / "a");
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

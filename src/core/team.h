@@ -1,5 +1,8 @@
 #pragma once
-// Accounts of the team, team.json: {"entries": [{"id", "at", "driver", "car", "kind", "sum", "note"}]}.
+// Teams and accounts, team.json:
+//   "teams": [{"id", "name", "color", "pit": marker of the box, "key": shared by the team, seals what rivals must not read}]
+//   "people": [{"id", "name", "role": "driver" or "engineer", "team", "color", "car"}], "self": the person who drives on this computer
+//   "entries": [{"id", "at", "driver", "car", "kind", "sum", "note"}]
 // A sum below zero is an expense. Names are stored as text, so an entry survives a renamed driver or a removed mod.
 #include "track.h"
 

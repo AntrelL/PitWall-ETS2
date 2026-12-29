@@ -12,6 +12,7 @@ using SOCKET = int;
 #include <functional>
 #include <thread>
 #include "channel.h"
+#include "room.h"
 using namespace pitwall;
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { std::printf("FAILED %s:%d  %s\n", __FILE__, __LINE__, #x); ++failures; } } while (0)
@@ -68,6 +69,22 @@ int main() {
     for (const char* bad : {"", "1.2.3.4", "1.2.3.4:0 ABCD-EFGH-JKLM", "1.2.3.4:99999 ABCD-EFGH-JKLM", "1.2.3.4 ABCD-EFGH-JKL", "1.2.3.4 ABCD-EFGH-JKL0"}) CHECK(!thrown([&] { parseInvite(bad); }).empty());
     CHECK(!thrown([&] { tcpConnect("not an ip", 1, key); }).empty());
     CHECK(newLinkKey() != key);
+    // A race: the host and two guests. The one of the own team can read the sealed part, the rival cannot, the host does not matter.
+    {
+        const std::string red = newLinkKey(), blue = newLinkKey();
+        Room h, a, b; h.host("pc", 0, key); const std::string where = h.state()["invites"][0];
+        a.join(where); b.join(where);
+        const auto record = [](const char* name) { return Json{{"name", name}, {"live", true}, {"car", {1, 2, 3, 0, 4}}, {"fuel", 77}, {"run", {{"state", "waiting"}}}}; };
+        const auto all = [&] { h.poll(); a.poll(); b.poll(); h.share(record("H"), sealForTeam(red, {{"fuel", 11}})); a.share(record("A"), sealForTeam(blue, {{"fuel", 22}})); b.share(record("B"), sealForTeam(red, {{"fuel", 33}})); };
+        CHECK(until([&] { all(); return h.others().size() == 2 && a.others().size() == 2 && b.others().size() == 2; }));
+        const auto of = [](const Room& r, const char* name) -> Room::Seen { for (const auto& [id, s] : r.others()) if (s.pub["name"] == name) return s; return {}; };
+        CHECK((openFromTeam(red, of(b, "H").sealed) == Json{{"fuel", 11}} && openFromTeam(red, of(h, "B").sealed) == Json{{"fuel", 33}}));
+        CHECK(!openFromTeam(red, of(b, "A").sealed) && !openFromTeam(blue, of(a, "B").sealed) && !openFromTeam("", of(a, "B").sealed) && !of(b, "A").pub.contains("fuel"));
+        std::string bent = of(b, "H").sealed; bent[60] = bent[60] == '0' ? '1' : '0'; CHECK(!openFromTeam(red, bent) && !openFromTeam(red, "zz") && sealForTeam("", Json::object()).empty());
+        a.leave(); CHECK(until([&] { all(); return h.others().size() == 1 && b.others().size() == 1; }));
+        h.leave(); CHECK(until([&] { b.poll(); return b.others().empty() && !b.state()["ready"].get<bool>(); }));
+        Room c; c.join(makeInvite("127.0.0.1", l.port(), newLinkKey())); CHECK(!thrown([&] { c.join("nonsense"); }).empty() && c.on());
+    }
     std::printf(failures ? "%d link checks failed\n" : "link: all checks passed\n", failures);
     return failures != 0;
 }

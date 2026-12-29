@@ -9,13 +9,16 @@ if (Test-Path $base) { Remove-Item -Recurse -Force $base }
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --mute-audio'
 # Client sizes are those of the target station: 16:9 at 1920x1080 and a 1280x1024 screen, without taskbar and title.
 $parts = @(
-    @('race', 1880, 990), @('editor', 1280, 930), @('archive', 1880, 990), @('pit', 1264, 930),
+    @('race', 1880, 990), @('editor', 1280, 930), @('archive', 1880, 990), @('pit', 1264, 930), @('room', 1264, 930),
     @('map', 1880, 990), @('garage', 1880, 990), @('grid', 1264, 930), @('link', 1880, 990), @('radio', 1264, 930), @('library', 1280, 930), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
 $failed = 0
 # The parts "link" and "radio" are engineers. Their driver is a second copy that waits on this computer only.
 $key = 'TEST-TEST-TEST'; $port = 47900
 New-Item -ItemType Directory -Force "$base\driver" | Out-Null
-[IO.File]::WriteAllText("$base\driver\config.json", (@{ demo = $true; lang = 'ru'; link = @{ listen = 'pc'; port = $port; key = $key }; ui = @{ radio = @{ on = $true } } } | ConvertTo-Json -Depth 5))
+[IO.File]::WriteAllText("$base\driver\config.json", (@{ demo = $true; lang = 'ru'; link = @{ listen = 'pc'; port = $port; key = $key }; ui = @{ radio = @{ on = $true } }; room = @{ mode = 'pc'; port = 47910; key = $key } } | ConvertTo-Json -Depth 5))
+# "room" joins the race of this driver, who is in a team with a known key.
+New-Item -ItemType Directory -Force "$base\driver\demo" | Out-Null
+[IO.File]::WriteAllText("$base\driver\demo\team.json", '{"teams":[{"id":"r","name":"Red","color":"#ff7eb6","key":"TEAM-TEAM-TEAM"}],"people":[{"id":"p","name":"Rival","role":"driver","team":"r"}],"self":"p"}')
 try {
 $driver = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--data', "`"$base\driver`"", '--size', 960, 640 -PassThru
 # "library" copies tracks and runs from a driver without the demo mode: the demo data above moved to the usual place.

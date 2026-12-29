@@ -102,7 +102,7 @@ function AtlasView() {
   }
   const crew = h('div.pad.layers.crew');
   function drivers() {
-    const d = driverStyle(0), put = act(async v => { const all = [...(S.ui.drivers || [])]; all[0] = { ...d, ...v }; S.ui.drivers = all; map.dirty = true; drivers(); await rpc('ui.set', { drivers: all }); });
+    const d = driverStyle(0), put = act(async v => { const self = selfPerson(); if (self) { await saveTeam({ people: peopleNow().map(p => p.id === self.id ? { ...p, ...v, name: v.name === undefined ? p.name : v.name || p.name } : p) }); drivers(); return; } const all = [...(S.ui.drivers || [])]; all[0] = { ...d, ...v }; S.ui.drivers = all; map.dirty = true; drivers(); await rpc('ui.set', { drivers: all }); });
     fill(crew, h('h3', {}, 'Пилот'), h('input', { value: d.name, maxlength: 24, placeholder: 'Имя на карте', 'aria-label': 'Имя пилота', onchange: e => put({ name: e.target.value.trim() }) }),
       h('div.swatches', { role: 'group', 'aria-label': 'Цвет пилота' }, DriverColors.map(([n, c]) => h('button', { style: 'background:' + c, title: n, 'aria-label': n, 'aria-pressed': String(c === d.color), onclick: () => put({ color: c }) }))));
   }

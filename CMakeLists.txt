@@ -31,20 +31,20 @@ target_include_directories(ets2-pitwall SYSTEM PRIVATE thirdparty/scs-sdk/includ
 add_library(core STATIC
     src/core/track.cpp src/core/run.cpp src/core/race_engine.cpp src/core/files.cpp
     src/core/store.cpp src/core/road_graph.cpp src/core/game_map.cpp src/core/game_graph.cpp src/core/saves.cpp src/core/demo.cpp
-    src/core/archive.cpp src/core/save_cipher.cpp src/core/sii.cpp src/core/garage.cpp src/core/setups.cpp src/core/team.cpp src/core/pit_stop.cpp)
+    src/core/archive.cpp src/core/save_cipher.cpp src/core/sii.cpp src/core/garage.cpp src/core/setups.cpp src/core/team.cpp src/core/pit_stop.cpp src/core/standings.cpp)
 target_include_directories(core PUBLIC src/core src/shared)
 target_include_directories(core SYSTEM PUBLIC thirdparty/nlohmann)
 
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
     # The single executable carries the UI, the plugin and the WebView2 loader as resources.
     add_executable(PitWall-ETS2 WIN32
-        src/app/main.cpp src/app/app.cpp src/app/pit.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
+        src/app/main.cpp src/app/app.cpp src/app/pit.cpp src/app/race.cpp src/app/room.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
         src/app/updater.cpp src/app/lang.cpp src/app/channel.cpp src/app/link.cpp src/app/screens.cpp src/app/input.cpp src/app/plugin_file.cpp
         src/app/resources.rc)
     target_include_directories(PitWall-ETS2 PRIVATE src/app)
     target_include_directories(PitWall-ETS2 SYSTEM PRIVATE thirdparty/webview2)
     target_link_libraries(PitWall-ETS2 PRIVATE core monocypher ole32 shell32 shlwapi gdiplus comdlg32 uuid dwmapi winhttp winmm bcrypt ws2_32 iphlpapi)
-    set(UI_JS i18n.js base.js panel.js cities.js world.js map.js widgets.js race.js board.js garage.js team.js atlas.js tracks.js runs.js radio.js screens.js panels.js pit.js pages.js selftest.js main.js)
+    set(UI_JS i18n.js base.js panel.js cities.js world.js map.js widgets.js race.js board.js garage.js team.js room.js atlas.js tracks.js runs.js radio.js screens.js panels.js pit.js pages.js selftest.js main.js)
     list(TRANSFORM UI_JS PREPEND "${CMAKE_SOURCE_DIR}/src/ui/")
     add_custom_command(OUTPUT app.bundle.js COMMAND ${CMAKE_COMMAND} -E cat ${UI_JS} > app.bundle.js DEPENDS ${UI_JS} VERBATIM)
     set(UI_FILES ${CMAKE_SOURCE_DIR}/src/ui/index.html ${CMAKE_SOURCE_DIR}/src/ui/phone.html ${CMAKE_SOURCE_DIR}/src/ui/panel.js ${CMAKE_SOURCE_DIR}/src/ui/app.css ${CMAKE_BINARY_DIR}/app.bundle.js)
@@ -68,9 +68,9 @@ add_executable(plugin-tests tests/plugin_tests.cpp src/app/telemetry_source.cpp)
 target_include_directories(plugin-tests PRIVATE src/app src/shared)
 target_include_directories(plugin-tests SYSTEM PRIVATE thirdparty/scs-sdk/include)
 add_test(NAME plugin COMMAND plugin-tests $<TARGET_FILE:ets2-pitwall>)
-add_executable(link-tests tests/link_tests.cpp src/app/channel.cpp)
+add_executable(link-tests tests/link_tests.cpp src/app/channel.cpp src/app/room.cpp)
 target_include_directories(link-tests PRIVATE src/app)
-target_link_libraries(link-tests PRIVATE monocypher bcrypt ws2_32 iphlpapi)
+target_link_libraries(link-tests PRIVATE core monocypher bcrypt ws2_32 iphlpapi)
 add_test(NAME link COMMAND link-tests)
 add_executable(screens-tests tests/screens_tests.cpp src/app/screens.cpp)
 target_include_directories(screens-tests PRIVATE src/app)

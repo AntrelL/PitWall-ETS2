@@ -78,7 +78,7 @@ const names = { offline: 'Нет связи с игрой', waiting: 'Игра �
 on('live', l => {
   if (!S.roads) return;
   if (l.roads) S.roads.add(l.roads);
-  S.live = l; if (l.car) glide.push(l.car);
+  S.live = l; if (l.car) glide.push(l.car); pushOthers(l);
   if (l.car && l.connection === 'live') {
     const c = l.car, a = l.state.accel || [0, 0, 0], t = performance.now() / 1000;
     S.hist.push({ t, v: Math.abs(kmh(c.speed)), rpm: c.rpm, limit: l.state.rpmLimit, thr: c.throttle, brk: c.brake, clu: c.clutch, slip: c.slip || 0, gear: c.gear, steer: c.steer, gx: -a[0] / 9.81, gz: a[2] / 9.81 * -1 });
@@ -87,6 +87,7 @@ on('live', l => {
   connEl.className = 'conn ' + l.connection; setText(connEl.lastChild, S.link && S.link.remote && !S.link.ready ? 'Нет связи с пилотом' : names[l.connection]);
   if (S.view) S.view.live(l);
 });
+on('room', r => { S.room = r; if (S.view && S.view.room) S.view.room(); });
 on('guide', d => { S.guide = d.path; if (S.view && S.view.map) S.view.map.dirty = true; });
 on('race', e => {
   if (e.type === 'phase') return;

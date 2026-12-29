@@ -21,7 +21,7 @@ function RaceView() {
   const dayNow = h('b.num'), dayGame = h('span.num'), dayIn = h('div.ingame.hidden', {}, h('span', {}, 'в игре'), dayGame), day = h('div.daytime', { title: 'Время на этом компьютере и в игре' }, dayNow, dayIn);
   const showDay = () => { const m = S.live && S.live.state && S.live.state.gameMinutes; setText(dayNow, Panels.nowText()); dayIn.classList.toggle('hidden', m == null); if (m != null) setText(dayGame, Panels.dayTime(Math.floor(m / 60) % 24, m % 60)); };
   map.el.append(day); showDay(); const dayTimer = setInterval(showDay, 1000);
-  const clock = Clock(), sectors = SectorBar(), records = Records(), revs = RevBar(), car = CarStatus(), lamps = LampRow(), force = ForceView(), hint = h('div.hint');
+  const clock = Clock(), sectors = SectorBar(), records = Records(), table = Standings(), revs = RevBar(), car = CarStatus(), lamps = LampRow(), force = ForceView(), hint = h('div.hint');
   const lights = h('div.lights.hidden', {}, [0, 1, 2, 3, 4].map(() => h('i')));
   const guide = { fn: h('span'), f: h('b.num'), sn: h('span'), s: h('b.num'), an: h('span'), a: h('b.num') }, canvas = h('canvas'), boxEl = h('div.startbox.hidden', {}, canvas, h('div.guide', {}, h('div', {}, guide.fn, guide.f), h('div', {}, guide.sn, guide.s), h('div', {}, guide.an, guide.a))), box = canvas;
   const slotPick = h('select', { style: 'width:auto', 'aria-label': 'Место на решётке', onchange: act(async () => { Object.assign(S, await rpc('race.slot', { slot: +slotPick.value })); fillReference(); }) }), slotRow = h('label.row.hidden', {}, h('span.dim', {}, 'Место на решётке'), slotPick);
@@ -39,7 +39,7 @@ function RaceView() {
     force.el, car.el);
 
   const el = h('div.race', {}, map.el, h('div.side.panel', {},
-    h('div.control', {}, clock.el, sectors.el, lights, hint, boxEl, h('div.row.wrap', {}, buttons, slotRow)), records.el,
+    h('div.control', {}, clock.el, sectors.el, lights, hint, boxEl, h('div.row.wrap', {}, buttons, slotRow)), records.el, table.el,
     h('div.grow.scroll', {}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Точка'), h('th.num', {}, 'Время'), h('th.num', {}, 'Сектор'), h('th.num', {}, 'К эталону'))), rows)),
     options, log, logLine()), telemetry);
 
@@ -147,7 +147,7 @@ function RaceView() {
       if (!map.fitted) map.fit();
     }
     map.dirty = true;
-    clock.update(l); sectors.update(l); records.update(l);
+    clock.update(l); sectors.update(l); records.update(l); table.update(l);
     lights.classList.toggle('hidden', race.phase !== 'lights' && race.phase !== 'staged');
     [...lights.children].forEach((e, i) => e.classList.toggle('on', i < (race.lights || 0)));
     const pit = l.pit && { called: 'Бокс, бокс', save: l.demo ? 'Пит-стоп: идут работы' : 'Пит-стоп: пилот сохраняется и выходит в меню', load: 'Пит-стоп: загрузите последнее сохранение' }[l.pit.phase];
