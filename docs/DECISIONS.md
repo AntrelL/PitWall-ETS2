@@ -16,8 +16,8 @@ connection would spoil a run. So the engineer controls the driver's program inst
 The primitives are ready-made, from Monocypher, the same on Windows and Linux.
 
 **Map: roads from the game files.** The core reads the sectors of all map archives in the background (about 5 s) and keeps the result in a cache.
-The engineer gets them from the driver in tiles. Driven roads stay as a trace and for map mods. Coasts and borders are real geography in the projection of the game.
-The projection was checked by cities: the median error is about 500 m.
+The engineer gets them from the driver in tiles. Driven roads stay as a trace and for map mods. Cities come from the same files.
+Coasts and borders were real geography until 2026-12-29 and are gone: the game bends the continent its own way, so roads ran through the sea.
 
 **Map lines are curves through the measured points.** A curve passes exactly through every point, so the map does not lie.
 The canvas has twice the resolution of the screen, otherwise thin slanted lines shimmer.

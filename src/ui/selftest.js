@@ -251,7 +251,7 @@ async function selftest(part) {
       const moved = (await rpc('state')).markers[1], want = 60 / v.map.scale; check('selected marker is dragged', Math.abs(moved.x - pit.x - want) < want * .1 && moved.id === 'b', [pit, moved, want]);
       // The panel of layers: a hidden kind of markers is neither drawn nor clicked, the choice is stored, a new marker shows its layer again.
       $('.layerbtn').click(); const tile = n => [...document.querySelectorAll('.layerpanel button')].find(b => b.textContent === L(n)); await sleep(100); await shot('layers');
-      check('layer panel', document.querySelectorAll('.layerpanel button').length === 16 && $('.layerbtn').getAttribute('aria-expanded') === 'true' && !overflow().length, overflow());
+      check('layer panel', document.querySelectorAll('.layerpanel button').length === 15 && $('.layerbtn').getAttribute('aria-expanded') === 'true' && !overflow().length, overflow());
       tile('Питы').click(); await sleep(200); const kept1 = (await rpc('state')).ui.layers; check('markers of one kind hidden', !markShown({ kind: 'pit' }) && markShown({ kind: 'fuel' }) && tile('Питы').getAttribute('aria-pressed') === 'false' && kept1.pit === false && kept1.fuel === true, kept1);
       loadLayers({ marks: false, roads: false }); check('layers of older versions', !MapLayers.pit && !MapLayers.plain && !MapLayers.roads && MapLayers.gates); loadLayers(kept1);
       tile('Питы').click(); await sleep(200); check('and shown again', markShown({ kind: 'pit' })); $('.layerbtn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); check('Escape closes the panel', $('.layerpanel').classList.contains('hidden'));

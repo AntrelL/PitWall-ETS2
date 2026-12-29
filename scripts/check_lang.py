@@ -46,7 +46,7 @@ pieces = {p.strip(' :,.«»') for k in keys for r in (r'\{\}|«|»', r'\{\}') fo
 hud = (root / 'src/app/lang.cpp').read_text(encoding='utf8')
 bad = 0
 for f in sorted([*(root / 'src/ui').glob('*.js'), *(root / 'src/core').glob('*.cpp'), *(root / 'src/app').glob('*.cpp')]):
-    if f.name in ('i18n.js', 'cities.js', 'land.js', 'selftest.js', 'lang.cpp', 'panel.js'): continue
+    if f.name in ('i18n.js', 'cities.js', 'selftest.js', 'lang.cpp', 'panel.js'): continue
     for text in dict.fromkeys(literals(f.read_text(encoding='utf8'))):
         if not RU.search(text) or text in keys or re.sub(r'\d+', '{}', text) in keys or text in ('Блок', 'С'): continue
         t = text.replace('{}', '').strip(' :,.')

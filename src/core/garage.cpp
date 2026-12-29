@@ -1,5 +1,6 @@
 #include "garage.h"
 #include <algorithm>
+#include <tuple>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -150,8 +151,18 @@ static std::string plain(std::string s) {
     return a == std::string::npos ? "" : s.substr(a, b - a + 1);
 }
 
+static constexpr const char* kBrands[] = {"daf", "iveco", "man", "mercedes", "renault", "scania", "volvo"};     // with dealers in the game
+
+std::string Garage::dealers() const {
+    if (hidden_.empty()) return "";
+    std::vector<std::pair<std::string, std::string>> files{{"manifest.sii", "SiiNunit\n{\nmod_package : .package_name\n{\n\tpackage_version: \"1.0\"\n\tdisplay_name: \"PitWall Dealers\"\n\tauthor: \"PitWall\"\n\tcategory[]: \"truck\"\n\tdescription_file: \"description.txt\"\n}\n}\n"},
+        {"description.txt", "Puts cars from mods into the dealers of all truck brands. Made in PitWall.\n"}};
+    for (const Offer& o : hidden_) for (const char* b : kBrands) files.push_back({std::string("def/vehicle/truck_dealer/") + b + "/pw_" + o.brand + "_" + o.file, o.text});
+    return makeZip(files);
+}
+
 void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
-    cars_.clear(); texts_.clear(); unreadable_.clear(); physics_.reset();
+    cars_.clear(); texts_.clear(); unreadable_.clear(); physics_.reset(); hidden_.clear();
     struct Package { std::string name; std::unique_ptr<Archive> files; fs::file_time_type time; std::vector<std::string> vehicles, complete; bool packed = false; };
     std::vector<Package> packages;
     std::error_code ec;
@@ -164,7 +175,7 @@ void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
             const bool dir = it->is_directory(e);
             if (dir ? !fs::is_directory(p / "def", e) : ext != ".scs" && ext != ".zip") continue;
             const std::string name = pathUtf8(p.filename());
-            if (name == kPackage) continue;
+            if (name == kPackage || name == kDealers) continue;
             const auto take = [&](const std::string& name, std::unique_ptr<Archive> files, bool packed) {
                 Package k{name, std::move(files), fs::last_write_time(p, e), {}, {}, packed};
                 if (!k.files) { unreadable_.push_back(name); return; }
@@ -173,6 +184,12 @@ void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
                     k.vehicles.push_back(v.name);
                     for (const auto& f : k.files->list("def/vehicle/truck/" + v.name)) if (!f.folder && f.name == "data.sii") k.complete.push_back(v.name);
                 }
+                if (!packed) for (const auto& brand : k.files->list("def/vehicle/truck_dealer")) {
+                    if (!brand.folder || std::find(std::begin(kBrands), std::end(kBrands), brand.name) != std::end(kBrands)) continue;
+                    const std::string from = "def/vehicle/truck_dealer/" + brand.name;
+                    for (const auto& f : k.files->list(from)) if (!f.folder && f.name.ends_with(".sii") && std::none_of(hidden_.begin(), hidden_.end(), [&](const Offer& o) { return o.brand == brand.name && o.file == f.name; }))
+                        if (auto t = k.files->read(from + "/" + f.name)) hidden_.push_back({brand.name, f.name, std::move(*t)});
+                }
                 packages.push_back(std::move(k));
             };
             auto files = Archive::open(p);
@@ -180,6 +197,8 @@ void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
             for (auto& [path, a] : inside) if (path != kPackage) take(name + " / " + path, std::move(a), true);
             if (inside.empty() || files->list("def").size()) take(name, std::move(files), false);
         }
+
+    std::sort(hidden_.begin(), hidden_.end(), [](const Offer& a, const Offer& b) { return std::tie(a.brand, a.file) < std::tie(b.brand, b.file); });
 
     // The order of mods is chosen in the game and is unknown here. An add-on without a car of its own exists only to
     // replace files of the car, so it goes first; among equals the newer package does.

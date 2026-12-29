@@ -3,7 +3,9 @@
 ## Unreleased
 
 - Map: all roads of the game with its DLC, read from the game files. Routes and guiding use them, also where nobody has driven yet.
+- Map: cities come from the game files too. The real coasts and borders are gone, they did not match the game.
 - Money and level: text saves that game 1.62 encrypts can be changed.
+- Garage: cars of brands without a dealer in the game can be sold by the usual truck dealers.
 - Garage: files with long paths inside game and mod archives are found.
 
 ## 0.10.0 — 2026-12-29

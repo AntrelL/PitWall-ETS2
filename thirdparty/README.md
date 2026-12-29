@@ -10,6 +10,5 @@
 | [CityHash](https://github.com/google/cityhash) (rewritten in `src/core/archive.cpp`) | File names in game archives | [MIT](cityhash.LICENSE), Google |
 | [ts-map](https://github.com/dariowouters/ts-map) (reference for `src/core/game_map.cpp`) | Format of the game map | [MIT](ts-map.LICENSE), Dario Wouters |
 | [ETS2-City-Coordinate-Retriever](https://github.com/Koenvh1/ETS2-City-Coordinate-Retriever) | City positions | [MIT](cities.LICENSE), Mike Koch |
-| [Natural Earth](https://www.naturalearthdata.com/) | Coasts and borders | Public domain |
 
 Euro Truck Simulator 2 is a trademark of SCS Software. PitWall is not affiliated with SCS Software.

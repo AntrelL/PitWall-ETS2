@@ -5,7 +5,17 @@ const World = {
   reset(w) {
     this.status = (w && w.status) || 'none'; this.size = (w && w.tile) || 2048;
     this.tiles.clear(); this.asked.clear(); this.wanted.clear(); this.blocks = null; this.asking = false; this.version++;
-    this.repaint();
+    this.cities(w && w.cities); this.repaint();
+  },
+  // Cities of the game itself take the place of the built-in list, which stays for a computer without the game.
+  base: null, labels: [],
+  cities(list) {
+    this.base ||= [...CITIES];
+    CITIES.splice(0, CITIES.length, ...(list && list.length ? list : this.base));
+    const by = new Map();
+    for (const c of CITIES) { if (!COUNTRY_NAMES[c[1]]) COUNTRY_NAMES[c[1]] = c[1][0].toUpperCase() + c[1].slice(1); if (!by.has(c[1])) by.set(c[1], []); by.get(c[1]).push(c); }
+    this.labels = [...by].filter(([k]) => k !== 'russia').map(([k, c]) => ({ name: COUNTRY_NAMES[k], n: c.length, x: c.reduce((s, q) => s + q[2], 0) / c.length, z: c.reduce((s, q) => s + q[3], 0) / c.length })).sort((a, b) => b.n - a.n);
+    if (S.view && S.view.cities) S.view.cities();
   },
   repaint() { if (S.view && S.view.map) S.view.map.dirty = true; },
   numbers(text) { const s = atob(text), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return new Int16Array(b.buffer); },

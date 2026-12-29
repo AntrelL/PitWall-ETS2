@@ -419,6 +419,15 @@ static void garage(const fs::path& dir) {
     writeFileAtomic(dir / "helper.scs", makeZip({{"manifest.sii", manifest("Sound fix")}, {"def/vehicle/truck/other/engine/x.sii", unit("e", "torque: 1")}}));
     writeFileAtomic(dir / "physics.zip", makeZip({{"def/vehicle/physics2.sii", unit("physics_data", "brake_balance: 1.1")}}));
     writeFileAtomic(dir / "broken.scs", "not a package");
+    {
+        const fs::path shop = dir / "shop";
+        writeFileAtomic(shop / "a.scs", makeZip({{"def/vehicle/truck_dealer/porsche/x.sii", "offer"}, {"def/vehicle/truck_dealer/scania/y.sii", "usual"}}));
+        Garage s; s.scan({shop}, {});
+        CHECK(s.hidden().size() == 1 && s.hidden()[0].brand == "porsche");
+        const std::string mod = s.dealers(); writeFileAtomic(shop / Garage::kDealers, mod);
+        const auto a = Archive::open(shop / Garage::kDealers); CHECK(a && a->read("def/vehicle/truck_dealer/scania/pw_porsche_x.sii") == "offer" && a->list("def/vehicle/truck_dealer").size() == 7);
+        s.scan({shop}, {}); CHECK(s.dealers() == mod);                                                 // its own package is not read back
+    }
     Garage g; g.scan({dir, dir / "missing"}, {});
     CHECK(g.cars().size() == 1 && g.cars().count("gt") && g.unreadable().size() == 1); if (!g.cars().count("gt")) return;
     const Car& c = g.cars().at("gt");
@@ -536,7 +545,9 @@ static void gameRoads(const fs::path& dir) {
     const auto add = [&](uint32_t a, uint32_t b, uint8_t flags) { const float x = g.nodes[b].x - g.nodes[a].x, z = g.nodes[b].z - g.nodes[a].z; g.roads.push_back({a, b, x, z, x, z, 9, flags}); };
     add(0, 1, GameRoads::kForward); add(1, 2, GameRoads::kForward); add(3, 2, GameRoads::kBack); add(3, 0, GameRoads::kForward);
     add(4, 5, GameRoads::kForward | GameRoads::kBack);
+    g.cities = {{"Bern", "switzerland", -12800, 20100}};
     const auto packed = unpackRoads(packRoads(g));
+    CHECK(packed && packed->cities.size() == 1 && packed->cities[0].name == "Bern" && packed->cities[0].z == 20100);
     CHECK(packed && packed->roads.size() == 5 && packed->nodes.size() == 6 && packed->roads[2].flags == GameRoads::kBack && packRoads(*packed) == packRoads(g));
     CHECK(!unpackRoads("") && !unpackRoads(packRoads(g) + "x") && !unpackRoads(packRoads(g).substr(0, 60)));
     const GameGraph q(g);

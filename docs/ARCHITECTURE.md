@@ -87,7 +87,7 @@ are translated too. HUD texts are in `src/app/lang.cpp`. `scripts/check_lang.py`
 | `base.js` | DOM, requests, formatting, geometry, the common state `S` |
 | `i18n.js` | Dictionary and the function `L()` |
 | `map.js` | Map: layers, zoom, smooth lines, tracks and the car |
-| `land.js`, `cities.js` | Map data. `land.js` is made by `scripts/make_land.py` |
+| `cities.js` | Built-in list of cities for a computer without the game |
 | `widgets.js` | Common parts: clock, sectors, revs, G-force, charts |
 | `race.js`, `atlas.js`, `board.js`, `garage.js`, `tracks.js`, `runs.js`, `pages.js` | Sections |
 | `panel.js` | Draws panels, their instruments and the rev counter; also sent to phones, so it uses nothing from the other files |

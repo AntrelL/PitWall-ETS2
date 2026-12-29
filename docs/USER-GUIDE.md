@@ -66,17 +66,15 @@ In the "Map" section the arrow keys, + and − work too.
 
 | Layer | Source |
 |---|---|
-| Cities | Positions taken in the game: base map, older DLC, ProMods. Cities of new DLC may be missing |
+| Cities | Read from the files of the game and its DLC. Without the game a built-in list is shown |
 | Game roads | Read from the files of the game and its DLC once the game folder is set |
 | Driven roads | Recorded by the program while the driver drives |
-| Coasts and borders | Real geography in the projection of the game. It is hundreds of metres off, so the layer fades out close up |
 
 - The search on the left finds cities, countries, markers and tracks.
 - A click selects a place, the right button places a marker. A marker can be pits, a fuel station, service or a hazard.
   A selected marker can be dragged to another place.
 - The compass shows the azimuth of the driver. Name and colour of the driver are set below the search. 
-- The button in the top left corner opens the layers: every kind of marker, tracks, lines and their names, roads, cities, coasts and more. The same panel is on the maps of "Race" and "Engineer".
-  Coasts and borders are real and match the game approximately.
+- The button in the top left corner opens the layers: every kind of marker, tracks, lines and their names, roads, cities and more. The same panel is on the maps of "Race" and "Engineer".
 - "Guide the driver" shows an arrow and the distance on the HUD. When a way along the roads is known, the arrow follows it and the map draws it;
   if the driver leaves it, a new one is found. Otherwise the arrow points straight at the place. It disappears 30 m before the point and during a run.
 - The search also takes coordinates, `x; z`. "Copy coordinates" copies those of the selected place.
@@ -102,6 +100,8 @@ with Shift ten times faster. Points of the torque curve can be dragged.
 the gears, can be changed without a setup and do not go into the game.
 
 "Presets" keep a setup under a name for other cars: tick the parts and press "Use". "History of changes" shows who changed what, with a button to take it back.
+
+If the garage says that the game has no dealer for a brand, press "Sell at the usual dealers" and turn on the mod "PitWall Dealers" in the mod manager.
 
 "Install in the game" writes the mod "PitWall Setup". Close the game first, put this mod above the cars in the mod manager and
 start the game. The bottom line tells whether the game has confirmed the setup. Details: [GARAGE.md](GARAGE.md).

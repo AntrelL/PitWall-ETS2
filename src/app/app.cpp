@@ -5,6 +5,7 @@
 #include "game.h"
 #include "lang.h"
 #include "saves.h"
+#include <set>
 #include <tuple>
 
 namespace pitwall {
@@ -75,7 +76,9 @@ void App::startWorld() {
 Json App::worldState() const {
     static constexpr const char* names[] = {"none", "reading", "ready", "failed"};
     const auto g = world_.graph();
-    return {{"status", names[int(world_.status())]}, {"roads", g ? g->roads().roads.size() : 0}, {"tile", GameGraph::kTile}};
+    Json cities = Json::array();
+    if (g) for (const auto& c : g->roads().cities) cities.push_back({clean(c.name), clean(c.country), std::lround(c.x), std::lround(c.z), 1});
+    return {{"status", names[int(world_.status())]}, {"cities", cities}, {"roads", g ? g->roads().roads.size() : 0}, {"tile", GameGraph::kTile}};
 }
 
 static Json pairs(const std::vector<Vec2>& points) {
@@ -177,6 +180,9 @@ Json App::garageState() const {
     } catch (const std::exception& e) { status = "changed"; error = e.what(); }
     Json out{{"cars", cars}, {"fields", fields}, {"folders", folders}, {"unreadable", garage_->unreadable()}, {"setups", setups_.value("cars", Json::object())},
              {"physicsCar", setups_.value("physicsCar", "")}, {"presets", setups_.value("presets", Json::array())}, {"status", status}, {"error", error}, {"physics", nullptr}};
+    std::set<std::string> brands; for (const auto& o : garage_->hidden()) brands.insert(clean(o.brand));
+    const std::string dealers = garage_->dealers();
+    out["dealers"] = {{"brands", brands}, {"installed", !dealers.empty() && readFile(modFolders().front() / Garage::kDealers) == dealers}};
     if (const auto& p = garage_->physics()) out["physics"] = {{"source", p->source}, {"values", p->values}};
     return out;
 }
@@ -229,7 +235,7 @@ static bool starts(const std::string& s, std::initializer_list<const char*> list
 // What the driver's computer does for the engineer. Files, saves, settings and the installation stay in the driver's hands.
 static bool allowedRemotely(const std::string& m) {
     return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" || m == "map.tiles" || m == "map.overview" ||
-           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
+           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || m == "garage.dealers" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
 }
 // Requests about this computer itself are never sent to the driver.
 static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo.", "screens.", "panels."}); }
@@ -959,6 +965,16 @@ Json App::call(const std::string& method, const Json& p) {
         } catch (...) { setups_["physicsCar"] = before; throw; }
         writeFileAtomic(store_->root() / "garage.json", dump(setups_));
         if (demo_) { demoLoadsMods(); vehicleChanged(); }
+        return garageState();
+    }
+
+    if (method == "garage.dealers") {
+        scanGarage();
+        if (!demo_ && game::isRunning()) throw std::runtime_error("Закройте игру: список модов она читает только при запуске");
+        const fs::path folder = modFolders().front();
+        std::error_code ec;
+        if (!demo_ && !fs::is_directory(folder.parent_path(), ec)) throw std::runtime_error("Запустите игру один раз, чтобы она создала свою папку в документах");
+        if (const std::string mod = garage_->dealers(); !mod.empty() && !writeFileAtomic(folder / Garage::kDealers, mod)) throw std::runtime_error("Не удалось записать мод с дилерами. Закройте игру и повторите");
         return garageState();
     }
 

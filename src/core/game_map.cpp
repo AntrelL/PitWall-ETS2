@@ -51,7 +51,6 @@ void skipItem(Reader& r, uint32_t type) {
         case 6: r.skip(32); r.list(12); break;                                                                     // company
         case 7: case 35: r.skip(16); r.list(8); break;                                                             // service, fuel pump
         case 8: r.list(8); break;                                                                                  // cut plane
-        case 12: r.skip(24); break;                                                                                // city
         case 18: r.skip(16); break;                                                                                // map overlay
         case 19: r.skip(36); break;                                                                                // ferry
         case 22: r.skip(28); r.list(8); break;                                                                     // garage
@@ -136,6 +135,11 @@ std::optional<MapSector> MapSector::parse(const std::string& data) try {
             r.list(8); r.skip(8);
             p.origin = r.get<uint8_t>(); r.skip(1 + p.nodes.size() * 12 + 8);
             s.prefabs.push_back(std::move(p));
+        } else if (type == 12) {
+            City q{};
+            q.hidden = flags[0] & 1;
+            q.city = r.get<uint64_t>(); q.width = r.get<float>(); q.height = r.get<float>(); q.node = r.get<uint64_t>();
+            s.cities.push_back(q);
         } else skipItem(r, type);
     }
     for (uint32_t n = r.count(56); n--;) {
@@ -244,6 +248,7 @@ std::optional<GameRoads> readGameRoads(const fs::path& game, const std::atomic<b
     std::unordered_map<uint64_t, Look> looks;
     std::unordered_map<uint64_t, std::string> plans;                                 // model to file
     std::vector<MapSector> sectors;
+    std::unordered_map<uint64_t, GameRoads::City> towns;
     for (const auto& a : open) {
         for (const auto& e : a->list("def/world")) {
             const bool isLook = e.name.starts_with("road_look"), isPrefab = e.name.starts_with("prefab.");
@@ -260,6 +265,15 @@ std::optional<GameRoads> readGameRoads(const fs::path& game, const std::atomic<b
                 if (isLook) { look.width = lanes ? lanes * kLane + std::max(0.f, offset) : 0; looks.insert({scsToken(unit), look}); }
                 else if (!desc.empty()) plans.insert({scsToken(unit), desc});
                 unit.clear();
+            });
+        }
+        for (const auto& e : a->list("def/city")) if (const auto text = e.folder ? std::nullopt : a->read("def/city/" + e.name)) {
+            std::string unit, name;
+            const auto lower = [](std::string v) { for (char& c : v) if (c >= 'A' && c <= 'Z') c = char(c + 32); return v; };
+            eachLine(*text, [&](const std::string& key, const std::string& v, bool) {
+                if (key == "city_data") { unit = afterDot(v); name.clear(); }
+                else if (key == "city_name") name = v;
+                else if (key == "country" && !unit.empty() && !name.empty()) { towns.insert({scsToken(unit), {name, lower(v), 0, 0}}); unit.clear(); }
             });
         }
         for (const auto& e : a->list("map/europe")) {
@@ -360,6 +374,19 @@ std::optional<GameRoads> readGameRoads(const fs::path& game, const std::atomic<b
             for (const auto& [d, i] : near) if (d < 60 && (d <= least || d < reach)) line(uint32_t(use(id)), uint32_t(made[i]), usual);
         }
     }
+    // A city is several areas; the largest one with a visible name is taken. Some lie on parts of the map that are not released: no road is near.
+    std::map<uint64_t, std::pair<float, const MapSector::Node*>> best;
+    for (const auto& s : sectors) for (const auto& c : s.cities) {
+        const auto k = known.find(c.node);
+        const float size = c.width * c.height + (c.hidden ? 0 : 1e12f);
+        if (k == known.end() || !towns.contains(c.city)) continue;
+        if (auto& b = best[c.city]; !b.second || size > b.first) b = {size, k->second};
+    }
+    for (const auto& [id, b] : best) {
+        GameRoads::City c = towns.at(id); c.x = b.second->x; c.z = b.second->z;
+        if (std::any_of(out.nodes.begin(), out.nodes.end(), [&](const GameRoads::Node& n) { return std::abs(n.x - c.x) < 1500 && std::abs(n.z - c.z) < 1500; })) out.cities.push_back(std::move(c));
+    }
+    std::sort(out.cities.begin(), out.cities.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
     // Britain drives on the left and its records are mirrored; the few one-way pieces there could not be told apart reliably, so both ways are open.
     for (auto& r : out.roads) { const auto& n = out.nodes[r.a]; if (n.x < -32300 && n.z < -6500 && n.z > -80000) r.flags |= GameRoads::kForward | GameRoads::kBack; }
     return out;
@@ -373,7 +400,7 @@ std::string gameRoadsStamp(const fs::path& game) {
 }
 
 // The cache on the disk: made and read by the same computer, so plain records.
-namespace { constexpr char kPacked[8] = {'P', 'W', 'R', 'O', 'A', 'D', 'S', '1'}; }
+namespace { constexpr char kPacked[8] = {'P', 'W', 'R', 'O', 'A', 'D', 'S', '2'}; }
 std::string packRoads(const GameRoads& r) {
     static_assert(sizeof(GameRoads::Node) == 12 && sizeof(GameRoads::Road) == 32);
     std::string s(kPacked, sizeof kPacked);
@@ -385,12 +412,14 @@ std::string packRoads(const GameRoads& r) {
         std::memcpy(bytes, &q, offsetof(GameRoads::Road, flags) + 1);
         s.append(bytes, sizeof bytes);
     }
+    for (const GameRoads::City& c : r.cities) for (const std::string& v : {c.name, c.country, std::to_string(std::lround(c.x)), std::to_string(std::lround(c.z))}) s += v + '\n';
     return s;
 }
 std::optional<GameRoads> unpackRoads(const std::string& d) {
     if (d.size() < 16 || d.compare(0, 8, kPacked, 8) != 0) return std::nullopt;
     uint32_t n[2]; std::memcpy(n, d.data() + 8, sizeof n);
-    if (d.size() != 16 + uint64_t(n[0]) * 12 + uint64_t(n[1]) * 32) return std::nullopt;
+    const uint64_t end = 16 + uint64_t(n[0]) * 12 + uint64_t(n[1]) * 32;
+    if (d.size() < end) return std::nullopt;
     GameRoads r;
     r.nodes.resize(n[0]); r.roads.resize(n[1]);
     if (n[0]) std::memcpy(r.nodes.data(), d.data() + 16, size_t(n[0]) * 12);
@@ -399,6 +428,10 @@ std::optional<GameRoads> unpackRoads(const std::string& d) {
         std::memcpy(&r.roads[i], p, offsetof(GameRoads::Road, flags) + 1);
         if (r.roads[i].a >= n[0] || r.roads[i].b >= n[0]) return std::nullopt;
     }
+    std::vector<std::string> words;
+    for (size_t a = size_t(end), b; a < d.size(); a = b + 1) { if ((b = d.find('\n', a)) == std::string::npos) return std::nullopt; words.push_back(d.substr(a, b - a)); }
+    if (words.size() % 4) return std::nullopt;
+    for (size_t i = 0; i < words.size(); i += 4) r.cities.push_back({words[i], words[i + 1], std::strtof(words[i + 2].c_str(), nullptr), std::strtof(words[i + 3].c_str(), nullptr)});
     return r;
 }
 }

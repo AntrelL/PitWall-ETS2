@@ -116,6 +116,6 @@ function AtlasView() {
   document.addEventListener('keydown', keys);
   tools(); list(); showInfo(); drivers();
   const el = h('div.atlas', {}, h('aside.panel', {}, h('div.pad', { style: 'border-bottom:1px solid var(--line)' }, search), results, info, crew), map.el);
-  return { el, map, live() { map.dirty = true; showInfo(true); const c = car(); setText(carAt, c ? `Машина   x ${Math.round(c.x)}   z ${Math.round(c.z)}   курс ${azimuth(c.h)}°` : ''); if (!map.fitted) map.fit(car() ? [[car().x - 9000, car().z - 6000], [car().x + 9000, car().z + 6000]] : EUROPE); }, refresh() { map.paintLayers(); list(); showInfo(); if (!crew.contains(document.activeElement)) drivers(); map.dirty = true; }, trackChanged() { map.dirty = true; },
+  return { el, map, cities: list, live() { map.dirty = true; showInfo(true); const c = car(); setText(carAt, c ? `Машина   x ${Math.round(c.x)}   z ${Math.round(c.z)}   курс ${azimuth(c.h)}°` : ''); if (!map.fitted) map.fit(car() ? [[car().x - 9000, car().z - 6000], [car().x + 9000, car().z + 6000]] : EUROPE); }, refresh() { map.paintLayers(); list(); showInfo(); if (!crew.contains(document.activeElement)) drivers(); map.dirty = true; }, trackChanged() { map.dirty = true; },
     destroy() { document.removeEventListener('keydown', keys); map.destroy(); }, api: { select, setRuler, saveMarkers, guide, cityPlace, sel: () => sel } };
 }

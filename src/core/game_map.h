@@ -25,6 +25,8 @@ struct GameRoads {
     static constexpr uint8_t kForward = 2, kBack = 4;  // lanes from a to b, from b to a; junctions have both
     std::vector<Node> nodes;
     std::vector<Road> roads;
+    struct City { std::string name, country; float x, z; };
+    std::vector<City> cities;
     // What was read, for the settings page and the tests.
     int sectors = 0, badSectors = 0, unknownLooks = 0, unknownPrefabs = 0;
 
@@ -43,6 +45,8 @@ struct MapSector {
     std::vector<Node> nodes;
     std::vector<Road> roads;
     std::vector<Prefab> prefabs;
+    struct City { uint64_t city, node; float width, height; bool hidden; };
+    std::vector<City> cities;
     static std::optional<MapSector> parse(const std::string& data);       // nothing: damaged or another format
 };
 

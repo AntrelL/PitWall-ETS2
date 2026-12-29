@@ -45,6 +45,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `garage.preset.apply` | `id`, `car`, `parts` | the same and `missing`: what the car cannot take, as `part.key` |
 | `garage.preset.delete` | `id` | the same |
 | `team.save` | `entries`: `id, at, driver, car, kind, sum, note` | `entries`, `totals`. Below zero is an expense; `kind`: `purchase`, `repair`, `tuning`, `fuel`, `fine`, `prize`, `other` |
+| `garage.dealers` | — | the same. Builds `pitwall_dealers.scs`: cars of brands without a dealer in the game are sold by all truck dealers |
 | `garage.install` | `car` | the same. Builds `pitwall_setup.scs` |
 | `markers.save` | `markers`: `id, name, kind, x, z`; kind is empty, `pit`, `fuel`, `service` or `danger` | `true` |
 | `ui.set` | `layers` (names in `MapLayers` of `map.js`), `phrases`, `wheels`, `calm`, `drivers` (`name, color`), `role`, `radio`, `volume` | `true`. Added to the stored fields |
@@ -81,7 +82,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 - `race`: `type` (`phase`, `gate`, `lap`, `finish`, `warning`, `info`, `pit`) and `text`.
 - `radio`: a message of `radio.send` from another side with `from`. `ptt`: `down`, or `learned` and `name` after `ui.learn`.
 - `lang`: the language was changed.
-- `world`: `status` (`none`, `reading`, `ready`, `failed`), `roads`, `tile`: roads of the game; also in `state`.
+- `world`: `status` (`none`, `reading`, `ready`, `failed`), `roads`, `tile`, `cities`: `[[name, country, x, z, 1],...]`: roads and cities of the game; also in `state`.
 - `guide`: `path`, the way to the chosen point along known roads; empty when it is unknown. `live.target.left` is the distance along it.
 - `runs`: the full list after a new run, `added` is its id.
 - `sync`: what another window has changed, `from` is its id. `reload`, `roadsCleared`: another library, erased map.

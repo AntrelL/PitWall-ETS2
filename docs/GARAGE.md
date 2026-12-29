@@ -9,6 +9,11 @@ If a helper mod replaces parts of a car, the values are taken from it.
 HashFS archives of versions 1 and 2, zip files and unpacked folders are read, also a `.scs` inside a zip, as mods are often downloaded. The game does not read
 those, so the garage says that the archive has to be unpacked; an unpacked copy of the same car is preferred.
 
+## Cars nobody sells
+
+A mod offers its car in `def/vehicle/truck_dealer/<brand>`. The game has dealers only for its own truck brands, so a car of the brand `porsche` cannot be bought.
+"Sell at the usual dealers" copies such offers to all seven truck brands into the mod `pitwall_dealers.scs`. Press it again after adding a car.
+
 ## Encoded files
 
 Some authors encode their `.sii`. The program does not decode them and shows such a part as unchangeable.

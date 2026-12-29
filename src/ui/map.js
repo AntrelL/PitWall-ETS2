@@ -56,15 +56,7 @@ class Roads {
   }
 }
 
-// ---- backdrop: coasts and borders are real geography in the projection of the game, cities are measured in the game
-const landPath = (() => { let p = null; return () => {
-  if (p) return p;
-  p = new Path2D();
-  for (const ring of LAND) { const pts = []; let x = 0, z = 0; for (let i = 0; i < ring.length; i += 2) { x += ring[i]; z += ring[i + 1]; pts.push([x * 10, z * 10]); } pts.push([...pts[0]]); curve(pts, p); }
-  return p;
-}; })();
-const countryLabels = Object.entries(COUNTRY_NAMES).filter(([k]) => k !== 'russia').map(([k, name]) => { const c = CITIES.filter(q => q[1] === k); return { name, n: c.length, x: c.reduce((s, q) => s + q[2], 0) / c.length, z: c.reduce((s, q) => s + q[3], 0) / c.length }; }).sort((a, b) => b.n - a.n);
-const MapLayers = { pit: true, fuel: true, service: true, danger: true, plain: true, tracks: true, gates: true, gateNames: true, trail: true, names: true, world: true, roads: true, cities: true, modCities: true, land: true, grid: true, compass: true };
+const MapLayers = { pit: true, fuel: true, service: true, danger: true, plain: true, tracks: true, gates: true, gateNames: true, trail: true, names: true, world: true, roads: true, cities: true, modCities: true, grid: true, compass: true };
 // Until 0.9.3 all markers were one layer, "marks".
 const loadLayers = saved => { if (!saved) return; for (const k of Object.keys(MapLayers)) MapLayers[k] = saved[k] ?? (['pit', 'fuel', 'service', 'danger', 'plain'].includes(k) ? saved.marks ?? true : true); };
 const markLayer = kind => kind || 'plain', markShown = q => MapLayers[markLayer(q.kind)];
@@ -72,7 +64,7 @@ const markLayer = kind => kind || 'plain', markShown = q => MapLayers[markLayer(
 const LayerGroups = [
   ['Метки', [['pit', 'Питы', 'M7 16V4h4.2a3.6 3.6 0 0 1 0 7.2H7'], ['fuel', 'Заправка', 'M10 3c2.5 3.6 5 6 5 9a5 5 0 0 1-10 0c0-3 2.5-5.400 5-9z'], ['service', 'Сервис', 'M4 16l6.500-6.500M15.800 6.200l-2.600 2.600-2-2 2.600-2.600a4 4 0 1 0 2 2z'], ['danger', 'Опасность', 'M10 3.500l7 13H3zM10 8.500v4M10 14.300v.2'], ['plain', 'Прочие метки', 'M10 17.500c-3.500-4.500-5-6.700-5-9a5 5 0 0 1 10 0c0 2.300-1.500 4.500-5 9zM10 7v3']]],
   ['Трасса', [['tracks', 'Трассы', 'M6 16.500a3 3 0 0 1-3-3V7a3 3 0 0 1 6 0v5a2 2 0 0 0 4 0V6.500a2 2 0 0 1 4 0v10'], ['gates', 'Линии', 'M3 7h14v6H3zM7.700 7v6M12.300 7v6M3 10h14'], ['gateNames', 'Названия линий', 'M3 6h14v8H3zM6 10h8'], ['trail', 'След машины', 'M3 16.500c5 0 3-6 7-6s2-6 7-7'], ['names', 'Имена пилотов', 'M10 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 17c0-3.500 2.500-5 6-5s6 1.500 6 5']]],
-  ['Карта', [['world', 'Дороги игры', 'M10 3v14M3 10h14M10 10l5-5'], ['roads', 'Проеханные дороги', 'M7 3L4 17M13 3l3 14M10 4v2.500M10 9v2.500M10 14v2.500'], ['cities', 'Города', 'M3 17V9h5v8M8 17V4h5v13M13 17v-6h4v6M2 17h16'], ['modCities', 'Города ProMods и новых DLC', 'M3 17V9h5v8M8 17V7h4M2 17h16M15 4v6M12 7h6'], ['land', 'Берега и границы', 'M3 7c2-2 3.500-2 5 0s3.500 2 5 0 3-2 4-1M3 13c2-2 3.500-2 5 0s3.500 2 5 0 3-2 4-1'], ['grid', 'Координаты на сетке', 'M3 7.500h14M3 12.500h14M7.500 3v14M12.500 3v14'], ['compass', 'Компас', 'M10 17.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM10 5.500l2.200 4.500L10 14.500 7.800 10z']]]
+  ['Карта', [['world', 'Дороги игры', 'M10 3v14M3 10h14M10 10l5-5'], ['roads', 'Проеханные дороги', 'M7 3L4 17M13 3l3 14M10 4v2.500M10 9v2.500M10 14v2.500'], ['cities', 'Города', 'M3 17V9h5v8M8 17V4h5v13M13 17v-6h4v6M2 17h16'], ['modCities', 'Города ProMods и новых DLC', 'M3 17V9h5v8M8 17V7h4M2 17h16M15 4v6M12 7h6'], ['grid', 'Координаты на сетке', 'M3 7.500h14M3 12.500h14M7.500 3v14M12.500 3v14'], ['compass', 'Компас', 'M10 17.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM10 5.500l2.200 4.500L10 14.500 7.800 10z']]]
 ];
 const drawing = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
 const setLayer = act(async (k, v) => { MapLayers[k] = v; if (S.view && S.view.map) { S.view.map.dirty = true; S.view.map.paintLayers(); } await rpc('ui.set', { layers: MapLayers }); });
@@ -288,7 +280,7 @@ class MapView {
     const g = this.g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, hh);
-    this.backdrop(g, w, hh);
+    g.fillStyle = '#141b22'; g.fillRect(0, 0, w, hh);
     this.grid(g, w, hh);
     const world = World.status === 'ready' && MapLayers.world;
     if (world) this.gameRoads(g, w, hh, dpr);
@@ -320,26 +312,13 @@ class MapView {
     const f = this.scale / L.scale, [x, y] = this.toScreen(L.cx, L.cz);
     g.drawImage(L.canvas, x - L.w * f / 2, y - L.h * f / 2, L.w * f, L.h * f);
   }
-  backdrop(g, w, hh) {
-    g.fillStyle = '#141b22'; g.fillRect(0, 0, w, hh);
-    if (!MapLayers.land || this.scale > .12) return;
-    // Coasts are only a few hundred metres exact: fade them out before that shows.
-    const k = clamp((.12 - this.scale) / .08, 0, 1);
-    g.fillStyle = `rgba(8,13,20,${k})`; g.fillRect(0, 0, w, hh);
-    this.world(() => {
-      // Shallow water along the coast; the land covers the inner half of these lines.
-      g.globalAlpha = k; g.lineJoin = 'round';
-      for (const [px, a] of [[18, .05], [10, .07], [4, .12]]) { g.strokeStyle = `rgba(95,150,200,${a})`; g.lineWidth = px / this.scale; g.stroke(landPath()); }
-      g.fillStyle = '#18202a'; g.fill(landPath()); g.strokeStyle = '#3b4a59'; g.lineWidth = 1.4 / this.scale; g.stroke(landPath());
-    });
-  }
   // City names, the larger set first; a name that would cover another one waits for a closer zoom.
   names(g, w, hh) {
     this.shown = [];
     if (!MapLayers.cities) return;
     const taken = [], free = (a, b, c, d) => { for (const t of taken) if (a < t[2] && c > t[0] && b < t[3] && d > t[1]) return false; taken.push([a, b, c, d]); return true; };
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#10161c'; g.lineWidth = 3;
-    if (this.scale < .02) for (const c of countryLabels) {
+    if (this.scale < .02) for (const c of World.labels) {
       const [x, y] = this.toScreen(c.x, c.z);
       if (x < -80 || y < -20 || x > w + 80 || y > hh + 20) continue;
       g.font = '600 15px Segoe UI'; const t = g.measureText(c.name).width / 2;
