@@ -48,7 +48,7 @@ After connecting and after every change the engineer's program asks for `library
 - Messages are split into parts of 16 KB. Traces of runs (`bulk`) give way to the rest, so a download does not delay telemetry.
   On a slow line `live` frames are skipped, except the ones with new roads.
 - 15 s of silence is a lost connection. A queue over 64 MB closes the connection.
-- The channel is written for Windows and Linux (POSIX sockets, Monocypher), but it has not been built or tried on Linux yet.
+- The channel is written for Windows and Linux (POSIX sockets, Monocypher), and its tests pass on both.
 
 Checks: `tests/link_tests.cpp` (keys, rubbish, large messages, a lost connection); the parts `link` and `library` of
 `scripts\selftest.ps1` start real copies of the driver and the engineer.

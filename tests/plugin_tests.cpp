@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
@@ -30,7 +31,7 @@ SCSAPI_RESULT unregChannel(const scs_string_t, const scs_u32_t, const scs_value_
 static void send(const char* name, scs_value_t v) { const auto it = channels.find(name); CHECK(it != channels.end() && it->second.type == v.type); if (it != channels.end()) it->second.cb(name, SCS_U32_NIL, &v, it->second.ctx); }
 static void sendF(const char* name, float x) { scs_value_t v{}; v.type = SCS_VALUE_TYPE_float; v.value_float.value = x; send(name, v); }
 
-int main(int, char** argv) {
+int main(int argc, char** argv) {
     HMODULE dll = LoadLibraryA(argv[1]);
     if (!dll) { std::printf("cannot load %s\n", argv[1]); return 1; }
     const auto init = reinterpret_cast<decltype(&scs_telemetry_init)>(reinterpret_cast<void*>(GetProcAddress(dll, "scs_telemetry_init")));
@@ -71,6 +72,8 @@ int main(int, char** argv) {
         scs_value_t on{}; on.type = SCS_VALUE_TYPE_bool; on.value_bool.value = 1; send((std::string(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_on_ground) + "#3").c_str(), on);
         events[SCS_TELEMETRY_EVENT_frame_end](SCS_TELEMETRY_EVENT_frame_end, nullptr, nullptr);
     };
+    // For the check under Wine: drives north at 60 m/s in real time, so another program can watch.
+    if (argc > 3 && !std::strcmp(argv[2], "--drive")) { for (int i = 1, n = std::atoi(argv[3]) * 60; i <= n; ++i) { frame(i * 16667ull, i); Sleep(16); } std::exit(0); }
     for (int i = 1; i <= 100; ++i) frame(i * 16667ull, i);
     frame(100 * 16667ull, 100);                         // same physics time: no duplicate sample
     CHECK(source.poll(samples, snap) == Connection::Live);

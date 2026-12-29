@@ -1,10 +1,18 @@
 #include "lang.h"
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <cstdlib>
+#endif
 #include <map>
 #include <vector>
 
 namespace pitwall {
+#ifdef _WIN32
 bool systemIsRussian() { return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN; }
+#else
+bool systemIsRussian() { const char* l = std::getenv("LANG"); return l && std::string(l).starts_with("ru"); }
+#endif
 
 std::string english(const std::string& s) {
     // Numbers are replaced by # so one line covers all of them.

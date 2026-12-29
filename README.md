@@ -10,7 +10,7 @@ telemetry; the driver gets start lights, gaps and messages over the game.
 
 ![Race: map, timing, sectors and telemetry](docs/images/race-en.png)
 
-One `PitWall-ETS2.exe`, nothing to install: Windows 10/11 with Microsoft Edge is enough. The target game version is **1.50.4.1**.
+One file, nothing to install. Windows 10/11 with Microsoft Edge, or Linux with the game in Proton and any usual browser. The target game version is **1.50.4.1**.
 
 > PitWall has not been tried in the real game yet, only in its demo mode and by automated tests.
 > The [roadmap](docs/ROADMAP.md) lists what is left to check.
@@ -46,6 +46,13 @@ One `PitWall-ETS2.exe`, nothing to install: Windows 10/11 with Microsoft Edge is
 
 Windows may warn about an unknown publisher: the file is not signed.
 
+On Linux download `PitWall-ETS2-linux` and start it from a terminal or a launcher. The window opens in your browser. [More about Linux](docs/LINUX.md)
+
+```
+chmod +x PitWall-ETS2-linux
+./PitWall-ETS2-linux
+```
+
 ## Building
 
 You need Windows 10/11 x64 and Python 3. The compiler is downloaded into the project folder on the first build.
@@ -58,6 +65,7 @@ build.bat
 
 | File | About |
 |---|---|
+| [LINUX.md](docs/LINUX.md) | Linux: what differs, how it works with Proton |
 | [User guide](docs/USER-GUIDE.md) | Every section of the program |
 | [Two computers](docs/REMOTE.md) | Driver and engineer over the network |
 | [Radio](docs/RADIO.md) | Push to talk, frequencies, sound |

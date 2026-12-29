@@ -23,9 +23,28 @@ uint32_t     g_epoch   = 0;
 uint64_t     g_lastTime = 0;
 bool         g_newPhysicsFrame = false;
 
+// Invalid on Windows. The file is never truncated: the reader may have it mapped.
+HANDLE wineFile() {
+    char own[MAX_PATH];
+    const DWORD forced = GetEnvironmentVariableA("PITWALL_SHARED_FILE", own, MAX_PATH);      // tests
+    const auto open = [](const char* p) { return CreateFileA(p, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr); };
+    if (forced && forced < MAX_PATH) return open(own);
+    if (!GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version")) return INVALID_HANDLE_VALUE;
+    HMODULE self = nullptr;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<const char*>(&wineFile), &self);
+    const DWORD n = GetModuleFileNameA(self, own, MAX_PATH);
+    char* name = n && n < MAX_PATH ? std::strrchr(own, '\\') : nullptr;
+    if (name && size_t(name + 1 - own) + sizeof kPluginSideFile <= MAX_PATH) {
+        std::memcpy(name + 1, kPluginSideFile, sizeof kPluginSideFile);
+        if (const HANDLE f = open(own); f != INVALID_HANDLE_VALUE) return f;
+    }
+    return open(kWineFile);
+}
+
 bool openSharedMemory() {
-    g_mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
-                                   sizeof(SharedBlock), kSharedMemoryName);
+    const HANDLE file = wineFile();
+    g_mapping = CreateFileMappingA(file, nullptr, PAGE_READWRITE, 0, sizeof(SharedBlock), file == INVALID_HANDLE_VALUE ? kSharedMemoryName : nullptr);
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);                                     // the mapping keeps it
     if (!g_mapping) return false;
     g_block = static_cast<SharedBlock*>(MapViewOfFile(g_mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SharedBlock)));
     if (!g_block) { CloseHandle(g_mapping); g_mapping = nullptr; return false; }

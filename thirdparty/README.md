@@ -6,6 +6,7 @@
 | [WebView2 SDK](https://developer.microsoft.com/microsoft-edge/webview2/) | Windows of the program | [BSD-style](webview2/LICENSE.txt), Microsoft |
 | [JSON for Modern C++](https://github.com/nlohmann/json) | JSON | [MIT](nlohmann/json.LICENSE), Niels Lohmann |
 | [Monocypher 4.0.2](https://monocypher.org) | Encryption between the driver and the engineer | [BSD / CC0](monocypher/LICENCE.md), Loup Vaillant |
+| [Open Sans](https://github.com/googlefonts/opensans) | Text of the Linux version | [OFL 1.1](opensans/OFL.txt), The Open Sans Project Authors |
 | [CityHash](https://github.com/google/cityhash) (rewritten in `src/core/archive.cpp`) | File names in game archives | [MIT](cityhash.LICENSE), Google |
 | [ETS2-City-Coordinate-Retriever](https://github.com/Koenvh1/ETS2-City-Coordinate-Retriever) | City positions | [MIT](cities.LICENSE), Mike Koch |
 | [Natural Earth](https://www.naturalearthdata.com/) | Coasts and borders | Public domain |

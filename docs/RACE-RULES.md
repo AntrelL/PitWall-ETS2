@@ -15,6 +15,7 @@ A flying start skips `staged` and `lights`.
 - Conditions: the reference point of the car is within the accuracy of its place, the heading is off by 10° at most, the speed is below 0.3 m/s.
 - After 2 s the countdown begins: five lights, one a second, then a random pause of 0.4–2.5 s, then the lights go out.
 - The clock starts when the lights go out, not when the car moves.
+- By ear: a double low beep one second before the first light, a beep for each light, a long high one for the start. See [RADIO.md](RADIO.md#start-signals).
 - Reaction is the time until the car has moved 0.2 m.
 - False start: more than 0.3 m before the lights are out. The car must return to its place; the number of false starts is stored in the run.
 

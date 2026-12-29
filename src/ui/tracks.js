@@ -5,7 +5,7 @@ const newTrack = () => ({ id: '', name: L('Новая трасса'), notes: '',
 
 function TracksView() {
   let mode = 'select', sel = -1, grab = null, ghost = null, drawing = null;
-  const list = h('div.list.grow.scroll'), inspector = h('div.pad.stack.grow.scroll'), foot = h('div.pad.row', { style: 'border-top:1px solid var(--line)' });
+  const list = h('div.list.grow.scroll'), inspector = h('div.pad.stack.grow.scroll'), foot = h('div.pad.row.wrap', { style: 'border-top:1px solid var(--line)' });
   const hint = h('div.maphint'), bar = h('div.mapbar');
 
   const map = new MapView({
@@ -256,7 +256,7 @@ function TracksView() {
     else if (e.key === 'Escape' || e.key === 'Enter' && mode === 'path') setMode('select');
   };
   document.addEventListener('keydown', keys);
-  const el = h('div.tracks', {}, h('aside.panel', {}, h('div.pad.row', { style: 'border-bottom:1px solid var(--line)' }, h('button.primary', { onclick: () => open(newTrack()) }, 'Новая'), h('button', { onclick: importTrack }, 'Из файла')), list), map.el, h('aside.panel', {}, inspector, foot));
+  const el = h('div.tracks', {}, h('aside.panel', {}, h('div.pad.row.wrap', { style: 'border-bottom:1px solid var(--line)' }, h('button.primary', { onclick: () => open(newTrack()) }, 'Новая'), h('button', { onclick: importTrack }, 'Из файла')), list), map.el, h('aside.panel', {}, inspector, foot));
   if (!Draft.track && S.tracks.length) load(trackById(S.selectedTrack) || S.tracks[0]); else render();
   return { el, map, live() { renderBar(true); map.dirty = true; if (!map.fitted) map.fit(); }, refresh() { const now = Draft.track && trackById(Draft.track.id); if (now && !Draft.dirty && now.updatedAt !== Draft.track.updatedAt) load(now); else render(); }, destroy() { document.removeEventListener('keydown', keys); map.destroy(); }, api: { setMode, addGate, save, open, change, onpointer, step, sel: () => sel } };
 }

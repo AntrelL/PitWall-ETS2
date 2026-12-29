@@ -19,3 +19,15 @@ if (-not (Test-Path "$tools\py\bin\cmake.exe")) {
     python -m pip install -q --target "$tools\py" cmake==4.5.2 ninja==1.13.2
     if ($LASTEXITCODE) { throw 'pip failed: Python 3 is required' }
 }
+if (-not (Test-Path "$tools\zig\zig.exe")) {
+    # Cross-compiler for the Linux version: static programs that run on any distribution.
+    $version = '0.17.1'
+    Write-Host 'Downloading Zig (about 100 MB)...'
+    Invoke-WebRequest "https://ziglang.org/download/$version/zig-x86_64-windows-$version.zip" -OutFile "$tools\dl\zig.zip"
+    if ((Get-FileHash "$tools\dl\zig.zip" -Algorithm SHA256).Hash -ne 'b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e') { throw 'Zig: wrong checksum' }
+    New-Item -ItemType Directory -Force "$tools\zigtmp" | Out-Null
+    & "$env:SystemRoot\System32\tar.exe" -xf "$tools\dl\zig.zip" -C "$tools\zigtmp"
+    if ($LASTEXITCODE) { throw 'Cannot unpack Zig' }
+    Move-Item "$tools\zigtmp\zig-x86_64-windows-$version" "$tools\zig"
+    Remove-Item "$tools\zigtmp"
+}

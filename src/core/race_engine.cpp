@@ -389,6 +389,9 @@ Json RaceEngine::status() const {
         j["staging"] = {{"distance", staging_.distance}, {"along", staging_.along}, {"forward", staging_.forward}, {"side", staging_.side}, {"x", place_.at.x}, {"z", place_.at.z},
                         {"headingError", staging_.headingError}, {"inBox", staging_.inBox},
                         {"straight", staging_.straight}, {"stopped", staging_.stopped}, {"hint", staging_.hint}};
+    // Seconds to the first light and to the start by the clock of the game: sounds are prepared ahead, so they come in time.
+    if (phase_ == Phase::Staged) j["countdown"] = {{"light", stagedSince_ + 2 - last_.t}};
+    if (phase_ == Phase::Lights) j["countdown"] = {{"light", lightsAt_ - last_.t}, {"go", goAt_ - last_.t}};
     if (phase_ == Phase::Lights) j["lights"] = std::clamp(static_cast<int>(last_.t - lightsAt_) + 1, 1, 5);
     if (phase_ == Phase::Running) {
         Json passes = Json::array(), laps = Json::array();

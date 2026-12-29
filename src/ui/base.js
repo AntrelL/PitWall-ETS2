@@ -17,18 +17,34 @@ function h(tag, props, ...children) {
 }
 const fill = (e, ...c) => { e.replaceChildren(...c.flat(9).filter(x => x != null && x !== false).map(x => typeof x === 'string' ? L(x) : x)); return e; };
 
+// ---- the program behind the page: WebView2 on Windows, a WebSocket to the local program elsewhere
+const wire = window.chrome && chrome.webview ? { send: t => chrome.webview.postMessage(t), listen: f => chrome.webview.addEventListener('message', e => f(e.data)) } : (() => {
+  const s = new WebSocket(`ws://${location.host}/ws?k=${BOOT.key}&id=${BOOT.id}`), waiting = []; let f = () => {};
+  s.onopen = () => { for (const t of waiting.splice(0)) s.send(t); };
+  s.onmessage = e => f(JSON.parse(e.data));
+  s.onclose = () => { document.body.replaceChildren(h('div.gone', {}, h('h2', {}, 'PitWall закрыт'), h('p.dim', {}, 'Программа остановлена или открыта в другом окне. Запустите её снова.'))); };
+  return { send: t => s.readyState === 1 ? s.send(t) : waiting.push(t), listen: g => { f = g; } };
+})();
+// What a browser does itself instead of the program.
+const pageMethods = window.chrome && chrome.webview ? {} : {
+  'window.open': p => { window.open(`/?k=${BOOT.key}&page=${p.page}`, '_blank', 'popup,width=1280,height=800'); return 0; },
+  'window.fullscreen': () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); return true; }
+};
+
 const pending = new Map();
 let rpcId = 0;
 function rpc(method, params = {}) {
+  if (pageMethods[method]) return Promise.resolve(pageMethods[method](params));
+  if (method === 'window.page') document.title = params.title + ' - PitWall';
   return new Promise((resolve, reject) => {
     const id = ++rpcId;
     pending.set(id, { resolve, reject });
-    chrome.webview.postMessage(JSON.stringify({ id, method, params }));
+    wire.send(JSON.stringify({ id, method, params }));
   });
 }
 const listeners = {};
 const on = (event, f) => (listeners[event] ||= []).push(f);
-chrome.webview.addEventListener('message', ({ data: m }) => {
+wire.listen(m => {
   if (m.event) { for (const f of listeners[m.event] || []) f(m.data); return; }
   const p = pending.get(m.id);
   if (!p) return;

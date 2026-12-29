@@ -381,6 +381,7 @@ void App::tick(double seconds) {
         if (fitted_.id.empty()) { fitted_.id = carId(snapshot_.vehicleId); demoLoadsMods(); vehicleChanged(); }
     } else if (!link_.remote()) {
         const Connection was = connection_;
+        source_.files = {pathUtf8(pathFromUtf8(config_.value("gamePath", "")) / "bin" / "win_x64" / "plugins" / kPluginSideFile)};
         connection_ = source_.poll(samples, snapshot_);
         if (connection_ == Connection::Offline && was != Connection::Offline) { engine_.connectionLost(); roads_->breakLine(); }
         if (connection_ == Connection::Live || connection_ == Connection::Paused)
@@ -485,7 +486,7 @@ Json App::ownState() const {
 Json App::state() const {
     Json roads = Json::array();
     for (const auto& p : roads_->points()) roads.push_back({p.x, p.z, p.start ? 1 : 0});
-    Json out{{"demo", demo_}, {"hud", hud_.enabled()},
+    Json out{{"demo", demo_}, {"hud", hud_.enabled()}, {"hudAvailable", Hud::kAvailable},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
             {"markers", markers()}};

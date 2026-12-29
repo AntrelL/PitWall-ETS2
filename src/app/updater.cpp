@@ -1,8 +1,15 @@
 #include "updater.h"
+#ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
 #include <bcrypt.h>
 #include <winhttp.h>
+#else
+#include "process.h"
+#include <fstream>
+#include <iterator>
+#include <unistd.h>
+#endif
 #include <array>
 #include <cstdio>
 #include <optional>
@@ -16,13 +23,11 @@ namespace fs = std::filesystem;
 using Json = nlohmann::json;
 
 static constexpr const char* kRepo = "AntrelL/PitWall-ETS2";
+#ifdef _WIN32
 static constexpr const char* kAsset = "PitWall-ETS2.exe";
-
-static std::wstring wide(const std::string& s) {
-    std::wstring w(MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), w.data(), int(w.size()));
-    return w;
-}
+#else
+static constexpr const char* kAsset = "PitWall-ETS2-linux";
+#endif
 
 bool isNewerVersion(const std::string& candidate, const std::string& current) {
     const auto parse = [](const std::string& s) { std::array<int, 3> v{}; std::sscanf(s.c_str(), "%d.%d.%d", &v[0], &v[1], &v[2]); return v; };
@@ -30,6 +35,13 @@ bool isNewerVersion(const std::string& candidate, const std::string& current) {
 }
 
 struct Response { int status = 0; std::string body; };      // status 0: no connection
+
+#ifdef _WIN32
+static std::wstring wide(const std::string& s) {
+    std::wstring w(MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), w.data(), int(w.size()));
+    return w;
+}
 
 static Response get(const std::string& url) {
     struct Handle { HINTERNET h = nullptr; ~Handle() { if (h) WinHttpCloseHandle(h); } };
@@ -59,7 +71,9 @@ static Response get(const std::string& url) {
 }
 
 // Runs GitHub CLI without a window. It uses the account the user has signed in with; PitWall never sees the token.
-static std::optional<std::string> github(const std::wstring& args) {
+static std::optional<std::string> github(const std::vector<std::string>& list) {
+    std::wstring args;
+    for (const std::string& a : list) args += L"\"" + wide(a) + L"\" ";
     wchar_t exe[MAX_PATH];
     if (!SearchPathW(nullptr, L"gh.exe", nullptr, MAX_PATH, exe, nullptr)) return std::nullopt;
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
@@ -85,13 +99,26 @@ static std::optional<std::string> github(const std::wstring& args) {
     return code == 0 ? std::optional(out) : std::nullopt;
 }
 
-static std::string sha256(const std::string& data) {
+static std::string sha256(const fs::path& file) {
+    const std::string data = readFile(file).value_or("");
     std::array<unsigned char, 32> d{};
     BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(const_cast<char*>(data.data())), ULONG(data.size()), d.data(), ULONG(d.size()));
     std::string hex;
     for (const unsigned char c : d) { char b[3]; std::snprintf(b, 3, "%02x", c); hex += b; }
     return hex;
 }
+
+#else
+// curl and sha256sum are part of every desktop distribution; the program itself stays one static file.
+static Response get(const std::string& url) {
+    const auto out = capture({"curl", "-sSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "10", "--max-time", "300", "-A", "PitWall-Updater", "-w", "\n%{http_code}", url});
+    if (!out) return {};
+    const size_t e = out->rfind('\n');
+    return e == std::string::npos ? Response{} : Response{std::atoi(out->c_str() + e + 1), out->substr(0, e)};
+}
+static std::optional<std::string> github(std::vector<std::string> args) { args.insert(args.begin(), "gh"); return capture(args); }
+static std::string sha256(const fs::path& file) { return capture({"sha256sum", "-b", file.string()}).value_or("").substr(0, 64); }
+#endif
 
 void Updater::run(void (Updater::*job)()) {
     if (worker_.joinable()) worker_.join();
@@ -115,7 +142,7 @@ void Updater::doCheck() {
     if (!r.status) throw std::runtime_error("Нет связи с GitHub");
     viaCli_ = r.status != 200;
     if (viaCli_) {                                          // a private repository, or the anonymous limit is used up
-        const auto text = github(L"api " + wide(api));
+        const auto text = github({"api", api});
         if (!text) throw std::runtime_error("GitHub не отдал список версий. Попробуйте позже");
         r.body = *text;
     }
@@ -139,18 +166,19 @@ void Updater::doDownload() {
     const fs::path file = dir_ / kAsset;
     std::error_code ec; fs::create_directories(dir_, ec); fs::remove(file, ec);
     if (viaCli_) {
-        if (!github(L"release download v" + wide(s.version) + L" -R " + wide(kRepo) + L" -p " + wide(kAsset) + L" -D \"" + dir_.wstring() + L"\" --clobber"))
+        if (!github({"release", "download", "v" + s.version, "-R", kRepo, "-p", kAsset, "-D", pathUtf8(dir_), "--clobber"}))
             throw std::runtime_error("Не удалось скачать обновление");
     } else {
         const Response r = get(url_);
         if (r.status != 200) throw std::runtime_error("Не удалось скачать обновление");
         if (!writeFileAtomic(file, r.body)) throw std::runtime_error("Не удалось записать обновление на диск");
     }
-    if (sha256(readFile(file).value_or("")) != sha256_) { fs::remove(file, ec); throw std::runtime_error("Файл обновления повреждён, попробуйте ещё раз"); }
+    if (sha256(file) != sha256_) { fs::remove(file, ec); throw std::runtime_error("Файл обновления повреждён, попробуйте ещё раз"); }
     s.status = Status::Ready;
     set(s);
 }
 
+#ifdef _WIN32
 static fs::path self() { wchar_t b[32768]; return {std::wstring(b, GetModuleFileNameW(nullptr, b, 32768))}; }
 static fs::path retired() { fs::path p = self(); p += L".old"; return p; }
 
@@ -174,4 +202,26 @@ void Updater::replaceAndRestart() {
 }
 
 void Updater::cleanUp() { DeleteFileW(retired().c_str()); }
+#else
+void Updater::replaceAndRestart() {
+    if (state().status != Status::Ready) throw std::runtime_error("Обновление ещё не скачано");
+    std::error_code ec;
+    const fs::path exe = fs::read_symlink("/proc/self/exe"), fresh = dir_ / kAsset;
+    fs::path next = exe; next += ".new";
+    // Copied next to the program first: a rename inside one folder cannot stop half-way.
+    fs::copy_file(fresh, next, fs::copy_options::overwrite_existing, ec);
+    if (!ec) fs::permissions(next, fs::perms(0755), ec);
+    if (!ec) fs::rename(next, exe, ec);
+    if (ec) { std::error_code x; fs::remove(next, x); throw std::runtime_error("Нет прав на замену файла программы. Переместите её в другую папку"); }
+    fs::remove(fresh, ec);
+    std::ifstream f("/proc/self/cmdline", std::ios::binary);
+    const std::string line{std::istreambuf_iterator<char>(f), {}};
+    std::vector<std::string> args{exe.string()};
+    for (size_t p = line.find('\0'); p != std::string::npos && p + 1 < line.size(); p = line.find('\0', p + 1)) args.push_back(line.c_str() + p + 1);
+    for (size_t i = 1; i + 1 < args.size(); ++i) if (args[i] == "--wait") { args.erase(args.begin() + std::ptrdiff_t(i), args.begin() + std::ptrdiff_t(i) + 2); break; }
+    args.push_back("--wait"); args.push_back(std::to_string(getpid()));
+    if (!start(args)) throw std::runtime_error("Обновление установлено. Запустите программу ещё раз");
+}
+void Updater::cleanUp() {}
+#endif
 }

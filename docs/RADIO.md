@@ -7,6 +7,8 @@ Push to talk between the driver and the engineer, with the sound of a real set. 
 - One speaks, the others listen. While a transmission is received the talk button gives a "busy" tone and nothing is sent.
 - If both press at the same moment, neither hears the other, as on a real frequency.
 - Only sets on the same frequency hear each other: 440–470 MHz in steps of 12.5 kHz, six channels keep their frequencies.
+- "Listen to all channels" hears every one of the six. For 6 seconds after a call the talk button answers on the channel of the call,
+  then it returns to the chosen one. The channel in use is underlined.
 - A transmission is limited to 60 seconds, so a stuck button does not block the channel.
 
 ## The way of the voice
@@ -18,6 +20,9 @@ Push to talk between the driver and the engineer, with the sound of a real set. 
    noise at the end. Lost frames sound like a weak signal; after 0.8 s without voice it closes by itself.
 5. Loudspeaker: 380–2900 Hz with a hump at 1.7 kHz.
 
+With distance from the nearest "Pits" marker the signal gets worse: clear up to 800 m, then fading, crackle and hiss, hardly audible at 6 km.
+It can be turned off; without such a marker the signal is always good.
+
 The sound is made at the receiver, so each side sets interference, squelch and volume to its own taste.
 
 ## Talk button
@@ -28,8 +33,16 @@ The default is right Ctrl. The game sees the same key, so it should not be assig
 ## Prompts for the driver
 
 On the driver's computer the voice of the system says the metres to the place on the grid, "left", "right", "stop", "hold", then laps, warnings and
-messages typed by the engineer. The start lights are five beeps, the start is a long high one. Browsers cannot route this voice through the radio
+messages typed by the engineer. The start has three kinds of [signals](#start-signals). Browsers cannot route this voice through the radio
 effects, so it sounds clean. A real transmission interrupts it.
+
+## Start signals
+
+`race.countdown` gives the seconds to the first light and to the start by the clock of the game. `Radio.countdown()` orders every sound up to
+0.15 s ahead for its exact time and subtracts the delay of the sound card. What is left is the age of the last frame, about 20 ms.
+
+All of this happens on the driver's computer. Lap times come from the physics time that the plugin writes for every frame, so neither the
+network, nor the refresh rate of the interface, nor the sound can change them. The engineer only sees the result a little later.
 
 ## Page address
 

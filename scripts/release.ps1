@@ -13,5 +13,6 @@ if (git ls-remote --tags origin "v$version") { throw "Version $version is alread
 & "$root\scripts\selftest.ps1"; if ($LASTEXITCODE) { throw 'End-to-end check failed' }
 $notes = "$root\build\notes.md"
 [IO.File]::WriteAllText($notes, $log)
-gh release create "v$version" "$root\build\PitWall-ETS2.exe" --target (git rev-parse HEAD) --title "PitWall $version" --notes-file $notes
+& "$root\scripts\build-linux.ps1"; if ($LASTEXITCODE) { throw 'The Linux build failed' }
+gh release create "v$version" "$root\build\PitWall-ETS2.exe" "$root\build\linux\PitWall-ETS2-linux" --target (git rev-parse HEAD) --title "PitWall $version" --notes-file $notes
 if ($LASTEXITCODE) { throw 'GitHub refused the release' }

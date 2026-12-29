@@ -12,6 +12,12 @@
 namespace pitwall {
 
 constexpr char     kSharedMemoryName[] = "Local\\PitWallETS2Data";
+// Under Wine and Proton a Linux program cannot see the named memory, so the block lives in a file both sides map:
+// next to the plugin, or in the memory file system when that folder is read-only. Not the other way round:
+// Steam from Flatpak has a memory file system of its own, and nobody outside would see the file.
+constexpr char     kLinuxFile[]        = "/dev/shm/ets2-pitwall";
+constexpr char     kWineFile[]         = "Z:\\dev\\shm\\ets2-pitwall";
+constexpr char     kPluginSideFile[]   = "ets2-pitwall.shm";
 constexpr uint32_t kProtocolMagic      = 0x4C575450; // "PTWL"
 constexpr uint32_t kProtocolVersion    = 5;
 constexpr uint32_t kRingCapacity       = 4096;       // over a minute at 60 fps

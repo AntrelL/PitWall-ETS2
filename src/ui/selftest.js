@@ -55,15 +55,23 @@ async function selftest(part) {
       const at = performance.now(); hold('pointerdown'); check('transmits', Radio.state === 'tx'); check('voice reaches the other computer', await until(() => heard.some(d => d.type === 'voice'), 1500), heard.length); const delay = performance.now() - at; check('delay', delay < 400, delay);
       await sleep(2200); await shot('talk'); hold('pointerup'); await until(() => heard.some(d => d.type === 'end'), 1000); check('button up ends it', Radio.state === 'idle' && heard[heard.length - 1].type === 'end' && heard[0].type === 'start', heard.map(d => d.type).slice(-3));
       const voice = heard.filter(d => d.type === 'voice'), loud = Math.max(...voice.map(d => Math.max(...fromMulaw(unpack(d.data)).map(Math.abs)))); check('nothing lost', voice.length > 48 && voice.length < 75, voice.length); check('voice is loud', loud > .3, loud);
-      const buf = new Float32Array(512), rms = () => { Radio.meter.getFloatTimeDomainData(buf); return Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length); }, take = [...heard]; await sleep(300); check('silence when nobody talks', rms() < 1e-4, rms());
+      const buf = new Float32Array(2048), rms = () => { Radio.meter.getFloatTimeDomainData(buf); return Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length); }, take = [...heard]; await sleep(300); check('silence when nobody talks', rms() < 1e-4, rms());
       Radio.replay(take); check('receives', await until(() => Radio.state === 'rx', 500)); let top = 0; for (let i = 0; i < 25; i++) { await sleep(40); top = Math.max(top, rms()); } check('heard', top > .05, top); await shot('receive');
       Radio.press(); check('busy while receiving', Radio.state === 'busy'); check('closes after the end', await until(() => Radio.state === 'idle', 5000), Radio.state); await sleep(500); check('squelch closes', rms() < 1e-4, rms());
       Radio.replay(take.slice(0, 20)); await sleep(500); check('lost end is not forever', await until(() => Radio.state === 'idle', 3500), Radio.state);
+      const at0 = S.live.car, far = m => [{ id: 'p', name: 'P', kind: 'pit', x: at0.x + m, z: at0.z }], keep = S.markers; S.markers = []; const none = Radio.weakness(); S.markers = far(300); const near0 = Radio.weakness(); S.markers = far(3400); const mid = Radio.weakness(); S.markers = far(9000); const edge = Radio.weakness(); S.markers = keep;
+      check('signal weakens with distance', none === 0 && near0 === 0 && mid > .4 && mid < .6 && edge === 1, [none, near0, mid, edge]);
       const own = radioMhz(radioSet()); $('.r-memory button:nth-child(2)').click(); await sleep(300); check('another channel', radioMhz(radioSet()) !== own); Radio.replay(take); await sleep(400); check('another frequency is not heard', Radio.state === 'idle'); await sleep(2600);
+      const quiet = Radio.live; S.ui.radio = { ...radioSet(), scan: true }; Radio.replay(take); await sleep(400); check('all channels are heard', Radio.state === 'rx' && radioMhz(radioSet()) !== own && Radio.live === own, [Radio.state, Radio.live]);
+      await until(() => Radio.state === 'idle', 5000); check('answers where it was called', Radio.next() === own); Radio.called.at -= 7000; check('then returns to its own channel', Radio.next() === quiet && quiet !== own, Radio.next()); S.ui.radio = { ...radioSet(), scan: false };
       const f = $('.r-freq'); f.value = '461,33'; f.dispatchEvent(new Event('change')); await sleep(200); check('step 12.5 kHz', Math.abs(radioMhz(radioSet()) - 461.325) < 1e-6 && (await rpc('state')).ui.radio.memory[1] === radioMhz(radioSet()), radioSet().memory);
       // The driver's side: spoken prompts and beeps.
       const said = [], say = Radio.say; Radio.say = t => said.push(t); const st = (forward, o = {}) => Radio.guide({ phase: 'approach', staging: { forward, side: 0, distance: Math.abs(forward), inBox: Math.abs(forward) < 1.5, stopped: false, headingError: 0, ...o } });
       for (let d = 60; d > -3; d -= .5) st(d, d > 9 && d < 20 ? { side: 3 } : {}); Radio.say = say; check('prompts', JSON.stringify(said) === JSON.stringify(['50', '30', '20', '20, левее', '10, левее', '10', '5', '3', '2', 'Стоп', 'Назад 2', 'Назад 3']), said);
+      const beeps = [], tone = Radio.tone, link = S.link; let clock = 0; S.link = { ...link, remote: false }; Radio.tone = (l, d) => beeps.push([l[0][0], +(clock + d + (Radio.ctx.outputLatency || Radio.ctx.baseLatency || 0)).toFixed(2)]); Radio.cues = null;
+      for (; clock < 8.2; clock += .045) Radio.countdown(clock < 2 ? { phase: 'staged', countdown: { light: 2 - clock } } : clock < 8 ? { phase: 'lights', countdown: { light: 2 - clock, go: 8 - clock } } : { phase: 'running' });
+      Radio.tone = tone; S.link = link; const due = [[440, 1], [620, 2], [620, 3], [620, 4], [620, 5], [620, 6], [1000, 8]];
+      check('start signals on time', beeps.length === 7 && beeps.every((b, i) => b[0] === due[i][0] && Math.abs(b[1] - due[i][1]) < .03), beeps);
       check('message is accepted by the radio', await rpc('pit.message', { text: 'Бокс' }).then(() => true, e => e.message) === true);
       check('zones set by car.exe arrive', await until(() => S.live.state.revZones.join() === '3100,5200,7100', 6000), S.live.state.revZones);
       // The driver's mode of the program.
@@ -140,7 +148,7 @@ async function selftest(part) {
       let last = S.live, frames = 0, gap = 0, at = performance.now(); const count = () => { if (S.live !== last) { last = S.live; frames++; const t = performance.now(); gap = Math.max(gap, t - at); at = t; } };
       const timer = setInterval(count, 4); at = performance.now(); const full = await rpc('runs.get', { id: S.runs[0].id }); await sleep(2000); clearInterval(timer);
       check('live data keeps coming', frames > 25 && gap < 400, { frames, gap }); check('run received', full.trace.t.length > 1000, full.trace.t.length);
-      await rpc('pit.hud', { on: true }); await rpc('pit.message', { text: 'Бокс' }); check('message in the log', await until(() => S.log.some(e => e.text.includes('Бокс')), 1500)); await rpc('pit.hud', { on: false });
+      if (S.hudAvailable) await rpc('pit.hud', { on: true }); await rpc('pit.message', { text: 'Бокс' }); check('message in the log', await until(() => S.log.some(e => e.text.includes('Бокс')), 1500)); await rpc('pit.hud', { on: false });
       for (const [m, p] of [['saves.list', {}], ['game.setPath', { path: 'C:\\' }], ['garage.addFolder', {}], ['demo.set', { on: false }]]) { let e = ''; try { await rpc(m, p); } catch (x) { e = x.message; } check(m + ' refused', e === 'Это можно сделать только на компьютере гонщика', e); }
       go('garage'); check('garage of the driver', await until(() => GarageState.data && GarageState.data.cars.length === 1, 3000)); await shot('garage');
       const t = await rpc('tracks.save', { track: { ...structuredClone(ring), id: '', name: 'От инженера' } }); check('track saved at the driver', t.tracks.some(x => x.name === 'От инженера')); await rpc('tracks.delete', { id: t.id });
@@ -248,6 +256,6 @@ async function selftest(part) {
     S.view.api.setPlaying(true); await sleep(1000); S.view.api.setPlaying(false); check('playback', Math.abs(S.view.api.state().time - 61) < .4, S.view.api.state().time);
     let refused = false; try { await rpc('game.command', { commands: ['quit'] }); } catch { refused = true; } check('unknown console command refused', refused);
     }
-  } catch (e) { check('exception', false, e.stack || String(e)); }
+  } catch (e) { check('exception', false, String(e) + '\n' + (e.stack || '')); }
   await finish();
 }

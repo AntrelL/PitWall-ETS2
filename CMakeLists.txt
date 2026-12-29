@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PitWall-ETS2 VERSION 0.8.0 LANGUAGES C CXX RC)
+project(PitWall-ETS2 VERSION 0.9.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,7 +39,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
     # The single executable carries the UI, the plugin and the WebView2 loader as resources.
     add_executable(PitWall-ETS2 WIN32
         src/app/main.cpp src/app/app.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
-        src/app/updater.cpp src/app/lang.cpp src/app/channel.cpp src/app/link.cpp src/app/input.cpp
+        src/app/updater.cpp src/app/lang.cpp src/app/channel.cpp src/app/link.cpp src/app/input.cpp src/app/plugin_file.cpp
         src/app/resources.rc)
     target_include_directories(PitWall-ETS2 PRIVATE src/app)
     target_include_directories(PitWall-ETS2 SYSTEM PRIVATE thirdparty/webview2)
@@ -55,7 +55,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
 endif()
 
 # Car setups from the command line.
-add_executable(car src/tools/car.cpp src/app/game.cpp)
+add_executable(car src/tools/car.cpp src/app/game.cpp src/app/plugin_file.cpp)
 target_include_directories(car PRIVATE src/app)
 target_link_libraries(car PRIVATE core ole32 shell32 uuid)
 target_link_options(car PRIVATE -municode)

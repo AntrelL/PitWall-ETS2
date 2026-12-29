@@ -43,7 +43,7 @@ function AtlasView() {
     const q = { id: uid(), name: name.slice(0, 60), x, z };
     await saveMarkers([...S.markers, q]); select(markPlace(q));
   });
-  const guide = act(async q => { await rpc('pit.target', q ? { x: q.x, z: q.z, name: q.name } : {}); toast(q ? 'Веду гонщика: ' + q.name + (S.hud ? '' : '. Чтобы он видел стрелку, включите HUD в разделе «Инженер»') : 'Ведение выключено'); });
+  const guide = act(async q => { await rpc('pit.target', q ? { x: q.x, z: q.z, name: q.name } : {}); toast(q ? 'Веду гонщика: ' + q.name + (S.hud || !S.hudAvailable ? '' : '. Чтобы он видел стрелку, включите HUD в разделе «Инженер»') : 'Ведение выключено'); });
   function select(q, fly) { sel = q; showInfo(); if (q && fly) map.flyTo(q.x, q.z, q.kind === 'city' ? .06 : Math.max(map.scale, .3)); map.dirty = true; }
 
   let infoKey = '';

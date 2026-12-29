@@ -2,11 +2,11 @@
 
 ## Next
 
-1. Linux: the driver will use it — [plan](PLANS.md#linux).
+1. Linux on the driver's computer: check with the real game — [LINUX.md](LINUX.md#checked).
 2. Extra screens: a phone as a dashboard — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
 3. Pit stop: repair and setups only there, recovery — [plan](PLANS.md#pit-stop).
 4. Weather forecast and rain map — [plan](PLANS.md#weather).
-5. Video recorded together with telemetry — [plan](PLANS.md#video-recorded-together-with-telemetry).
+5. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
 6. Everything in the list "To check in the real game" below.
 7. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
 8. Connection over Steam — [STEAM.md](STEAM.md).

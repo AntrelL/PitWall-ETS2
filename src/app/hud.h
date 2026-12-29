@@ -8,6 +8,11 @@ struct HWND__;
 namespace pitwall {
 class Hud {
 public:
+#ifdef _WIN32
+    static constexpr bool kAvailable = true;
+#else
+    static constexpr bool kAvailable = false;
+#endif
     ~Hud();
     void setEnabled(bool on);
     void setEnglish(bool on) { english_ = on; }

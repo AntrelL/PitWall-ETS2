@@ -84,10 +84,12 @@ nav button[aria-current=page]{color:var(--ink)}
 .r-set{gap:14px}.r-state{font-weight:600;display:flex;align-items:center;gap:9px}.r-state::before{content:'';width:10px;height:10px;border-radius:50%;background:#4a5560}
 [data-state=idle] .r-state::before{background:var(--ink)}[data-state=rx] .r-state::before{background:var(--green)}[data-state=tx] .r-state::before{background:var(--red)}[data-state=busy] .r-state::before{background:var(--yellow)}
 .r-dial{display:flex;align-items:center;justify-content:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:14px}.r-dial input{width:210px;border:0;background:none;text-align:center;font:600 46px/1.1 Bahnschrift,var(--text);padding:0}
-.r-memory{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.r-memory button{display:flex;justify-content:space-between;align-items:baseline}
+.r-memory{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.r-memory button.live{box-shadow:inset 0 -3px var(--green)}[data-state=tx] .r-memory button.live{box-shadow:inset 0 -3px var(--red)}.r-memory button{display:flex;justify-content:space-between;align-items:baseline}
 .r-talk{height:84px;font-size:18px;font-weight:600;touch-action:none}[data-state=tx] .r-talk{background:var(--red);color:#16080a;border-color:var(--red)}[data-state=rx] .r-set .bar i,[data-state=rx] .bar i{background:var(--green)}[data-state=tx] .bar i{background:var(--red)}
 .r-range{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:12px}
 nav button[data-radio=rx]::after,nav button[data-radio=tx]::after,nav button[data-radio=idle]::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:7px;vertical-align:middle;background:#77828f}nav button[data-radio=rx]::after{background:var(--green)}nav button[data-radio=tx]::after{background:var(--red)}
+[hidden]{display:none!important}
+.gone{display:grid;place-content:center;height:100vh;text-align:center;gap:8px}
 .kvhead{font-size:12px;font-weight:600;color:var(--ink);margin-bottom:3px}
 .carstatus .kv{gap:1px 10px}
 .r-set .bar{flex:none;height:6px}.r-set .bar i{display:block;height:100%;transform-origin:0 0;transform:scaleX(0)}
@@ -115,7 +117,7 @@ nav button[data-radio=rx]::after,nav button[data-radio=tx]::after,nav button[dat
 .telemetry>div{padding:14px 20px;border-right:1px solid var(--line);min-width:0;display:flex;flex-direction:column;gap:9px;justify-content:center}
 .telemetry>div:last-child{border:0}
 .telemetry>.t-speed{flex-direction:row;align-items:center;gap:16px;justify-content:flex-start}
-.t-speed .big,.b-speed .big{width:2.9ch;text-align:right}
+.t-speed .big,.b-speed .big{width:3.05ch;text-align:right}
 .pedals{display:grid;grid-template-columns:auto 1fr 44px auto 1fr 44px;gap:6px 10px;align-items:center}.pedals b{text-align:right;font-size:15px}
 .revs{display:flex;gap:3px;height:30px}
 .revs i{flex:1;border-radius:2px;background:#232b34;transition:background-color .07s}

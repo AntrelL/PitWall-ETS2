@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0 — 2026-12-29
+
+- Linux: `PitWall-ETS2-linux`, one file for any x86-64 distribution, for the game run by Proton or Wine. The interface opens in a window of the
+  usual browser: Zen, Firefox, Chrome, Chromium and relatives. The HUD and typing into the game console are not there yet.
+- The driver and the engineer may use different systems.
+- Radio: the signal gets weaker away from the "Pits" marker on the map. Can be turned off.
+- Radio: "Listen to all channels". A call is answered on the channel it came from.
+- Start by ear: a double beep to get ready, one for each light, a long high one for the start. The sounds are ordered ahead of time, so they do
+  not come late because of telemetry or the sound card.
+- Radio works with any sampling rate of the sound card.
+
 ## 0.8.0 — 2026-12-29
 
 - Radio between the driver and the engineer: push to talk, one speaker at a time, frequencies and six channels, sound of a real set with

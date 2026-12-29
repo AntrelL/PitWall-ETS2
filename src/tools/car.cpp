@@ -2,7 +2,9 @@
 // A running PitWall notices the changes within a second.
 #include "game.h"
 #include "setups.h"
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -110,7 +112,14 @@ int run(std::vector<std::string> a) {
         else words.push_back(a[i]);
     }
     if (words.empty()) { std::fputs(kHelp, stderr); return 2; }
-    if (g_data.empty()) { const char* local = std::getenv("LOCALAPPDATA"); g_data = fs::path(local ? local : ".") / "PitWall-ETS2"; }
+    if (g_data.empty()) { 
+#ifdef _WIN32
+        const char* local = std::getenv("LOCALAPPDATA"); g_data = fs::path(local ? local : ".") / "PitWall-ETS2";
+#else
+        const char* own = std::getenv("XDG_DATA_HOME"); const char* home = std::getenv("HOME");
+        g_data = own && *own ? fs::path(own) / "PitWall-ETS2" : fs::path(home ? home : ".") / ".local/share/PitWall-ETS2";
+#endif
+    }
     g_root = demo ? g_data / "demo" : g_data;
     g_config = load(g_data / "config.json"); g_all = load(g_root / "garage.json");
     if (g_mods.empty()) {
@@ -160,8 +169,12 @@ int run(std::vector<std::string> a) {
 }
 }
 
+#ifdef _WIN32
 int wmain(int argc, wchar_t** argv) {
     SetConsoleOutputCP(CP_UTF8);
+#else
+int main(int argc, char** argv) {
+#endif
     std::vector<std::string> a;
     for (int i = 1; i < argc; ++i) a.push_back(pathUtf8(fs::path(argv[i])));
     try { return run(a); } catch (const std::exception& e) { std::fprintf(stderr, "%s\n", e.what()); return 1; }

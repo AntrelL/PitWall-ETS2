@@ -38,7 +38,7 @@ function PitView() {
   const refreshLog = () => fill(log, S.log.length ? S.log.map(logRow) : 'Здесь появятся события заезда и отправленные сообщения.');
   refreshLog();
   const el = h('div.pit', {}, h('div.pitwork.scroll', {},
-      h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Связь с гонщиком'), h('label.check', { title: 'Игра должна работать в окне без рамки' }, hud, 'HUD поверх игры')),
+      h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Связь с гонщиком'), h('label.check', { hidden: !S.hudAvailable, title: 'Игра должна работать в окне без рамки' }, hud, 'HUD поверх игры')),
         h('form.row', { onsubmit: e => { e.preventDefault(); sendText(text.value.trim()); text.value = ''; } }, text, h('button.primary', {}, 'Отправить')), phrases),
       world, h('div.card.grow', {}, h('h2', {}, 'Журнал'), log)),
     h('div.pitlive', {}, h('div.panel.pad.stack', {}, clock.el, sectors.el), records.el, map.el));
@@ -119,7 +119,7 @@ function DriverView() {
       step(r.on ? 'ok' : 'off', 'Рация', r.on ? 'Кнопка передачи: ' + (r.keyName || 'не назначена') : 'Выключена', h('button', { onclick: radioOn }, r.on ? 'Выключить' : 'Включить'), h('button', { onclick: () => go('radio') }, 'Настроить')),
       invites.length > 0 && h('div.stack', { style: 'gap:8px' }, h('h3', {}, 'Приглашение для инженера'), invites.map(i => h('div.row', {}, h('code.grow.ell', {}, i), h('button', { onclick: () => copyText(i, 'Приглашение скопировано') }, 'Скопировать')))));
     fill(side, h('div.card', {}, h('div.row.between', {}, freq, state), talk, h('p.dim', {}, 'Удерживайте кнопку, пока говорите. В игре работает назначенная клавиша или кнопка руля.')),
-      h('div.card', {}, h('h2', {}, 'Во время заезда'), h('p.dim', {}, 'Программу можно свернуть: рация, подсказки голосом и запись продолжают работать.'), h('label.check', { title: 'Игра должна работать в окне без рамки' }, h('input', { type: 'checkbox', checked: S.hud, onchange: act(async e => { const on = e.target.checked; await rpc('pit.hud', { on }); S.hud = on; }) }), 'HUD поверх игры')));
+      h('div.card', {}, h('h2', {}, 'Во время заезда'), h('p.dim', {}, 'Программу можно свернуть: рация, подсказки голосом и запись продолжают работать.'), h('label.check', { hidden: !S.hudAvailable, title: 'Игра должна работать в окне без рамки' }, h('input', { type: 'checkbox', checked: S.hud, onchange: act(async e => { const on = e.target.checked; await rpc('pit.hud', { on }); S.hud = on; }) }), 'HUD поверх игры')));
     paint();
   }
   Radio.views.add(paint); render(); if (!S.link.remote) rpc('game.state').then(g => { S.game = g; render(); }, () => {});

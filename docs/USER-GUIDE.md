@@ -6,7 +6,7 @@
 
 Settings → "Find" looks for the game in the Steam libraries. If it is somewhere else, choose the folder with "Browse":
 it must contain `bin\win_x64\eurotrucks2.exe`. Then press "Install plugin" and restart the game.
-The plugin is the file `bin\win_x64\plugins\ets2-pitwall.dll`.
+The plugin is the file `bin\win_x64\plugins\ets2-pitwall.dll`. On Linux everything is the same: the plugin works inside Proton.
 
 The state of the connection is at the top right:
 
@@ -89,6 +89,10 @@ Changing the lines of a saved track starts its records over: old times cannot be
 
 **Radio.** Turn it on in "Radio" on both computers and choose the same frequency. Hold the talk button (right Ctrl, can be changed to
 any key or wheel button), speak, release. While somebody talks to you the channel is busy. "Test" plays your own voice as the radio sounds.
+"Listen to all channels" hears all six; for 6 seconds after a call you answer on the channel it came from. With a "Pits" marker on the map
+the signal gets weaker with distance; this can be turned off.
+
+**Start by ear.** A double low beep means get ready, five short ones are the lights, a long high one is the start.
 
 **Driver.** The driver starts the same program and chooses "Driver" in "Settings". One screen then shows what is missing, the invitation for the
 engineer and the radio.

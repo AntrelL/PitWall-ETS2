@@ -4,26 +4,16 @@ What the owner has asked for and how to do it. Order and status: [ROADMAP.md](RO
 
 ## Linux
 
-The driver plays on Linux. The program must work on both Windows and Linux.
+Works since 0.9.0, see [LINUX.md](LINUX.md). Left:
 
-Portable already: `src/core`, the interface, `channel.cpp`, `link.cpp`. Tied to Windows: `main.cpp` (windows, WebView2), `hud.cpp`
-(GDI+), `game.cpp` (registry, keyboard), `telemetry_source.cpp` (shared memory), `updater.cpp` (WinHTTP).
-
-1. Interface in a browser: the program serves the page on `127.0.0.1` and talks over WebSocket. This replaces WebView2.
-   Requests to the local server must need a random key in the address, otherwise any web site could call it.
-2. HUD: a transparent X11 window that lets clicks through. Under Wayland games usually run through XWayland.
-3. Plugin: a `.so` with POSIX memory for the native game; the present DLL for the game under Proton or Wine.
-   Memory of a Windows process inside Wine is not visible to a Linux program, so the DLL has to map a file both sides can see.
-4. Updates: a separate release file for each system.
-5. Testing: the development computer has WSL with Ubuntu 26.04 and graphics. It has no compiler yet.
-
-To find out: does the driver have the native Linux game or the Windows version through Proton/Wine?
+- a window over the game (HUD) through X11; until then the radio prompts do this work;
+- typing commands into the game console;
+- a test on the driver's computer: real Steam with Proton, Zen Browser, wheel, microphone.
 
 ## Radio
 
 Done for Windows in 0.8.0: [RADIO.md](RADIO.md). Left:
 
-- Linux: the talk button through `/dev/input` (`src/app/input.cpp`). The voice itself is in the browser part and needs no changes.
 - Spoken prompts for the pit box, as for the place on the grid.
 - With several drivers: a channel for each of them and one for all.
 
@@ -82,3 +72,28 @@ On the map it becomes one more layer next to the compass and the markers: rain b
   A common option is to control OBS through its WebSocket: it works on both systems, but the frame time is less exact.
 - Video is large: the engineer gets it on request, and storage is limited by size.
 - In the replay the video stands next to the map with a common slider and speed.
+
+### Live camera of the driver
+
+The engineer watches the driver's screen while the run goes on. Capture and encoding are shared with the recording.
+
+- Settings for the connection: size (360p to 1080p), frames per second, bitrate, and "automatic", which lowers the quality when frames queue up.
+- Telemetry, timing and voice always go first: video is a third stream of `Channel` with its own limit, late frames are dropped.
+- The program measures the free upload before the first start and proposes a quality. About 1–2 Mbit/s is enough for 480p30, 4–6 for 720p60.
+- The full-quality file stays with the driver and is copied afterwards, so a poor line spoils only the live picture.
+- Every frame carries the physics time, so the live picture and the replay line up with telemetry in the same way.
+
+## Team: drivers, their cars, presets and money
+
+One place that answers "who drives what, with which setup, and what has it cost". Asked for by the user; the details are a proposal.
+
+- **Drivers.** Name, colour (the ones of the map), PC they connect from, cars assigned to them. The basis for several drivers on one grid.
+- **Cars.** One model may exist as several cars, each with an owner, its own setup, mileage and damage history. A car can be handed over.
+- **Presets.** A setup saved under a name ("wet", "Nurburgring, short gears") that does not belong to one car. It can be copied to another
+  car or driver as a whole or by groups (engine, gearbox, brakes, suspension); fields the other car lacks are listed, not silently dropped.
+  Every change keeps its author, date and the previous value, so a setup can be compared and taken back.
+- **Money.** A journal of entries (driver, car, kind: purchase, repair, tuning, fuel, fine, other; sum; note), totals per driver, per car and
+  for the team. What the game reports is written down automatically, the rest by hand.
+- **Money and experience in the game** for each driver separately: today `saves.apply` changes the profile on this computer; the engineer
+  should be able to do it for the chosen driver over the link, with the same backup and only while that driver's game is closed.
+- `car.exe` gets the same commands, because setups will mostly be made by Claude.
