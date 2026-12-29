@@ -170,6 +170,8 @@ Events of the race and short lines typed by the engineer or the driver, the same
 ## Race
 
 The corner of the map shows the time of day on this computer and in the game. 24 or 12 hours: "Settings" → "Clock".
+Under the gear and the speed are the lamps of the car: indicators, low and high beam, hazard lights, parking brake and warnings.
+On the drawing of the car the solid arrow is the G-force, where the driver is pushed to; the dashed line is the angle of the drift.
 
 1. Choose the track at the top right and press "Wait for start".
 2. The driver follows the hints to the start. **Standing** start: stop straight in the grid slot. The drawing on the

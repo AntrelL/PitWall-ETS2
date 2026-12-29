@@ -309,7 +309,7 @@ void App::toScreens(const std::string& event, const Json& d) {
     if (d.contains("car")) {
         l["car"] = d["car"];
         l["state"] = d["state"];
-        for (const char* k : {"wheels", "setup", "accel"}) l["state"].erase(k);
+        for (const char* k : {"wheels", "setup"}) l["state"].erase(k);
         const Json& race = d["race"];
         l["race"] = {{"delta", race.value("delta", Json())}};
         if (race.contains("run")) {

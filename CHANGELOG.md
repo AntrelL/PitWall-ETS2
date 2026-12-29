@@ -12,6 +12,7 @@
 - Panels can be shared as a file or a line of text. The engineer changes the dashboard of the driver, also on the phone in the car.
 - A phone or tablet as a dashboard: scan the QR code in the settings, or type the address. Ready layouts, one of them with needles like in a real car, or your own panel, chosen for every device. Nothing is installed.
 - Russian: "пилот" instead of "гонщик" everywhere.
+- Race: lamps of the car (indicators, lights, parking brake, warnings) and the G-force. The G-force is also an instrument for panels.
 - Race: time of day on the map, on this computer and in the game, 24 or 12 hours. The clock is also an instrument for panels.
 - Map: coordinates can be typed into the search and copied from any place.
 

@@ -4,8 +4,8 @@
 // A panel is { id, name, look: 'modern' | 'classic', w, h, items: [{ t: what, s: 'num' | 'bar' | 'dial' | 'lamps' | 'turn', x, y, w, h }] }, places in cells of a 24 x 24 grid.
 const Panels = (() => {
   const Words = {
-    ru: { speed: 'км/ч', rpm: 'об/мин', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', throttle: 'газ, %', brake: 'тормоз, %', lamps: 'лампы', turnLeft: 'поворот влево', turnRight: 'поворот вправо', clock: 'часы' },
-    en: { speed: 'km/h', rpm: 'rpm', gear: 'gear', time: 'time', delta: 'to reference', lap: 'lap', left: 'to finish, km', sector: 'sector', fuel: 'fuel, l', water: 'water, °C', oil: 'oil, °C', brakes: 'brakes, °C', damage: 'damage, %', throttle: 'throttle, %', brake: 'brake, %', lamps: 'lamps', turnLeft: 'left turn', turnRight: 'right turn', clock: 'clock' }
+    ru: { speed: 'км/ч', rpm: 'об/мин', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', throttle: 'газ, %', brake: 'тормоз, %', lamps: 'лампы', turnLeft: 'поворот влево', turnRight: 'поворот вправо', clock: 'часы', force: 'перегрузка, g' },
+    en: { speed: 'km/h', rpm: 'rpm', gear: 'gear', time: 'time', delta: 'to reference', lap: 'lap', left: 'to finish, km', sector: 'sector', fuel: 'fuel, l', water: 'water, °C', oil: 'oil, °C', brakes: 'brakes, °C', damage: 'damage, %', throttle: 'throttle, %', brake: 'brake, %', lamps: 'lamps', turnLeft: 'left turn', turnRight: 'right turn', clock: 'clock', force: 'G-force, g' }
   };
   const GRID = 24, Green = '#3ddc84', Yellow = '#ffcf40', Red = '#ff5449', Low = '#a9b8c8';
   const limitTo = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -108,6 +108,7 @@ const Panels = (() => {
     damage: { styles: ['num', 'bar'], n: 4, v: l => Math.max(...l.state.wear) * 100, text: v => v.toFixed(1), tone: v => v > 10 ? Yellow : '', scale: () => ({ min: 0, max: 100, colour: Yellow }) },
     // The game tells that the indicator is switched on, the blinking is made here. Hazard lights are both of them.
     turnLeft: { styles: ['turn'], on: l => l.state.leftBlinker || l.state.hazard, d: 'M11 3 2 12l9 9v-5.500h11v-7H11z' }, turnRight: { styles: ['turn'], on: l => l.state.rightBlinker || l.state.hazard, d: 'M13 3l9 9-9 9v-5.500H2v-7h11z' },
+    force: { styles: ['circle', 'num'], n: 3, v: l => l.state.accel ? Math.hypot(l.state.accel[0], l.state.accel[2]) / 9.81 : null, text: v => v.toFixed(1) },
     clock: { styles: ['num'], n: 5 },
     lamps: { styles: ['lamps'] }
   };
@@ -180,6 +181,15 @@ const Panels = (() => {
       cell.append(...all);
       return { cell, live(l) { Lamps.forEach(([name, colour], i) => { all[i].style.setProperty('--c', colour); all[i].classList.toggle('on', !!l.state[name]); }); } };
     }
+    if (it.s === 'circle') {                                       // where the driver is pushed to, 1.5 g at the edge
+      const s = svg('svg', { viewBox: '0 0 200 200' }), dot = svg('circle', { cx: 100, cy: 100, r: 9, fill: '#5fb3ff' }), value = svg('text', { x: 100, y: 182, 'font-size': 24 }), faint = { fill: 'none', stroke: 'currentColor', 'stroke-opacity': .28, 'stroke-width': 1.5 };
+      if (old) { s.append(svg('circle', { cx: 100, cy: 88, r: 86, fill: '#14110f', stroke: '#cfccc3', 'stroke-width': 4 })); dot.setAttribute('fill', '#e4572e'); }
+      for (const r of [26, 52, 78]) s.append(svg('circle', { cx: 100, cy: 88, r, ...faint }));
+      s.append(svg('path', { d: 'M22 88h156M100 10v156', ...faint }), svg('text', { x: 162, y: 79, class: 'soft', 'font-size': 12 }, '1 g'), dot, value); cell.append(s); cell.classList.add('dial');
+      let to = [0, 0], at = [0, 0];
+      return { cell, live(l) { const v = k.v(l), a = l.state.accel; write(value, v == null ? '–' : k.text(v) + ' g'); if (v != null) { const f = Math.min(1, 1.5 / (v || 1)) * 52 / 9.81; to = [-a[0] * f, -a[2] * f]; } },
+        frame(ms) { const f = 1 - Math.exp(-ms / 60); at = at.map((q, i) => q + (to[i] - q) * f); dot.setAttribute('cx', (100 + at[0]).toFixed(1)); dot.setAttribute('cy', (88 + at[1]).toFixed(1)); } };
+    }
     if (it.s === 'turn') { const a = svg('svg', { viewBox: '0 0 24 24' }); a.append(svg('path', { d: k.d })); cell.append(a); return { cell, live: l => cell.classList.toggle('on', !!k.on(l)) }; }
     if (it.s === 'bar' && it.t === 'rpm') { const r = RevBar(); cell.className = 'cell revcell'; cell.append(r.el); return { cell, live: l => r.update(l) }; }
     if (it.s === 'bar') {
@@ -232,5 +242,5 @@ const Panels = (() => {
     times: { wide: grid(2, ['delta', 'time', 'sector', 'left']), tall: grid(1, ['delta', 'time', 'sector', 'left'], 3) },
     car: { wide: grid(3, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed']), tall: grid(2, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed'], 3) }
   };
-  return { View, format, dayTime, nowText, RevBar, zonesOf, Kinds, Words, Ready, GRID };
+  return { View, Lamps, format, dayTime, nowText, RevBar, zonesOf, Kinds, Words, Ready, GRID };
 })();

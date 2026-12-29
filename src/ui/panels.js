@@ -4,7 +4,7 @@ const Panel = { id: '', pick: -1, side: 'own' };
 const panelSide = () => Panel.side === 'driver' && S.driverPanels ? S.driverPanels : S;
 // Something to look at while the game is off.
 const SamplePanelData = { connection: 'live', car: { speed: 44, rpm: 1650, gear: 5, throttle: .8, brake: 0, fuel: 320 }, race: { delta: -.24, run: { elapsed: 83.4, lap: 2, plannedLaps: 5, left: 3400, passes: [{ segment: 21.37 }] } },
-  state: { rpmLimit: 2500, revZones: [1500, 2100, 2350], fuelCapacity: 600, waterTemp: 88, oilTemp: 102, brakeTemp: 240, wear: [.02], lowBeam: true, parkingBrake: false, fuelWarning: true } };
+  state: { rpmLimit: 2500, revZones: [1500, 2100, 2350], fuelCapacity: 600, waterTemp: 88, oilTemp: 102, brakeTemp: 240, wear: [.02], accel: [-5, 0, 3], lowBeam: true, parkingBrake: false, fuelWarning: true } };
 const panelLang = () => Lang.en ? 'en' : 'ru', panelData = () => S.live && S.live.car ? S.live : SamplePanelData;
 const panelTimers = {};
 function storePanels(side = Panel.side) {
@@ -34,7 +34,7 @@ function PanelsView() {
   const list = h('div.side.panel.p-list'), stage = h('div.p-stage'), props = h('div.side.panel.p-props'), view = Panels.View(), boxes = h('div.p-boxes'), paper = h('div.p-paper', {}, view.el, boxes);
   stage.append(paper);
   const now = () => panelSide().panels.find(p => p.id === Panel.id), kindName = t => { const w = Panels.Words[panelLang()][t].split(',')[0]; return document.createTextNode(t === 'speed' ? L('Скорость') : w[0].toUpperCase() + w.slice(1)); };
-  const styles = { num: 'Число', bar: 'Полоса', dial: 'Стрелка', lamps: 'Лампы', turn: 'Поворотник' };
+  const styles = { num: 'Число', bar: 'Полоса', dial: 'Стрелка', lamps: 'Лампы', turn: 'Поворотник', circle: 'Круг перегрузки' };
   function add(from) {
     const [kind, turn] = from.split('.'), tall = turn === 'tall', id = newPanelId();
     panelSide().panels.push({ id, look: kind && Panels.Ready[kind].look || 'modern', name: L(kind ? ScreenLayouts.find(l => l[0] === kind)[1] : 'Моя панель'), w: tall ? 480 : 960, h: tall ? 960 : 480, items: kind ? structuredClone(Panels.Ready[kind][turn]) : [] });

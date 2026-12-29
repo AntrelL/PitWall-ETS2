@@ -164,6 +164,8 @@ async function selftest(part) {
       check('engineer side', S.link.remote && S.link.ready && S.demo && !S.dataDir.includes('driver'), S.link);
       check('delay measured', await until(() => S.link.delay >= 0, 4000) && S.link.delay < 250, S.link.delay);
       await rpc('race.reference', { id: '' }); click('Ждать старт'); check('driver starts', await until(() => S.live.race.phase === 'running', 45000), S.live.race.phase); await sleep(1500); await shot('race');
+      { const l = structuredClone(S.live), on = () => [...document.querySelectorAll('.lamprow .on')].map(e => e.dataset.lamp).join(); Object.assign(l.state, { leftBlinker: true, rightBlinker: false, hazard: false, lowBeam: true, highBeam: true, parkingBrake: true, fuelWarning: false, oilWarning: false, waterWarning: false, batteryWarning: false, accel: [-9.81, 0, 0] });
+        S.view.live(l); check('lamps on the race page', on() === 'turnLeft,lowBeam,highBeam,parkingBrake', on()); check('g-force on the race page', $('.gforce').textContent === 'Перегрузка 1.0 g', $('.gforce').textContent); check('race overflow with lamps', !overflow().length, overflow()); }
       let last = S.live, frames = 0, gap = 0, at = performance.now(); const count = () => { if (S.live !== last) { last = S.live; frames++; const t = performance.now(); gap = Math.max(gap, t - at); at = t; } };
       const timer = setInterval(count, 4); at = performance.now(); const full = await rpc('runs.get', { id: S.runs[0].id }); await sleep(2000); clearInterval(timer);
       check('live data keeps coming', frames > 25 && gap < 400, { frames, gap }); check('run received', full.trace.t.length > 1000, full.trace.t.length);

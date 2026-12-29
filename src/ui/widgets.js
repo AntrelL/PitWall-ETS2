@@ -160,7 +160,7 @@ function Records() {
 // Top view of the car. A wheel fills upwards when it spins and downwards when it is locked;
 // the dashed line shows where the car really moves when it slides sideways.
 function SlipView() {
-  const c = h('canvas', { 'aria-label': 'Скольжение колёс' }), label = h('div.sliptext'), el = h('div.slip', {}, c, label);
+  const c = h('canvas', { 'aria-label': 'Скольжение колёс' }), label = h('div.sliptext'), force = h('div.sliptext.gforce'), el = h('div.slip', {}, c, label, force);
   let held = '', until = 0;
   return { el, update(l) {
     const [g, w, hh] = sizeCanvas(c), W = l.state.wheels, rowsN = Math.max(2, Math.ceil(W.length / 2)), x = w / 2, H = hh - 8, bw = Math.min(w * .3, H * .42), wh = Math.min(H / rowsN * .74, 40), ww = Math.max(12, wh * .42);
@@ -176,12 +176,26 @@ function SlipView() {
     });
     const a = l.car.drift || 0;
     if (Math.abs(a) > 3) { g.save(); g.translate(x, hh / 2); g.rotate(a * Math.PI / 180); g.strokeStyle = '#5fb3ff'; g.lineWidth = 2.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(0, H * .1); g.lineTo(0, -H * .46); g.stroke(); g.restore(); }
+    // A solid arrow: where the driver is pushed to. The dashed line above is the angle of the drift.
+    const A = l.state.accel || [0, 0, 0], gg = Math.hypot(A[0], A[2]) / 9.81; setText(force, `Перегрузка ${gg.toFixed(1)} g`);
+    if (gg > .08) {
+      const len = Math.min(gg, 1.5) / 1.5 * H * .42 + 5; g.save(); g.translate(x, hh / 2); g.rotate(Math.atan2(-A[0], A[2])); g.strokeStyle = g.fillStyle = '#eef1f4'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len + 6); g.stroke(); g.beginPath(); g.moveTo(-5, -len + 7); g.lineTo(5, -len + 7); g.lineTo(0, -len); g.fill(); g.restore();
+    }
     // Short events stay readable for a moment.
     const s = l.car.slip || 0, now = performance.now(), text = Math.abs(a) > 9 ? `Скольжение ${Math.round(Math.abs(a))}°` : s > .15 ? `Пробуксовка ${Math.round(s * 100)}%` : s < -.15 ? `Блокировка ${Math.round(-s * 100)}%` : '';
     if (text) { held = text; until = now + 600; }
     setText(label, now < until ? held : 'Без скольжения');
     label.className = 'sliptext ' + (now >= until ? 'dim' : held.startsWith('Блок') ? 'red' : 'yellow');
   } };
+}
+// Lamps of the dashboard in one line, the indicators at the ends.
+function LampRow() {
+  const names = { lowBeam: 'Ближний свет', highBeam: 'Дальний свет', hazard: 'Аварийные огни', parkingBrake: 'Ручник', fuelWarning: 'Мало топлива', oilWarning: 'Давление масла', waterWarning: 'Перегрев воды', batteryWarning: 'Аккумулятор' };
+  const list = [['turnLeft', TIMING.green, Panels.Kinds.turnLeft.d, 'Поворот налево'], ...Panels.Lamps.map(([k, c, d]) => [k, c, d, names[k]]), ['turnRight', TIMING.green, Panels.Kinds.turnRight.d, 'Поворот направо']];
+  const make = ([k, c, d, n]) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', d); s.append(p); return h('i', { class: k.startsWith('turn') ? 'blink' : '', style: '--c:' + c, title: n, 'data-lamp': k }, s); };
+  const all = list.map(make);
+  return { el: h('div.lamprow', {}, all), update(l) { list.forEach(([k], i) => all[i].classList.toggle('on', !!(Panels.Kinds[k] ? Panels.Kinds[k].on(l) : l.state[k]))); } };
 }
 function CarStatus() {
   const slip = SlipView(), rows = {}, el = h('div.carstatus', {}, slip.el, h('div', {}, h('div.kvhead', {}, 'Состояние'), h('div.kv', {}, [['fuel', 'Топливо'], ['avg', 'Расход'], ['oil', 'Масло'], ['water', 'Вода'], ['brakes', 'Тормоза']].map(([k, n]) => [h('span', {}, n), rows[k] = h('b', {}, '—')]))),
