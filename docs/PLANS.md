@@ -26,7 +26,7 @@ Done, see [RADIO.md](RADIO.md). Left:
 ### Edge of the range
 
 Reworked after the owner heard the sample of 2026-12-29: see [RADIO.md](RADIO.md#the-way-of-the-voice). Left: the owner listens to
-`build/radio-demo/radio-demo-3.wav` (near, 0.55 and 0.9 of the range from the engineer, 0.9 from the car) before the release. If the edge still sounds
+`build/radio-demo/radio-demo-4.wav` (near, 0.55 and 0.9 of the range from the engineer, 0.9 from the car) before the release. If the edge still sounds
 artificial, the numbers to turn are in `Set.next()` of `radio.js`: the loss over the distance, the strength of the slow shadowing, the two limits and the
 hang time of the squelch.
 

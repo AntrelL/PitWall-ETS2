@@ -53,7 +53,7 @@ class Set extends AudioWorkletProcessor {
       for (const k of ['noise', 'weak', 'speed', 'squelch']) if (m[k] !== undefined) this[k] = m[k];
     };
   }
-  close() { this.open = this.ending = this.play = false; this.q = []; this.at = 0; this.tail = 1400; this.port.postMessage('closed'); }
+  close() { this.open = this.ending = this.play = false; this.q = []; this.at = 0; this.tail = 640; this.port.postMessage('closed'); }
   process(i, o) {
     const out = o[0][0];
     for (let k = 0; k < out.length; k++) {
@@ -97,8 +97,9 @@ class Set extends AudioWorkletProcessor {
       sum += Math.atan2(y * this.re - x * this.im, x * this.re + y * this.im); this.re = x; this.im = y;
     }
     this.sound = EMPH * this.sound + sum / 3 / TURN / 1.37;
-    this.gate += ((this.muted ? 0 : on ? .55 + .45 * Math.min(1, this.power / 10) : this.open || this.tail ? .55 : .25) - this.gate) * .03;      // the loudspeaker is switched, not faded
-    return Math.max(-1.5, Math.min(1.5, this.sound * .9)) * this.gate;
+    this.gate += ((this.muted ? 0 : on ? .4 + .6 * Math.min(1, this.power / 10) : this.open || this.tail ? .28 : .2) - this.gate) * .03;      // the loudspeaker is switched, not faded
+    // The amplifier rounds the clicks off: straight up to the level of a loud voice, then it bends.
+    const v = this.sound * .9, m = Math.abs(v); return (m < .5 ? v : Math.sign(v) * (.5 + .35 * Math.tanh((m - .5) / .35))) * this.gate;
   }
 }
 registerProcessor('pitwall-mic', Mic); registerProcessor('pitwall-set', Set);`;

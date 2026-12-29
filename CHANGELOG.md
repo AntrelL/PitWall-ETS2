@@ -5,6 +5,7 @@
 - Map: a panel of layers in the top left corner, also in "Race" and "Engineer". Every kind of marker, tracks, timing lines, their names, roads, cities and more
   are switched one by one. The list of checkboxes at the bottom of the "Map" section is gone.
 - Radio: at the edge of the range the voice drowns in noise and drops out now and then, instead of being chopped many times a second.
+- Radio: the burst of noise at the end of a transmission is short and quieter than the voice, clicks are less sharp.
 - Radio: hills and buildings make the signal better and worse along the way.
 - All texts reviewed in Russian and English: usual terms, the same form for the same kind of text.
 

@@ -23,7 +23,8 @@ Push to talk between the driver and the engineer, with the sound of a real set. 
    Hiss, clicks near the limit of the range and the burst of noise at the end are not samples, they come out of this calculation. Reflections make
    the signal flutter, faster at a higher speed. On top of that hills and buildings let the level
    wander by some decibels every 60 m of the way. The squelch judges the average of 0.1 s and closes only after 0.2 s of weak signal, so the noise swallows the voice first and
-   dropouts last around a second instead of flickering. After 0.8 s without voice the set closes.
+   dropouts last around a second instead of flickering. The burst when it closes is short and
+   quieter than the voice, as in sets with tail elimination, and the amplifier rounds off the clicks. After 0.8 s without voice the set closes.
 5. Loudspeaker: 380–2900 Hz with a hump at 1.7 kHz.
 
 With distance from the nearest "Pits" marker the signal gets worse: clear up to 800 m, then hiss and
