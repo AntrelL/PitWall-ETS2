@@ -104,7 +104,7 @@ the gears, can be changed without a setup and do not go into the game.
 "Install mods" in Settings → Game puts "PitWall Setup" into the game ahead of time, still empty: turn it on and place it above the cars once.
 
 "Install in the game" writes the mod "PitWall Setup". Leave the profile for the main menu first, put this mod above the cars in the mod manager and
-start the game. The bottom line tells whether the game has confirmed the setup. Details: [GARAGE.md](GARAGE.md).
+load the profile again. The bottom line tells whether the game has confirmed the setup. Details: [GARAGE.md](GARAGE.md).
 
 ## Team
 
@@ -204,6 +204,10 @@ The HUD is drawn over the game, so the game must run in a borderless window. It 
 
 On Linux there is no HUD and no world commands yet. World commands are typed into the console of the game like on the keyboard. Close the game first and press "Enable console":
 `g_developer 1` and `g_console 1` appear in `config.cfg`, the old file stays as `config.cfg.pitwall.bak`.
+
+"Pit stop" works while the driver is in the main menu: the driver saves and leaves the profile, the engineer ticks what to do (install a setup, repair,
+full tank) and presses "Do it", the driver loads the latest save. Repair and fuel are written into the newest save, only for the driver's own car; a copy
+`game.sii.pitwall-pit.bak` stays next to it. The save has to be in the text format, see "Money and level".
 
 ## Money and level
 

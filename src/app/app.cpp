@@ -228,7 +228,7 @@ void App::post(int window, const std::string& text, bool bulk) { if (window >= L
 // ---- the driver on another computer -------------------------------------------
 static bool starts(const std::string& s, std::initializer_list<const char*> list) { return std::any_of(list.begin(), list.end(), [&](const char* p) { return s.starts_with(p); }); }
 
-// What the driver's computer does for the engineer. Files, saves, settings and the installation stay in the driver's hands.
+// What the driver's computer does for the engineer. Files, settings and the installation stay in the driver's hands; of the saves only "pit.service" changes wear and fuel.
 static bool allowedRemotely(const std::string& m) {
     return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" || m == "map.tiles" || m == "map.overview" ||
            m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
@@ -972,6 +972,21 @@ Json App::call(const std::string& method, const Json& p) {
         if (hud_.enabled()) hud_.message(p.at("text"), std::clamp(p.value("seconds", 6.0), 1.0, 60.0));
         send("race", {{"type", "pit"}, {"text", "Инженер: " + text}, {"say", text}});
         return true;
+    }
+    // While the driver is in the main menu: a setup, repair and fuel. The game reads all of it when the profile is loaded again.
+    if (method == "pit.service") {
+        const bool repair = p.value("repair", false), fuel = p.value("fuel", false);
+        const std::string car = p.value("car", "");
+        Json out{{"save", ""}};
+        if (!car.empty()) {
+            Json e = setups_.value("cars", Json::object()).value(car, Json{{"active", ""}, {"setups", Json::array()}});
+            e["active"] = p.value("setup", ""); e["car"] = car;
+            call("garage.save", e);
+            call("garage.install", {{"car", car}});
+        }
+        if (repair || fuel) out["save"] = demo_ ? std::string("demo") : serviceLatestSave(game::documents(), repair, fuel);
+        send("race", {{"type", "pit"}, {"text", "Пит-стоп выполнен. Загрузите игру"}, {"say", "Пит-стоп выполнен. Загрузите игру"}});
+        return out;
     }
     if (method == "pit.hud") { hud_.setEnabled(p.at("on")); config_["hud"] = hud_.enabled(); saveConfig(); return true; }
     if (method == "pit.target") {                              // no coordinates: cancel

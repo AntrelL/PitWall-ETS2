@@ -20,6 +20,10 @@ std::string setConfigVars(std::string text, const std::vector<std::pair<std::str
 std::optional<std::string> configVar(const std::string& text, const std::string& name);
 
 nlohmann::json listProfiles(const fs::path& gameDocs);
+// Pit stop inside a save: takes the wear off the vehicles the player drives and fills the tank. Returns how many vehicles were found.
+int serviceVehicles(std::string& data, bool repair, bool fuel);
+// The same for the newest save of all profiles, with a copy next to it. Returns the folder of the save. Throws with a Russian message.
+std::string serviceLatestSave(const fs::path& gameDocs, bool repair, bool fuel);
 // path is relative to gameDocs, as returned by listProfiles. Throws with a Russian message.
 void applySave(const fs::path& gameDocs, const std::string& relative, std::optional<int64_t> money, std::optional<int64_t> xp);
 }

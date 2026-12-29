@@ -5,6 +5,8 @@
 #include <future>
 #include <map>
 #include <mutex>
+#include <set>
+#include <string_view>
 #include "save_cipher.h"
 
 namespace pitwall {
@@ -168,6 +170,69 @@ void applySave(const fs::path& docs, const std::string& relative, std::optional<
         if (xp) changed |= setSaveValue(*text, "info_players_experience", *xp);
         if (changed) { fs::path b = info; b += stamp; if (fs::copy_file(info, b, ec)) writeFileAtomic(info, *text); }
     }
+}
+
+int serviceVehicles(std::string& data, bool repair, bool fuel) {
+    // Calls f(type and id of the unit, start of the value, end of the value, name) for every "name: value" line.
+    const auto each = [&](auto f) {
+        std::string type, id;
+        for (size_t a = 0; a < data.size();) {
+            size_t b = data.find('\n', a); if (b == std::string::npos) b = data.size();
+            size_t e = b; if (e > a && data[e - 1] == '\r') --e;
+            const std::string_view line(data.data() + a, e - a);
+            const size_t c = line.find(':');
+            if (line == "}") type.clear();
+            else if (c != std::string_view::npos && line.ends_with("{") && line[0] != ' ') {
+                type = std::string(line.substr(0, line.find_last_not_of(' ', c - 1) + 1));
+                const size_t i = line.find_first_not_of(' ', c + 1), j = line.find(' ', i);
+                id = std::string(line.substr(i, j == std::string_view::npos ? line.size() - 1 - i : j - i));
+            } else if (c != std::string_view::npos && !type.empty() && line[0] == ' ' && c + 2 <= line.size()) {
+                const size_t shift = f(type, id, std::string(line.substr(1, c - 1)), a + c + 2, e);
+                b += shift;                                                    // wraps around when the line became shorter
+            }
+            a = b + 1;
+        }
+    };
+    std::set<std::string> own;
+    each([&](const std::string& type, const std::string&, const std::string& name, size_t a, size_t b) -> size_t {
+        if ((type == "player_vehicles" && name == "vehicle") || (type == "player" && (name == "my_truck" || name == "assigned_truck")))
+            if (const std::string v = data.substr(a, b - a); v != "null") own.insert(v);
+        return 0;
+    });
+    std::set<std::string> done;
+    each([&](const std::string&, const std::string& id, const std::string& name, size_t a, size_t b) -> size_t {
+        if (!own.count(id)) return 0;
+        // "wheels_wear: 4" is the length of the list, its members are "wheels_wear[0]" and so on.
+        const std::string bare = name.substr(0, name.find('['));
+        const bool wear = (bare.ends_with("_wear") || bare.ends_with("_wear_unfixable")) && (!bare.starts_with("wheels_") || bare != name);
+        const char* to = repair && wear ? "0" : fuel && name == "fuel_relative" ? "1" : nullptr;
+        if (wear || name == "fuel_relative") done.insert(id);
+        if (!to) return 0;
+        data.replace(a, b - a, to);
+        return 1 - (b - a);
+    });
+    return int(done.size());
+}
+
+std::string serviceLatestSave(const fs::path& docs, bool repair, bool fuel) {
+    std::error_code ec;
+    fs::path latest; fs::file_time_type time{};
+    for (const char* kind : {"profiles", "steam_profiles"}) for (const auto& p : fs::directory_iterator(docs / kind, ec))
+        for (std::error_code e; const auto& s : fs::directory_iterator(p.path() / "save", e)) {
+            const fs::path f = s.path() / "game.sii";
+            if (!fs::is_regular_file(f, e)) continue;
+            if (const auto t = fs::last_write_time(f, e); latest.empty() || t > time) { latest = f; time = t; }
+        }
+    if (latest.empty()) throw std::runtime_error("Файл сохранения не найден");
+    auto data = readSave(latest);
+    if (!data) throw std::runtime_error("Файл сохранения не читается");
+    if (!isTextSave(*data)) throw std::runtime_error("Сохранение в двоичном формате. Включите текстовый формат и сохранитесь в игре ещё раз");
+    if (!serviceVehicles(*data, repair, fuel)) throw std::runtime_error("В последнем сохранении у пилота нет своей машины");
+    // One copy per save: pit stops are frequent and the previous state is all one may want back.
+    fs::path backup = latest; backup += ".pitwall-pit.bak";
+    if (!fs::copy_file(latest, backup, fs::copy_options::overwrite_existing, ec)) throw std::runtime_error("Не удалось сделать резервную копию, сохранение не изменено");
+    if (!writeFileAtomic(latest, *data)) throw std::runtime_error("Не удалось записать сохранение. Закройте игру и повторите");
+    return pathUtf8(latest.parent_path().filename());
 }
 
 } // namespace pitwall

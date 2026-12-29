@@ -45,6 +45,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `garage.preset.apply` | `id`, `car`, `parts` | the same and `missing`: what the car cannot take, as `part.key` |
 | `garage.preset.delete` | `id` | the same |
 | `team.save` | `entries`: `id, at, driver, car, kind, sum, note` | `entries`, `totals`. Below zero is an expense; `kind`: `purchase`, `repair`, `tuning`, `fuel`, `fine`, `prize`, `other` |
+| `pit.service` | `car` (empty: no setup is installed), `setup` (id, empty for factory), `repair`, `fuel` | `save`: folder of the changed save. For the time the driver is in the main menu |
 | `garage.install` | `car` | the same. Builds `pitwall_setup.scs`, an empty one when there are no setups |
 | `markers.save` | `markers`: `id, name, kind, x, z`; kind is empty, `pit`, `fuel`, `service` or `danger` | `true` |
 | `ui.set` | `layers` (names in `MapLayers` of `map.js`), `phrases`, `wheels`, `calm`, `drivers` (`name, color`), `role`, `radio`, `volume` | `true`. Added to the stored fields |

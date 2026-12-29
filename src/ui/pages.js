@@ -25,7 +25,22 @@ function PitView() {
   const hud = h('input', { type: 'checkbox', checked: S.hud, onchange: act(async () => { await rpc('pit.hud', { on: hud.checked }); S.hud = hud.checked; }) });
   const command = (...commands) => act(async () => { await rpc('game.command', { commands }); toast('Команда отправлена в игру'); });
   const time = h('select', { style: 'width:90px', 'aria-label': 'Время' }, Array.from({ length: 24 }, (_, i) => h('option', { value: i, selected: i === 12 }, i + ':00')));
-  const world = h('div.card');
+  const world = h('div.card'), stop = h('div.card');
+  // Pit stop: the driver saves and leaves for the main menu, the engineer works, the driver loads the game.
+  const plan = { car: '', setup: '', install: false, repair: true, fuel: true };
+  async function renderStop() {
+    try { GarageState.data ||= await rpc('garage.state'); } catch { }
+    const cars = GarageState.data ? GarageState.data.cars : [], now = S.live && S.live.state && S.live.state.carId;
+    const chooseCar = id => { plan.car = id; plan.setup = ((GarageState.data.setups || {})[id] || {}).active || ''; };
+    if (!plan.car && cars.length) chooseCar((cars.find(c => c.id === now) || cars[0]).id);
+    const list = plan.car ? ((GarageState.data.setups || {})[plan.car] || {}).setups || [] : [];
+    const tick = (key, name) => h('label.check', {}, h('input', { type: 'checkbox', checked: plan[key], onchange: e => { plan[key] = e.target.checked; } }), name);
+    fill(stop, h('h2', {}, 'Пит-стоп'), h('p.dim', {}, 'Пилот сохраняется и выходит в главное меню. Нажмите «Выполнить», после этого пилот загружает последнее сохранение.'),
+      cars.length > 0 && h('div.row.wrap', {}, h('select', { 'aria-label': 'Машина', onchange: e => { chooseCar(e.target.value); renderStop(); } }, cars.map(c => h('option', { value: c.id, selected: c.id === plan.car }, c.name))),
+        h('select', { 'aria-label': 'Настройка', onchange: e => { plan.setup = e.target.value; } }, h('option', { value: '', selected: !plan.setup }, 'Заводская'), list.map(s => h('option', { value: s.id, selected: s.id === plan.setup }, s.name)))),
+      h('div.row.wrap', {}, cars.length > 0 && tick('install', 'Поставить настройку'), tick('repair', 'Ремонт'), tick('fuel', 'Полный бак'), h('button.primary', { onclick: act(async () => { if (!plan.install && !plan.repair && !plan.fuel) throw new Error('Отметьте, что сделать'); const r = await rpc('pit.service', { ...plan, car: plan.install ? plan.car : '' }); GarageState.data = null; renderStop(); toast(r.save ? `Готово. Пилот может загружать сохранение «${r.save}»` : 'Готово. Пилот может загружать игру', { ms: 8000 }); }) }, 'Выполнить')));
+  }
+  renderStop();
   function render() {
     const g = S.game;
     fill(world, h('h2', {}, 'Мир игры'),
@@ -45,7 +60,7 @@ function PitView() {
   const el = h('div.pit', {}, h('div.pitwork.scroll', {},
       h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Сообщения пилоту'), h('label.check', { hidden: !S.hudAvailable, title: 'Игра должна работать в окне без рамки' }, hud, 'HUD поверх игры')),
         h('form.row', { onsubmit: e => { e.preventDefault(); sendText(text.value.trim()); text.value = ''; } }, text, h('button.primary', {}, 'Отправить')), phrases),
-      world, h('div.card.grow', {}, h('h2', {}, 'Журнал'), log)),
+      stop, world, h('div.card.grow', {}, h('h2', {}, 'Журнал'), log)),
     h('div.pitlive', {}, h('div.panel.pad.stack', {}, clock.el, sectors.el), records.el, map.el));
   return { el, map, live(l) { clock.update(l); sectors.update(l); records.update(l); map.dirty = true; }, log: refreshLog, trackChanged() { map.dirty = true; }, refresh() { hud.checked = S.hud; render(); if (!editing) renderPhrases(); }, destroy: () => map.destroy() };
 }

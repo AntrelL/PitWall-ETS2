@@ -336,6 +336,7 @@ async function selftest(part) {
     check('replay overflow', !overflow().length, overflow()); await shot('replay');
     S.view.api.setPlaying(true); await sleep(1000); S.view.api.setPlaying(false); check('playback', Math.abs(S.view.api.state().time - 61) < .4, S.view.api.state().time);
     let refused = false; try { await rpc('game.command', { commands: ['quit'] }); } catch { refused = true; } check('unknown console command refused', refused);
+    go('pit'); await sleep(500); click('Выполнить'); check('pit stop done', await until(() => S.log.some(e => e.type === 'pit' && (e.text || '').startsWith('Пит-стоп выполнен')), 3000), S.log.slice(-2)); check('pit overflow', !overflow().length, overflow()); await shot('pit-stop');
     }
   } catch (e) { check('exception', false, String(e) + '\n' + (e.stack || '')); }
   await finish();

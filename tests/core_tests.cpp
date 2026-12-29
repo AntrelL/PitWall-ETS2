@@ -352,6 +352,14 @@ static void saves(const fs::path& dir) {
     int backups = 0; for (const auto& f : fs::directory_iterator(save)) backups += pathUtf8(f.path()).ends_with(".bak");
     CHECK(backups == 1);
     bool threw = false; try { applySave(dir, "../..", 1, 1); } catch (const std::exception&) { threw = true; } CHECK(threw);
+    // Pit stop: only the vehicle the player drives, not the used ones for sale.
+    std::string pit = "SiiNunit\r\n{\r\nplayer_vehicles : _nameless.1 {\r\n vehicle: _nameless.2\r\n trailer: null\r\n}\r\n\r\nplayer_vehicles : _nameless.4 {\r\n vehicle: null\r\n}\r\n\r\n"
+        "vehicle : _nameless.2 {\r\n engine_wear: &3c23d70a\r\n engine_wear_unfixable: 0\r\n wheels_wear: 2\r\n wheels_wear[0]: 0.25\r\n wheels_wear[1]: &3c23d70a\r\n fuel_relative: &3f000000\r\n odometer: 55\r\n}\r\n\r\n"
+        "vehicle : _nameless.3 {\r\n engine_wear: 0.5\r\n fuel_relative: 0.5\r\n}\r\n\r\n}\r\n";
+    std::string same = pit; CHECK(serviceVehicles(same, false, false) == 1 && same == pit);
+    CHECK(serviceVehicles(pit, true, true) == 1);
+    CHECK(pit.find("_nameless.2 {\r\n engine_wear: 0\r\n engine_wear_unfixable: 0\r\n wheels_wear: 2\r\n wheels_wear[0]: 0\r\n wheels_wear[1]: 0\r\n fuel_relative: 1\r\n odometer: 55\r\n}") != std::string::npos);
+    CHECK(pit.find("_nameless.3 {\r\n engine_wear: 0.5\r\n fuel_relative: 0.5\r\n}") != std::string::npos);
     // Game 1.62 encrypts text saves too. The sample was made with OpenSSL; the cipher itself is checked with FIPS-197, C.3.
     const auto bytes = [](const std::string& hex) { std::string o; for (size_t i = 0; i < hex.size(); i += 2) o += char(std::stoi(hex.substr(i, 2), nullptr, 16)); return o; };
     CHECK(aesDecryptCbc(bytes("8ea2b7ca516745bfeafc49904b496089"), bytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"), std::string(16, '\0')) == bytes("00112233445566778899aabbccddeeff"));

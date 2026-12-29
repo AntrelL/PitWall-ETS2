@@ -7,6 +7,7 @@
 - Money and level: text saves that game 1.62 encrypts can be changed.
 - Garage: brakes, dampers, anti-roll bars and tyres work in game 1.62, which keeps them in another file. New: tyre stiffness, flywheel inertia, cabin mass.
 - Garage: values of one car that most mods leave out: tyre grip, centre of gravity, anti-roll bar, dampers, caster, brake discs, drag, shift time.
+- Engineer: a pit stop. While the driver is in the main menu, one button installs a setup, repairs the car and fills the tank.
 - World of the game: buttons for traffic alone, for the stability of the car while driving, and to turn the console off.
 - Settings: "Install mods" puts the mod for car setups into the game ahead of time. Without setups it stays there empty.
 - Garage: files with long paths inside game and mod archives are found.
