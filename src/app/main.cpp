@@ -410,7 +410,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
         if (a == L"--demo") opt.demo = true;
-        else if (a == L"--selftest" && i + 1 < argc) { opt.demo = true; opt.selftest = utf8(argv[++i]); }
+        else if (a == L"--selftest" && i + 1 < argc) { opt.selftest = utf8(argv[++i]); opt.demo = opt.selftest != "world"; }
         else if (a == L"--connect" && i + 1 < argc) opt.connect = utf8(argv[++i]);      // invitation of a driver
         else if (a == L"--data" && i + 1 < argc) opt.data = fs::absolute(argv[++i]);
         else if (a == L"--wait" && i + 1 < argc) {               // started by the updater: let the old copy finish

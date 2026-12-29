@@ -1,0 +1,64 @@
+#pragma once
+// Roads of the game itself, read from its archives: map sectors, road types and junctions ("prefabs").
+// The layout of the files is described by ts-map (MIT, (c) 2017 Dario Wouters), see thirdparty/README.md.
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+#include "archive.h"
+#include "geometry.h"
+
+namespace pitwall {
+
+struct GameRoads {
+    struct Node { float x, y, z; };
+    // A curve between two nodes. The ends are tied by the nodes and not by their places, so a bridge is not a crossing.
+    struct Road {
+        uint32_t a, b;
+        float ax, az, bx, bz;           // direction of the curve in a and b times its strength: Hermite tangents, m
+        float width;                    // m
+        uint8_t flags;                  // of the ones below
+    };
+    static constexpr uint8_t kJunction = 1;            // a piece of a junction, straight
+    static constexpr uint8_t kForward = 2, kBack = 4;  // lanes from a to b, from b to a; junctions have both
+    std::vector<Node> nodes;
+    std::vector<Road> roads;
+    // What was read, for the settings page and the tests.
+    int sectors = 0, badSectors = 0, unknownLooks = 0, unknownPrefabs = 0;
+
+    Vec2 at(const Road& r, double t) const;            // 0..1
+    double length(const Road& r) const;
+};
+
+// Token of the game: up to 12 characters packed into a number.
+uint64_t scsToken(const std::string& s);
+
+// One map sector (*.base) of format 907. Pure parsing, nothing is looked up.
+struct MapSector {
+    struct Node { uint64_t id; float x, y, z; double heading; };
+    struct Road { uint64_t look, a, b; uint8_t guard; bool hidden; };
+    struct Prefab { uint64_t model; std::vector<uint64_t> nodes; uint8_t guard, origin; bool hidden; };
+    std::vector<Node> nodes;
+    std::vector<Road> roads;
+    std::vector<Prefab> prefabs;
+    static std::optional<MapSector> parse(const std::string& data);       // nothing: damaged or another format
+};
+
+// Plan of a junction (*.ppd).
+struct PrefabPlan {
+    struct Node { float x, z, dx, dz; };
+    struct Point { float x, y, z; int lanes; std::vector<int> next; };    // lanes: -1 = corner of an area, -2 = as many as the road has
+    std::vector<Node> nodes;
+    std::vector<Point> points;
+    static std::optional<PrefabPlan> parse(const std::string& data);
+};
+
+// All archives of the game folder. stop ends the work early; nothing: no game there or stopped.
+std::optional<GameRoads> readGameRoads(const fs::path& game, const std::atomic<bool>& stop);
+// Changes when the game was updated or a DLC added.
+std::string gameRoadsStamp(const fs::path& game);
+std::string packRoads(const GameRoads& r);
+std::optional<GameRoads> unpackRoads(const std::string& data);
+}

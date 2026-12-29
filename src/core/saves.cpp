@@ -1,6 +1,11 @@
 #include "saves.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <future>
+#include <map>
+#include <mutex>
+#include "save_cipher.h"
 
 namespace pitwall {
 
@@ -21,6 +26,12 @@ int xpToLevel(int64_t xp) {
 }
 
 bool isTextSave(const std::string& data) { return data.compare(0, 8, "SiiNunit") == 0 || data.compare(0, 11, "\xEF\xBB\xBFSiiNunit") == 0; }
+
+std::optional<std::string> readSave(const fs::path& file) {
+    auto data = readFile(file);
+    if (data && isWrappedSave(*data)) return unwrapSave(*data);
+    return data;
+}
 
 static bool findValue(const std::string& data, const std::string& name, size_t& from, size_t& to) {
     const std::string key = name + ":";
@@ -81,6 +92,19 @@ static std::string profileName(const std::string& hex) {
     return out;
 }
 
+// What the list shows of a save. Unpacking takes about 0.1 s, so files that did not change are not read again.
+struct Glance { fs::file_time_type time; uintmax_t size = 0; bool text = false; std::optional<int64_t> money, xp; };
+static Glance glance(const fs::path& file) {
+    static std::mutex lock;
+    static std::map<fs::path, Glance> known;
+    std::error_code ec;
+    Glance g; g.time = fs::last_write_time(file, ec); g.size = fs::file_size(file, ec);
+    { std::lock_guard hold(lock); if (const auto it = known.find(file); it != known.end() && it->second.time == g.time && it->second.size == g.size) return it->second; }
+    if (const auto data = readSave(file); data && isTextSave(*data)) { g.text = true; g.money = saveValue(*data, "money_account"); g.xp = saveValue(*data, "experience_points"); }
+    std::lock_guard hold(lock);
+    return known[file] = g;
+}
+
 nlohmann::json listProfiles(const fs::path& docs) {
     auto profiles = nlohmann::json::array();
     std::error_code ec;
@@ -89,18 +113,26 @@ nlohmann::json listProfiles(const fs::path& docs) {
             if (!p.is_directory(ec)) continue;
             auto saves = nlohmann::json::array();
             std::vector<std::pair<fs::file_time_type, nlohmann::json>> found;
+            std::vector<fs::path> files;
             for (const auto& s : fs::directory_iterator(p.path() / "save", ec)) {
                 const fs::path file = s.path() / "game.sii";
-                const auto data = readFile(file);
-                if (!data) continue;
-                nlohmann::json j{{"path", pathUtf8(fs::relative(s.path(), docs, ec))}, {"folder", pathUtf8(s.path().filename())}, {"text", isTextSave(*data)}};
-                const auto mtime = fs::last_write_time(file, ec);
-                j["ageMinutes"] = std::chrono::duration_cast<std::chrono::minutes>(fs::file_time_type::clock::now() - mtime).count();
-                if (isTextSave(*data)) {
-                    if (const auto m = saveValue(*data, "money_account")) j["money"] = *m;
-                    if (const auto x = saveValue(*data, "experience_points")) { j["xp"] = *x; j["level"] = xpToLevel(*x); }
-                }
-                found.push_back({mtime, std::move(j)});
+                if (!fs::is_regular_file(file, ec)) continue;
+                files.push_back(file);
+            }
+            // A few at a time: a profile may hold dozens of saves.
+            std::vector<Glance> seen(files.size());
+            std::atomic<size_t> next{0};
+            std::vector<std::future<void>> work;
+            for (size_t i = 0; i < std::min<size_t>(files.size(), 4); ++i) work.push_back(std::async(std::launch::async, [&] { for (size_t n; (n = next++) < files.size();) seen[n] = glance(files[n]); }));
+            for (auto& w : work) w.get();
+            for (size_t i = 0; i < files.size(); ++i) {
+                const Glance& g = seen[i];
+                const fs::path folder = files[i].parent_path();
+                nlohmann::json j{{"path", pathUtf8(fs::relative(folder, docs, ec))}, {"folder", pathUtf8(folder.filename())}, {"text", g.text}};
+                j["ageMinutes"] = std::chrono::duration_cast<std::chrono::minutes>(fs::file_time_type::clock::now() - g.time).count();
+                if (g.money) j["money"] = *g.money;
+                if (g.xp) { j["xp"] = *g.xp; j["level"] = xpToLevel(*g.xp); }
+                found.push_back({g.time, std::move(j)});
             }
             std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
             for (auto& f : found) saves.push_back(std::move(f.second));
@@ -117,9 +149,10 @@ void applySave(const fs::path& docs, const std::string& relative, std::optional<
     const fs::path rel = fs::relative(dir, fs::weakly_canonical(docs, ec), ec);
     if (rel.empty() || *rel.begin() == "..") throw std::runtime_error("Некорректный путь сохранения");
     const fs::path game = dir / "game.sii", info = dir / "info.sii";
-    auto data = readFile(game);
-    if (!data) throw std::runtime_error("Файл сохранения не найден");
-    if (!isTextSave(*data)) throw std::runtime_error("Сохранение зашифровано. Включите текстовый формат и сохранитесь в игре ещё раз");
+    if (!fs::is_regular_file(game, ec)) throw std::runtime_error("Файл сохранения не найден");
+    auto data = readSave(game);
+    if (!data) throw std::runtime_error("Файл сохранения не читается");
+    if (!isTextSave(*data)) throw std::runtime_error("Сохранение в двоичном формате. Включите текстовый формат и сохранитесь в игре ещё раз");
     if (money && !setSaveValue(*data, "money_account", *money)) throw std::runtime_error("В сохранении не найден счёт игрока");
     if (xp && !setSaveValue(*data, "experience_points", *xp)) throw std::runtime_error("В сохранении не найден опыт игрока");
 
@@ -129,7 +162,7 @@ void applySave(const fs::path& docs, const std::string& relative, std::optional<
     if (!writeFileAtomic(game, *data)) throw std::runtime_error("Не удалось записать сохранение. Закройте игру и повторите");
 
     // info.sii feeds the save list in the menu; it is cosmetic, so failures are ignored.
-    if (auto text = readFile(info); text && isTextSave(*text)) {
+    if (auto text = readSave(info); text && isTextSave(*text)) {
         bool changed = false;
         if (money) changed |= setSaveValue(*text, "info_money_account", *money);
         if (xp) changed |= setSaveValue(*text, "info_players_experience", *xp);

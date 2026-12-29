@@ -3,7 +3,7 @@
 ## Next
 
 1. **The first session with the real game**, step by step: [GAME-CHECK.md](GAME-CHECK.md). Everything below builds on what it shows.
-2. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop, so that routes lead to places nobody has driven to yet. The game tells the plugin only where the car is, not the roads (asked for by the owner on 2026-12-29). In the first real session the map was nearly empty because of this. Checked: `Archive` opens `base_map.scs` of 1.62.4.2 and reads all 282 sectors of `map/europe` (`.base`, format 907); left are parsing them, the DLC archives and drawing.
+2. Roads of the game: done for the game and its DLC (`game_map.cpp`, `game_graph.cpp`). Left: map mods, ferries, one-way roads in Britain (both ways are open there now), a check by the driver.
 3. Routes by points along these roads; along driven roads they work already — [plan](PLANS.md#routes-by-points).
 4. The real sound of the game behind the driver's voice — [plan](PLANS.md#radio).
 5. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).

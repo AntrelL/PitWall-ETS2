@@ -1,6 +1,6 @@
 #pragma once
 // Money and level editor for single-player saves. Works only with text saves
-// (g_save_format 2) and always makes a backup copy first.
+// (g_save_format 2), also when the game has encrypted the text, and always makes a backup copy first.
 #include "files.h"
 #include "json.hpp"
 
@@ -10,6 +10,7 @@ int64_t levelToXp(int level);              // XP needed to reach the level
 int     xpToLevel(int64_t xp);
 
 bool isTextSave(const std::string& data);
+std::optional<std::string> readSave(const fs::path& file);     // without the encryption; the contents may still be binary
 // Reads the first "name: <integer>" property of a save.
 std::optional<int64_t> saveValue(const std::string& data, const std::string& name);
 bool setSaveValue(std::string& data, const std::string& name, int64_t value);

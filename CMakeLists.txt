@@ -30,8 +30,8 @@ target_include_directories(ets2-pitwall SYSTEM PRIVATE thirdparty/scs-sdk/includ
 # Race logic and storage: no windows, no UI.
 add_library(core STATIC
     src/core/track.cpp src/core/run.cpp src/core/race_engine.cpp src/core/files.cpp
-    src/core/store.cpp src/core/road_graph.cpp src/core/saves.cpp src/core/demo.cpp
-    src/core/archive.cpp src/core/sii.cpp src/core/garage.cpp src/core/setups.cpp src/core/team.cpp)
+    src/core/store.cpp src/core/road_graph.cpp src/core/game_map.cpp src/core/game_graph.cpp src/core/saves.cpp src/core/demo.cpp
+    src/core/archive.cpp src/core/save_cipher.cpp src/core/sii.cpp src/core/garage.cpp src/core/setups.cpp src/core/team.cpp)
 target_include_directories(core PUBLIC src/core src/shared)
 target_include_directories(core SYSTEM PUBLIC thirdparty/nlohmann)
 
@@ -44,7 +44,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
     target_include_directories(PitWall-ETS2 PRIVATE src/app)
     target_include_directories(PitWall-ETS2 SYSTEM PRIVATE thirdparty/webview2)
     target_link_libraries(PitWall-ETS2 PRIVATE core monocypher ole32 shell32 shlwapi gdiplus comdlg32 uuid dwmapi winhttp winmm bcrypt ws2_32 iphlpapi)
-    set(UI_JS i18n.js base.js panel.js land.js cities.js map.js widgets.js race.js board.js garage.js team.js atlas.js tracks.js runs.js radio.js screens.js panels.js pages.js selftest.js main.js)
+    set(UI_JS i18n.js base.js panel.js land.js cities.js world.js map.js widgets.js race.js board.js garage.js team.js atlas.js tracks.js runs.js radio.js screens.js panels.js pages.js selftest.js main.js)
     list(TRANSFORM UI_JS PREPEND "${CMAKE_SOURCE_DIR}/src/ui/")
     add_custom_command(OUTPUT app.bundle.js COMMAND ${CMAKE_COMMAND} -E cat ${UI_JS} > app.bundle.js DEPENDS ${UI_JS} VERBATIM)
     set(UI_FILES ${CMAKE_SOURCE_DIR}/src/ui/index.html ${CMAKE_SOURCE_DIR}/src/ui/phone.html ${CMAKE_SOURCE_DIR}/src/ui/panel.js ${CMAKE_SOURCE_DIR}/src/ui/app.css ${CMAKE_BINARY_DIR}/app.bundle.js)

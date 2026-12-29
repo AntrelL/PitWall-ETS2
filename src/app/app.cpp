@@ -52,6 +52,32 @@ const RoadGraph& App::graph() {
     return *graph_;
 }
 
+std::vector<RouteLeg> App::route(const std::vector<Vec2>& points, bool closed) {
+    std::vector<RouteLeg> out;
+    const auto world = world_.graph();
+    const size_t n = points.size(), legs = n < 2 ? 0 : closed && n > 2 ? n : n - 1;
+    for (size_t i = 0; i < legs; ++i) {
+        const Vec2 a = points[i], b = points[(i + 1) % n];
+        // A leg begins where the one before has ended, the last one of a circuit ends where the first began.
+        const bool after = i && out.back().onRoad, home = i + 1 == n && out.front().onRoad;
+        RouteLeg l;
+        if (world) l = world->leg(after ? out.back().path.back() : a, home ? out.front().path.front() : b, after, home);
+        if (!l.onRoad) l = graph().route({a, b}, false).at(0);
+        out.push_back(std::move(l));
+    }
+    return out;
+}
+
+void App::startWorld() {
+    if (demo_ || link_.remote()) world_.stop();
+    else world_.start(pathFromUtf8(config_.value("gamePath", "")), dataDir_ / "game-roads.bin");
+}
+Json App::worldState() const {
+    static constexpr const char* names[] = {"none", "reading", "ready", "failed"};
+    const auto g = world_.graph();
+    return {{"status", names[int(world_.status())]}, {"roads", g ? g->roads().roads.size() : 0}, {"tile", GameGraph::kTile}};
+}
+
 static Json pairs(const std::vector<Vec2>& points) {
     Json a = Json::array();
     for (const Vec2& p : points) a.push_back({std::round(p.x * 10) / 10, std::round(p.z * 10) / 10});
@@ -61,7 +87,7 @@ static Json pairs(const std::vector<Vec2>& points) {
 void App::findGuide() {
     const bool had = !guide_.empty();
     guide_.clear(); sinceGuide_ = 0;
-    if (target_ && connection_ == Connection::Live) if (RouteLeg l = graph().route({{car_.x, car_.z}, *target_}, false).at(0); l.onRoad) guide_ = std::move(l.path);
+    if (target_ && connection_ == Connection::Live) if (RouteLeg l = route({{car_.x, car_.z}, *target_}, false).at(0); l.onRoad) guide_ = std::move(l.path);
     hud_.setGuide(std::nullopt, 0);
     if (had || !guide_.empty()) send("guide", {{"path", pairs(guide_)}});
 }
@@ -202,7 +228,7 @@ static bool starts(const std::string& s, std::initializer_list<const char*> list
 
 // What the driver's computer does for the engineer. Files, saves, settings and the installation stay in the driver's hands.
 static bool allowedRemotely(const std::string& m) {
-    return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" ||
+    return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" || m == "map.tiles" || m == "map.overview" ||
            m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
 }
 // Requests about this computer itself are never sent to the driver.
@@ -421,6 +447,7 @@ void App::openLibrary(bool demo) {
     if (demo) writeFileAtomic(root / "mod" / "demo_gt.scs", DemoDriver::demoMod());
     if (demo && store_->tracks().empty() && store_->runs().empty()) seedDemo();
     selectTrack(config_.value(demo ? "demoTrack" : "track", ""));
+    startWorld();
 }
 
 void App::seedDemo() {
@@ -554,6 +581,7 @@ void App::tick(double seconds) {
         setTarget(std::nullopt, "");
     }
     guideStep(seconds);
+    if (world_.takeChange()) { send("world", worldState()); if (target_) findGuide(); }
     if (updater_.takeChange()) {
         send("update", updateState());
         if (updater_.state().status == Updater::Status::Ready) {
@@ -634,7 +662,7 @@ Json App::state() const {
     Json out{{"demo", demo_}, {"hud", hud_.enabled()}, {"hudAvailable", Hud::kAvailable},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
-            {"markers", markers()}, {"team", team()}, {"guide", pairs(guide_)}};
+            {"markers", markers()}, {"team", team()}, {"guide", pairs(guide_)}, {"world", worldState()}};
     out.update(ownState());
     return out;
 }
@@ -672,7 +700,7 @@ void App::onMessage(int window, const std::string& text) {
         }
         remoteCall_ = window >= Link::kStep;
         const Json result = method.starts_with("window.") ? host_.window(window, method, p) : call(method, p);
-        post(window, dump({{"id", id}, {"result", result}}));
+        post(window, dump({{"id", id}, {"result", result}}), method.starts_with("map."));        // roads give way to telemetry
         sync(window, method);
     } catch (const Json::exception& e) {
         post(window, dump({{"id", id}, {"error", std::string("Неверный запрос: ") + e.what()}}));
@@ -972,6 +1000,7 @@ Json App::call(const std::string& method, const Json& p) {
         const fs::path path = pathFromUtf8(p.at("path"));
         if (!game::isGameFolder(path)) throw std::runtime_error("В этой папке нет bin\\win_x64\\eurotrucks2.exe");
         config_["gamePath"] = pathUtf8(path); saveConfig();
+        startWorld();
         return gameState();
     }
     if (method == "game.installPlugin") { game::installPlugin(pathFromUtf8(config_.value("gamePath", "")), pluginDll_); return gameState(); }
@@ -1041,12 +1070,20 @@ Json App::call(const std::string& method, const Json& p) {
     if (method == "demo.set" && link_.remote()) throw std::runtime_error("Это можно сделать только на компьютере пилота");
     if (method == "demo.set") { const bool on = p.at("on"); config_["demo"] = on; openLibrary(on); return state(); }
     if (method == "roads.clear") { roads_->clear(); return true; }
+    if (method == "map.tiles") {
+        const auto g = world_.graph();
+        Json out = Json::array();
+        if (p.at("tiles").size() > 64) throw std::runtime_error("Слишком много точек");
+        if (g) for (const Json& q : p.at("tiles")) { const int x = q.at(0), z = q.at(1); out.push_back({x, z, base64(g->packTile(x, z))}); }
+        return {{"tiles", out}};
+    }
+    if (method == "map.overview") { const auto g = world_.graph(); return {{"data", g ? base64(g->packOverview()) : ""}}; }
     if (method == "roads.route") {                             // the way through the points along known roads
         std::vector<Vec2> points;
         for (const Json& q : p.at("points")) points.push_back({q.at(0), q.at(1)});
         if (points.size() > 200) throw std::runtime_error("Слишком много точек");
         Json legs = Json::array();
-        for (const RouteLeg& l : graph().route(points, p.value("closed", false))) legs.push_back({{"path", pairs(l.path)}, {"length", l.length}, {"onRoad", l.onRoad}});
+        for (const RouteLeg& l : route(points, p.value("closed", false))) legs.push_back({{"path", pairs(l.path)}, {"length", l.length}, {"onRoad", l.onRoad}});
         return {{"legs", legs}};
     }
     if (method == "file.save") {

@@ -14,6 +14,7 @@ Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, on Linux `$XDG_DATA_HOME/PitWall-ETS
 | `runs/<id>.json` | Summary of a run, read by the table. The comment is stored here |
 | `runs/<id>.full.json` | The same run with lines, route and trace |
 | `trash/` | Deleted runs, erased after 30 days |
+| `game-roads.bin` | Cache of the roads read from the game files; made again when the archives change, may be deleted |
 | `roads.bin` | Road map: records `float x, float z, uint32 start`, 12 bytes |
 | `demo/` | The same files for the demo mode |
 | `webview/`, `WebView2Loader.dll` | Service files of the interface, may be deleted |

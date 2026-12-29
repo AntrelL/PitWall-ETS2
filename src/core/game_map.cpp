@@ -1,0 +1,404 @@
+#include "game_map.h"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstring>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <unordered_map>
+#include "sii.h"
+
+namespace pitwall {
+namespace {
+constexpr uint32_t kMapFormat = 907;                 // game 1.59 to 1.62
+constexpr float kLane = 4.5f;                        // m
+
+// Reads forward and never beyond the end. A wrong count ends in an exception, not in a crash.
+class Reader {
+public:
+    explicit Reader(const std::string& d) : d_(d) {}
+    template <class T> T get() { T v; std::memcpy(&v, need(sizeof v), sizeof v); return v; }
+    template <class T> T peek(size_t ahead) { const size_t was = at_; skip(ahead); const T v = get<T>(); at_ = was; return v; }
+    void skip(uint64_t n) { need(n); }
+    uint32_t count(size_t each) {                    // of records that must still fit into the file
+        const uint32_t n = get<uint32_t>();
+        if (uint64_t(n) * each > d_.size() - at_) throw std::runtime_error("count");
+        return n;
+    }
+    void list(size_t each) { const uint32_t n = count(each); skip(uint64_t(n) * each); }
+    void seek(size_t to) { if (to > d_.size()) throw std::runtime_error("offset"); at_ = to; }
+    size_t left() const { return d_.size() - at_; }
+private:
+    const char* need(uint64_t n) { if (n > d_.size() - at_) throw std::runtime_error("end"); const char* p = d_.data() + at_; at_ += size_t(n); return p; }
+    const std::string& d_;
+    size_t at_ = 0;
+};
+
+void text(Reader& r) { const uint64_t n = r.get<uint64_t>(); r.skip(n); }
+
+void quads(Reader& r) {
+    r.skip(uint64_t(r.get<uint16_t>()) * 10); r.skip(uint64_t(r.get<uint16_t>()) * 4); r.skip(4);
+    r.list(4); r.list(16); r.list(16);
+}
+
+// Skips an item that is not a road. Everything has to be understood, the items have no length of their own.
+void skipItem(Reader& r, uint32_t type) {
+    switch (type) {
+        case 1: r.skip(0xEE); r.list(20); quads(r); quads(r); r.skip(32); break;                                  // terrain
+        case 2: r.skip(0x2C); r.list(4); break;                                                                    // buildings
+        case 5: r.skip(0x18); r.list(8); r.skip(0x24); break;                                                      // model
+        case 6: r.skip(32); r.list(12); break;                                                                     // company
+        case 7: case 35: r.skip(16); r.list(8); break;                                                             // service, fuel pump
+        case 8: r.list(8); break;                                                                                  // cut plane
+        case 12: r.skip(24); break;                                                                                // city
+        case 18: r.skip(16); break;                                                                                // map overlay
+        case 19: r.skip(36); break;                                                                                // ferry
+        case 22: r.skip(28); r.list(8); break;                                                                     // garage
+        case 34: {                                                                                                 // trigger
+            r.list(8);
+            const uint32_t nodes = r.count(8); r.skip(uint64_t(nodes) * 8);
+            for (uint32_t n = r.count(12); n--;) {
+                r.skip(8);
+                const int32_t values = r.get<int32_t>();
+                if (values < 0) continue;
+                r.skip(uint64_t(values) * 4);
+                for (uint32_t k = r.count(8); k--;) text(r);
+                r.list(8); r.skip(8);
+            }
+            if (nodes == 1) r.skip(4);
+            break;
+        }
+        case 36: {                                                                                                 // sign
+            r.skip(32); r.skip(uint64_t(r.get<uint8_t>()) * 24);
+            const uint64_t name = r.get<uint64_t>();
+            if (!name) break;
+            r.skip(name);
+            for (uint32_t n = r.count(9); n--;) { r.skip(8); const uint8_t f = r.get<uint8_t>(); if (f & 1) r.skip(2); if (f & 2) r.skip(8); }
+            for (uint32_t n = r.count(16); n--;) {
+                r.skip(12);
+                for (uint32_t k = r.count(7); k--;) {
+                    const uint16_t kind = r.get<uint16_t>(); r.skip(4);
+                    if (kind == 5) text(r); else r.skip(kind == 6 ? 8 : kind == 1 ? 1 : 4);
+                }
+            }
+            break;
+        }
+        case 37: r.skip(24); break;                                                                                // bus stop
+        case 38: r.list(8); r.list(8); r.skip(12); break;                                                          // traffic rule
+        case 39: r.skip(0xF1); r.list(20); quads(r); break;                                                        // bezier patch
+        case 41: r.list(8); r.skip(8); r.list(28); r.list(16); r.list(8); break;                                   // trajectory
+        case 42: r.list(8); r.skip(4); break;                                                                      // map area
+        case 44: {                                                                                                 // curve
+            r.skip(36);
+            for (uint32_t mask = r.get<uint32_t>(); mask; mask &= mask - 1) { r.skip(0x4C); r.list(4); r.skip(20); }
+            break;
+        }
+        case 46: {                                                                                                 // cutscene
+            r.list(8); r.skip(8);
+            for (uint32_t n = r.count(12); n--;) { r.list(4); for (uint32_t k = r.count(8); k--;) text(r); r.list(8); r.skip(8); }
+            break;
+        }
+        case 48: r.skip(16); r.list(8); break;                                                                     // visibility area
+        default: throw std::runtime_error("item " + std::to_string(type));
+    }
+}
+}
+
+uint64_t scsToken(const std::string& s) {
+    static const std::string abc = "0123456789abcdefghijklmnopqrstuvwxyz_";
+    uint64_t v = 0;
+    for (size_t i = s.size(); i--;) { const char c = s[i] >= 'A' && s[i] <= 'Z' ? char(s[i] + 32) : s[i]; const size_t k = abc.find(c); v = v * 38 + (k == std::string::npos ? 0 : k + 1); }
+    return v;
+}
+
+std::optional<MapSector> MapSector::parse(const std::string& data) try {
+    Reader r(data);
+    if (r.get<uint32_t>() != kMapFormat) return std::nullopt;
+    r.skip(12);
+    MapSector s;
+    for (uint32_t n = r.count(0x39); n--;) {
+        const uint32_t type = r.get<uint32_t>();
+        r.skip(0x30);                                                    // id and the box around it
+        std::array<uint8_t, 5> flags{}; for (auto& f : flags) f = r.get<uint8_t>();
+        if (type == 3) {
+            Road q{};
+            q.hidden = flags[3] & 2;
+            r.skip(1); q.guard = r.get<uint8_t>(); r.skip(2);           // nine bytes of flags here
+            q.look = r.get<uint64_t>(); r.skip(0xB4);
+            q.a = r.get<uint64_t>(); q.b = r.get<uint64_t>(); r.skip(4);
+            s.roads.push_back(q);
+        } else if (type == 4) {
+            Prefab p{};
+            p.guard = flags[1]; p.hidden = flags[2] & 2;
+            p.model = r.get<uint64_t>(); r.skip(8); r.list(8);
+            for (uint32_t k = r.count(8); k--;) p.nodes.push_back(r.get<uint64_t>());
+            r.list(8); r.skip(8);
+            p.origin = r.get<uint8_t>(); r.skip(1 + p.nodes.size() * 12 + 8);
+            s.prefabs.push_back(std::move(p));
+        } else skipItem(r, type);
+    }
+    for (uint32_t n = r.count(56); n--;) {
+        Node q{};
+        q.id = r.get<uint64_t>();
+        q.x = float(r.get<int32_t>()) / 256; q.y = float(r.get<int32_t>()) / 256; q.z = float(r.get<int32_t>()) / 256;
+        const float w = r.get<float>(); r.skip(4); const float y = r.get<float>(); r.skip(4 + 20);
+        q.heading = wrapTurn(std::atan2(double(y), double(w)) / kPi);
+        s.nodes.push_back(q);
+    }
+    r.list(8);
+    if (r.left()) return std::nullopt;                                   // something was understood wrongly
+    return s;
+} catch (const std::exception&) { return std::nullopt; }
+
+std::optional<PrefabPlan> PrefabPlan::parse(const std::string& data) try {
+    Reader r(data);
+    const uint32_t version = r.get<uint32_t>();
+    if (version < 0x15) return std::nullopt;
+    const uint32_t nodes = r.get<uint32_t>();
+    r.seek(0x20); const uint32_t points = r.get<uint32_t>();
+    const size_t table = version > 0x15 ? 0x30 : 0x2C;                   // offsets of the blocks
+    r.seek(table); const uint32_t nodesAt = r.get<uint32_t>();
+    r.seek(table + 0x20); const uint32_t pointsAt = r.get<uint32_t>();
+    if (nodes > 64 || points > 4096) return std::nullopt;
+    PrefabPlan p;
+    for (uint32_t i = 0; i < nodes; ++i) {
+        r.seek(size_t(nodesAt) + size_t(i) * 0x68 + 0x10);
+        Node n{}; n.x = r.get<float>(); r.skip(4); n.z = r.get<float>(); n.dx = r.get<float>(); r.skip(4); n.dz = r.get<float>();
+        p.nodes.push_back(n);
+    }
+    static constexpr int lanes[16] = {1, 2, 4, 6, 8, 5, 7, 1, 3, 1, 1, 1, 1, -1, -2, 1};
+    for (uint32_t i = 0; i < points; ++i) {
+        r.seek(size_t(pointsAt) + size_t(i) * 0x30 + 1);
+        Point q{}; q.lanes = lanes[r.get<uint8_t>() & 15];
+        r.skip(6); q.x = r.get<float>(); q.y = r.get<float>(); q.z = r.get<float>();
+        std::array<int32_t, 6> next{}; for (auto& k : next) k = r.get<int32_t>();
+        const uint32_t n = std::min(r.get<uint32_t>(), 6u);
+        for (uint32_t k = 0; k < n; ++k) if (next[k] >= 0 && uint32_t(next[k]) < points) q.next.push_back(next[k]);
+        p.points.push_back(std::move(q));
+    }
+    return p;
+} catch (const std::exception&) { return std::nullopt; }
+}
+
+namespace pitwall {
+namespace {
+struct Look { float width = 0; bool forward = false, back = false; };
+
+// "name : value" lines of the definitions. The files are large and regular, a full parser would only be slower.
+template <class F> void eachLine(const std::string& text, F f) {
+    for (size_t a = 0; a < text.size();) {
+        size_t b = text.find('\n', a); if (b == std::string::npos) b = text.size();
+        std::string line = text.substr(a, b - a); a = b + 1;
+        if (const size_t c = line.find_first_of("#\r"); c != std::string::npos) line.erase(c);
+        const auto trim = [](std::string v) { const size_t i = v.find_first_not_of(" \t\""), j = v.find_last_not_of(" \t\"{"); return i == std::string::npos || j == std::string::npos || j < i ? std::string() : v.substr(i, j - i + 1); };
+        const bool ends = line.find('}') != std::string::npos;
+        const size_t c = line.find(':');
+        std::string name, value;
+        if (c != std::string::npos) { name = trim(line.substr(0, c)); value = trim(line.substr(c + 1)); if (const size_t k = name.find('['); k != std::string::npos) name.erase(k); }
+        f(name, value, ends);
+    }
+}
+std::string afterDot(const std::string& s) { const size_t k = s.find('.'); return k == std::string::npos ? s : s.substr(k + 1); }
+
+// Which DLC an item belongs to; the numbers are fixed in the game. Empty: always there. "-": never released.
+bool guardOpen(uint8_t guard, const std::set<std::string>& dlc) {
+    static const std::vector<std::vector<const char*>> need = {
+        {}, {"east"}, {"north"}, {"fr"}, {"it"}, {"fr", "it"}, {"balt"}, {"balt", "east"}, {"balt", "north"}, {"balkan_e"}, {"balkan_e", "east"}, {"iberia"}, {"iberia", "fr"},
+        {"-"}, {"-"}, {"krone"}, {"balkan_w"}, {"balkan_w", "east"}, {"balkan_w", "balkan_e"}, {"feldbinder"}, {"greece"}, {"greece", "balkan_e"}, {"greece", "balkan_w"},
+        {"polar"}, {"polar", "balt"}, {"polar", "north"}, {"iceland"}, {"iceland", "polar"}};
+    if (guard >= need.size()) return true;
+    for (const char* n : need[guard]) if (!dlc.contains(n)) return false;
+    return true;
+}
+std::vector<fs::path> packages(const fs::path& game) {
+    std::vector<fs::path> out;
+    std::error_code ec;
+    for (fs::directory_iterator it(game, ec), end; !ec && it != end; it.increment(ec)) if (it->path().extension() == ".scs") out.push_back(it->path());
+    std::sort(out.begin(), out.end());
+    return out;
+}
+}
+
+Vec2 GameRoads::at(const Road& r, double t) const {
+    const Node &a = nodes[r.a], &b = nodes[r.b];
+    const double t2 = t * t, t3 = t2 * t, ha = 2 * t3 - 3 * t2 + 1, hb = 1 - ha, ka = t3 - 2 * t2 + t, kb = t3 - t2;
+    return {ha * a.x + hb * b.x + ka * r.ax + kb * r.bx, ha * a.z + hb * b.z + ka * r.az + kb * r.bz};
+}
+double GameRoads::length(const Road& r) const {
+    if (r.flags & kJunction) return pitwall::length(at(r, 1) - at(r, 0));
+    double sum = 0; Vec2 was = at(r, 0);
+    for (int i = 1; i <= 8; ++i) { const Vec2 p = at(r, i / 8.0); sum += pitwall::length(p - was); was = p; }
+    return sum;
+}
+
+std::optional<GameRoads> readGameRoads(const fs::path& game, const std::atomic<bool>& stop) {
+    std::vector<std::unique_ptr<Archive>> open;
+    std::set<std::string> dlc;
+    for (const fs::path& p : packages(game)) {
+        if (stop) return std::nullopt;
+        if (const std::string n = pathUtf8(p.stem()); n.starts_with("dlc_")) dlc.insert(n.substr(4));
+        if (auto a = Archive::open(p)) open.push_back(std::move(a));
+    }
+    GameRoads out;
+    std::unordered_map<uint64_t, Look> looks;
+    std::unordered_map<uint64_t, std::string> plans;                                 // model to file
+    std::vector<MapSector> sectors;
+    for (const auto& a : open) {
+        for (const auto& e : a->list("def/world")) {
+            const bool isLook = e.name.starts_with("road_look"), isPrefab = e.name.starts_with("prefab.");
+            if (!isLook && !isPrefab) continue;
+            const auto text = a->read("def/world/" + e.name);
+            if (!text) continue;
+            std::string unit, desc; Look look; float offset = 0; int lanes = 0;
+            eachLine(*text, [&](const std::string& name, const std::string& v, bool ends) {
+                if (name == "road_look" || name == "prefab_model") { unit = afterDot(v); desc.clear(); look = {}; offset = 0; lanes = 0; }
+                else if (name == "prefab_desc") desc = v.starts_with("/") ? v.substr(1) : v;
+                else if (name == "road_offset") offset = std::strtof(v.c_str(), nullptr);
+                else if ((name == "lanes_left" || name == "lanes_right") && v.find(".rail.") == std::string::npos && v.find("no_vehicles") == std::string::npos) { ++lanes; (name == "lanes_left" ? look.back : look.forward) = true; }
+                if (!ends || unit.empty()) return;
+                if (isLook) { look.width = lanes ? lanes * kLane + std::max(0.f, offset) : 0; looks.insert({scsToken(unit), look}); }
+                else if (!desc.empty()) plans.insert({scsToken(unit), desc});
+                unit.clear();
+            });
+        }
+        for (const auto& e : a->list("map/europe")) {
+            if (stop) return std::nullopt;
+            if (!e.name.ends_with(".base")) continue;
+            const auto data = a->read("map/europe/" + e.name);
+            if (auto s = data ? MapSector::parse(*data) : std::nullopt) { sectors.push_back(std::move(*s)); ++out.sectors; } else ++out.badSectors;
+        }
+    }
+    if (sectors.empty()) return std::nullopt;
+
+    std::unordered_map<uint64_t, const MapSector::Node*> known;
+    for (const auto& s : sectors) for (const auto& n : s.nodes) known.insert({n.id, &n});
+    std::unordered_map<uint64_t, uint32_t> index;
+    std::unordered_map<uint64_t, float> widths;                                      // of the widest road that ends in a node
+    const auto use = [&](uint64_t id) -> int64_t {
+        const auto k = known.find(id);
+        if (k == known.end()) return -1;
+        const auto [it, added] = index.insert({id, uint32_t(out.nodes.size())});
+        if (added) out.nodes.push_back({k->second->x, k->second->y, k->second->z});
+        return it->second;
+    };
+    for (const auto& s : sectors) for (const auto& r : s.roads) {
+        if (r.hidden || !guardOpen(r.guard, dlc)) continue;
+        const auto look = looks.find(r.look);
+        if (look == looks.end()) { ++out.unknownLooks; continue; }
+        if (look->second.width <= 0) continue;                                       // rails, footpaths
+        const int64_t a = use(r.a), b = use(r.b);
+        if (a < 0 || b < 0 || a == b) continue;
+        const auto &p = out.nodes[size_t(a)], &q = out.nodes[size_t(b)];
+        const double len = std::hypot(double(q.x) - p.x, double(q.z) - p.z);
+        const Vec2 da = headingToDir(known[r.a]->heading) * len, db = headingToDir(known[r.b]->heading) * len;
+        out.roads.push_back({uint32_t(a), uint32_t(b), float(da.x), float(da.z), float(db.x), float(db.z), look->second.width, uint8_t((look->second.forward ? GameRoads::kForward : 0) | (look->second.back ? GameRoads::kBack : 0))});
+        for (const uint64_t id : {r.a, r.b}) widths[id] = std::max(widths[id], look->second.width);
+    }
+
+    std::unordered_map<uint64_t, std::optional<PrefabPlan>> loaded;
+    const auto plan = [&](uint64_t model) -> const PrefabPlan* {
+        const auto [it, added] = loaded.insert({model, std::nullopt});
+        if (added) if (const auto file = plans.find(model); file != plans.end()) for (const auto& a : open) if (const auto d = a->read(file->second)) { it->second = PrefabPlan::parse(*d); break; }
+        return it->second ? &*it->second : nullptr;
+    };
+    for (const auto& s : sectors) for (const auto& p : s.prefabs) {
+        if (stop) return std::nullopt;
+        if (p.hidden || p.nodes.empty() || !guardOpen(p.guard, dlc)) continue;
+        const PrefabPlan* f = plan(p.model);
+        if (!f) { ++out.unknownPrefabs; continue; }
+        const auto first = known.find(p.nodes[0]);
+        if (p.origin >= f->nodes.size() || first == known.end()) continue;
+        // The first node of the item is the node "origin" of the plan: turn and move the plan so that they meet.
+        const PrefabPlan::Node& o = f->nodes[p.origin];
+        const Vec2 dir = headingToDir(first->second->heading);
+        const double turn = std::atan2(dir.z, dir.x) - std::atan2(double(o.dz), double(o.dx)), c = std::cos(turn), k = std::sin(turn);
+        const auto place = [&](double x, double z) { x -= o.x; z -= o.z; return Vec2{first->second->x + x * c - z * k, first->second->z + x * k + z * c}; };
+        std::vector<int64_t> made(f->points.size(), -1);
+        std::vector<Vec2> spots(f->points.size());
+        const auto point = [&](size_t i) { if (made[i] < 0) { made[i] = int64_t(out.nodes.size()); out.nodes.push_back({float(spots[i].x), first->second->y + f->points[i].y, float(spots[i].z)}); } return uint32_t(made[i]); };
+        for (size_t i = 0; i < f->points.size(); ++i) spots[i] = place(f->points[i].x, f->points[i].z);
+        float usual = 0;
+        for (const uint64_t id : p.nodes) if (const auto w = widths.find(id); w != widths.end()) usual = usual > 0 ? std::min(usual, w->second) : w->second;
+        if (usual <= 0) usual = 2 * kLane;
+        const auto line = [&](uint32_t a, uint32_t b, float w) {
+            const auto &m = out.nodes[a], &n = out.nodes[b];
+            const float x = n.x - m.x, z = n.z - m.z;
+            out.roads.push_back({a, b, x, z, x, z, w, uint8_t(GameRoads::kJunction | GameRoads::kForward | GameRoads::kBack)});
+        };
+        bool any = false;
+        for (size_t i = 0; i < f->points.size(); ++i) if (f->points[i].lanes != -1) for (const int j : f->points[i].next) {
+            const auto& q = f->points[size_t(j)];
+            // Both ends name each other; take the pair once, also when only one of them does.
+            if (q.lanes == -1 || size_t(j) == i || (size_t(j) < i && std::find(q.next.begin(), q.next.end(), int(i)) != q.next.end())) continue;
+            const int lanes = std::max(f->points[i].lanes, q.lanes);
+            line(point(i), point(size_t(j)), lanes > 0 ? lanes * kLane : usual);
+            any = true;
+        }
+        if (!any) continue;                                                          // only areas: a yard, a building
+        // Parts of the plan that do not touch: the two carriageways of a motorway, a road under a bridge.
+        std::vector<int> part(spots.size(), -1);
+        int parts = 0;
+        for (size_t i = 0; i < spots.size(); ++i) if (made[i] >= 0 && part[i] < 0) {
+            std::vector<size_t> todo{i}; part[i] = parts;
+            while (!todo.empty()) {
+                const size_t k = todo.back(); todo.pop_back();
+                for (size_t m = 0; m < spots.size(); ++m) if (made[m] >= 0 && part[m] < 0) {
+                    const auto &x = f->points[k].next, &y = f->points[m].next;
+                    if (std::find(x.begin(), x.end(), int(m)) != x.end() || std::find(y.begin(), y.end(), int(k)) != y.end()) { part[m] = parts; todo.push_back(m); }
+                }
+            }
+            ++parts;
+        }
+        // The road goes on into every part that begins right at its end, otherwise into the nearest one.
+        for (const uint64_t id : p.nodes) {
+            const auto n = known.find(id);
+            if (n == known.end()) continue;
+            std::vector<std::pair<double, size_t>> near(size_t(parts), {60, 0});
+            for (size_t i = 0; i < spots.size(); ++i) if (made[i] >= 0) if (const double d = pitwall::length(spots[i] - Vec2{n->second->x, n->second->z}); d < near[size_t(part[i])].first) near[size_t(part[i])] = {d, i};
+            const double least = std::min_element(near.begin(), near.end())->first, reach = widths.contains(id) ? widths[id] * 0.75 + 3 : 10;
+            for (const auto& [d, i] : near) if (d < 60 && (d <= least || d < reach)) line(uint32_t(use(id)), uint32_t(made[i]), usual);
+        }
+    }
+    // Britain drives on the left and its records are mirrored; the few one-way pieces there could not be told apart reliably, so both ways are open.
+    for (auto& r : out.roads) { const auto& n = out.nodes[r.a]; if (n.x < -32300 && n.z < -6500 && n.z > -80000) r.flags |= GameRoads::kForward | GameRoads::kBack; }
+    return out;
+}
+
+std::string gameRoadsStamp(const fs::path& game) {
+    std::string s = "1";                                                             // grows when the reading changes
+    std::error_code ec;
+    for (const fs::path& p : packages(game)) s += "|" + pathUtf8(p.filename()) + ":" + std::to_string(fs::file_size(p, ec));
+    return std::to_string(cityHash64(s));
+}
+
+// The cache on the disk: made and read by the same computer, so plain records.
+namespace { constexpr char kPacked[8] = {'P', 'W', 'R', 'O', 'A', 'D', 'S', '1'}; }
+std::string packRoads(const GameRoads& r) {
+    static_assert(sizeof(GameRoads::Node) == 12 && sizeof(GameRoads::Road) == 32);
+    std::string s(kPacked, sizeof kPacked);
+    const uint32_t n[2] = {uint32_t(r.nodes.size()), uint32_t(r.roads.size())};
+    s.append(reinterpret_cast<const char*>(n), sizeof n);
+    s.append(reinterpret_cast<const char*>(r.nodes.data()), r.nodes.size() * sizeof(GameRoads::Node));
+    for (const GameRoads::Road& q : r.roads) {
+        char bytes[32] = {};                                                         // the padding must not be random
+        std::memcpy(bytes, &q, offsetof(GameRoads::Road, flags) + 1);
+        s.append(bytes, sizeof bytes);
+    }
+    return s;
+}
+std::optional<GameRoads> unpackRoads(const std::string& d) {
+    if (d.size() < 16 || d.compare(0, 8, kPacked, 8) != 0) return std::nullopt;
+    uint32_t n[2]; std::memcpy(n, d.data() + 8, sizeof n);
+    if (d.size() != 16 + uint64_t(n[0]) * 12 + uint64_t(n[1]) * 32) return std::nullopt;
+    GameRoads r;
+    r.nodes.resize(n[0]); r.roads.resize(n[1]);
+    if (n[0]) std::memcpy(r.nodes.data(), d.data() + 16, size_t(n[0]) * 12);
+    for (uint32_t i = 0; i < n[1]; ++i) {
+        const char* p = d.data() + 16 + size_t(n[0]) * 12 + size_t(i) * 32;
+        std::memcpy(&r.roads[i], p, offsetof(GameRoads::Road, flags) + 1);
+        if (r.roads[i].a >= n[0] || r.roads[i].b >= n[0]) return std::nullopt;
+    }
+    return r;
+}
+}

@@ -15,8 +15,8 @@ connection would spoil a run. So the engineer controls the driver's program inst
 **Own encryption of the channel instead of TLS.** A common key from the invitation is enough, no certificates are needed.
 The primitives are ready-made, from Monocypher, the same on Windows and Linux.
 
-**Map: cities and a backdrop now, roads of the game later.** The road network is inside the game archives and the game is not installed yet.
-Until then the map consists of cities measured in the game, driven roads and real geography in the projection of the game.
+**Map: roads from the game files.** The core reads the sectors of all map archives in the background (about 5 s) and keeps the result in a cache.
+The engineer gets them from the driver in tiles. Driven roads stay as a trace and for map mods. Coasts and borders are real geography in the projection of the game.
 The projection was checked by cities: the median error is about 500 m.
 
 **Map lines are curves through the measured points.** A curve passes exactly through every point, so the map does not lie.
@@ -29,6 +29,7 @@ The canvas has twice the resolution of the screen, otherwise thin slanted lines 
 **HUD instead of the game navigator.** The SDK cannot change the navigator route, so the HUD shows the way.
 
 **Only text saves are edited.** The game can write them itself (`g_save_format 2`). This is safer than parsing the binary format.
+Game 1.62 encrypts text saves too; the program decrypts them and writes plain text back.
 The experience table comes from the open project TS SE Tool.
 
 **The driver plays without the HUD.** It stays as an option. The realistic way is the voice of the engineer, so the engineer's screen

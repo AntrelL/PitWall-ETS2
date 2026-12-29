@@ -64,7 +64,7 @@ const landPath = (() => { let p = null; return () => {
   return p;
 }; })();
 const countryLabels = Object.entries(COUNTRY_NAMES).filter(([k]) => k !== 'russia').map(([k, name]) => { const c = CITIES.filter(q => q[1] === k); return { name, n: c.length, x: c.reduce((s, q) => s + q[2], 0) / c.length, z: c.reduce((s, q) => s + q[3], 0) / c.length }; }).sort((a, b) => b.n - a.n);
-const MapLayers = { pit: true, fuel: true, service: true, danger: true, plain: true, tracks: true, gates: true, gateNames: true, trail: true, names: true, roads: true, cities: true, modCities: true, land: true, grid: true, compass: true };
+const MapLayers = { pit: true, fuel: true, service: true, danger: true, plain: true, tracks: true, gates: true, gateNames: true, trail: true, names: true, world: true, roads: true, cities: true, modCities: true, land: true, grid: true, compass: true };
 // Until 0.9.3 all markers were one layer, "marks".
 const loadLayers = saved => { if (!saved) return; for (const k of Object.keys(MapLayers)) MapLayers[k] = saved[k] ?? (['pit', 'fuel', 'service', 'danger', 'plain'].includes(k) ? saved.marks ?? true : true); };
 const markLayer = kind => kind || 'plain', markShown = q => MapLayers[markLayer(q.kind)];
@@ -72,7 +72,7 @@ const markLayer = kind => kind || 'plain', markShown = q => MapLayers[markLayer(
 const LayerGroups = [
   ['Метки', [['pit', 'Питы', 'M7 16V4h4.2a3.6 3.6 0 0 1 0 7.2H7'], ['fuel', 'Заправка', 'M10 3c2.5 3.6 5 6 5 9a5 5 0 0 1-10 0c0-3 2.5-5.400 5-9z'], ['service', 'Сервис', 'M4 16l6.500-6.500M15.800 6.200l-2.600 2.600-2-2 2.600-2.600a4 4 0 1 0 2 2z'], ['danger', 'Опасность', 'M10 3.500l7 13H3zM10 8.500v4M10 14.300v.2'], ['plain', 'Прочие метки', 'M10 17.500c-3.500-4.500-5-6.700-5-9a5 5 0 0 1 10 0c0 2.300-1.500 4.500-5 9zM10 7v3']]],
   ['Трасса', [['tracks', 'Трассы', 'M6 16.500a3 3 0 0 1-3-3V7a3 3 0 0 1 6 0v5a2 2 0 0 0 4 0V6.500a2 2 0 0 1 4 0v10'], ['gates', 'Линии', 'M3 7h14v6H3zM7.700 7v6M12.300 7v6M3 10h14'], ['gateNames', 'Названия линий', 'M3 6h14v8H3zM6 10h8'], ['trail', 'След машины', 'M3 16.500c5 0 3-6 7-6s2-6 7-7'], ['names', 'Имена пилотов', 'M10 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 17c0-3.500 2.500-5 6-5s6 1.500 6 5']]],
-  ['Карта', [['roads', 'Проеханные дороги', 'M7 3L4 17M13 3l3 14M10 4v2.500M10 9v2.500M10 14v2.500'], ['cities', 'Города', 'M3 17V9h5v8M8 17V4h5v13M13 17v-6h4v6M2 17h16'], ['modCities', 'Города ProMods и новых DLC', 'M3 17V9h5v8M8 17V7h4M2 17h16M15 4v6M12 7h6'], ['land', 'Берега и границы', 'M3 7c2-2 3.500-2 5 0s3.500 2 5 0 3-2 4-1M3 13c2-2 3.500-2 5 0s3.500 2 5 0 3-2 4-1'], ['grid', 'Координаты на сетке', 'M3 7.500h14M3 12.500h14M7.500 3v14M12.500 3v14'], ['compass', 'Компас', 'M10 17.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM10 5.500l2.200 4.500L10 14.500 7.800 10z']]]
+  ['Карта', [['world', 'Дороги игры', 'M10 3v14M3 10h14M10 10l5-5'], ['roads', 'Проеханные дороги', 'M7 3L4 17M13 3l3 14M10 4v2.500M10 9v2.500M10 14v2.500'], ['cities', 'Города', 'M3 17V9h5v8M8 17V4h5v13M13 17v-6h4v6M2 17h16'], ['modCities', 'Города ProMods и новых DLC', 'M3 17V9h5v8M8 17V7h4M2 17h16M15 4v6M12 7h6'], ['land', 'Берега и границы', 'M3 7c2-2 3.500-2 5 0s3.500 2 5 0 3-2 4-1M3 13c2-2 3.500-2 5 0s3.500 2 5 0 3-2 4-1'], ['grid', 'Координаты на сетке', 'M3 7.500h14M3 12.500h14M7.500 3v14M12.500 3v14'], ['compass', 'Компас', 'M10 17.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM10 5.500l2.200 4.500L10 14.500 7.800 10z']]]
 ];
 const drawing = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
 const setLayer = act(async (k, v) => { MapLayers[k] = v; if (S.view && S.view.map) { S.view.map.dirty = true; S.view.map.paintLayers(); } await rpc('ui.set', { layers: MapLayers }); });
@@ -290,7 +290,11 @@ class MapView {
     g.clearRect(0, 0, w, hh);
     this.backdrop(g, w, hh);
     this.grid(g, w, hh);
+    const world = World.status === 'ready' && MapLayers.world;
+    if (world) this.gameRoads(g, w, hh, dpr);
     if (S.roads && MapLayers.roads) this.world(() => {
+      // Over the roads of the game the driven ones are only a thin trace.
+      if (world) { const tail = new Path2D(); S.roads.tail(tail); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#8b9bad'; g.lineWidth = 1.6 / this.scale; g.stroke(S.roads.path); g.stroke(tail); return; }
       const far = this.scale < .05, wide = Math.max(9, (far ? 2 : 4) / this.scale), tail = new Path2D(), paint = (color, width) => { g.strokeStyle = color; g.lineWidth = width; g.stroke(S.roads.path); g.stroke(tail); };
       S.roads.tail(tail); g.lineCap = g.lineJoin = 'round';
       if (far) paint('#7d8d9e', wide); else { paint('#3d4955', wide + 3 / this.scale); paint('#222b35', wide); }
@@ -298,6 +302,23 @@ class MapView {
     this.names(g, w, hh);
     this.draw(this);
     if (this.compass && MapLayers.compass) this.rose(g, w);
+  }
+  // The picture is larger than the view, so following the car mostly moves it. While zooming the old one is stretched.
+  gameRoads(g, w, hh, dpr) {
+    const L = this.layer ||= { canvas: document.createElement('canvas') }, pad = 1.35, lw = Math.ceil(w * pad), lh = Math.ceil(hh * pad);
+    const inside = L.scale && Math.abs(this.cx - L.cx) * this.scale + w / 2 <= L.w * this.scale / L.scale / 2 && Math.abs(this.cz - L.cz) * this.scale + hh / 2 <= L.h * this.scale / L.scale / 2;
+    const zooming = this.anim && L.scale && this.scale / L.scale < 2.5 && this.scale / L.scale > .4;
+    if (!(L.version === World.version && inside && L.w === lw && L.h === lh && L.scale === this.scale) && !zooming) {
+      const c = L.canvas, k = L.k = Math.min(dpr, 2);
+      if (c.width !== Math.round(lw * k) || c.height !== Math.round(lh * k)) { c.width = Math.round(lw * k); c.height = Math.round(lh * k); }
+      Object.assign(L, { cx: this.cx, cz: this.cz, scale: this.scale, w: lw, h: lh, version: World.version });
+      const q = c.getContext('2d'), hx = lw / 2 / this.scale, hz = lh / 2 / this.scale;
+      q.setTransform(k, 0, 0, k, 0, 0); q.clearRect(0, 0, lw, lh);
+      q.translate(lw / 2, lh / 2); q.scale(this.scale, this.scale); q.translate(-this.cx, -this.cz);
+      World.paint(q, this.scale, this.cx - hx, this.cz - hz, this.cx + hx, this.cz + hz);
+    }
+    const f = this.scale / L.scale, [x, y] = this.toScreen(L.cx, L.cz);
+    g.drawImage(L.canvas, x - L.w * f / 2, y - L.h * f / 2, L.w * f, L.h * f);
   }
   backdrop(g, w, hh) {
     g.fillStyle = '#141b22'; g.fillRect(0, 0, w, hh);

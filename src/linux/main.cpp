@@ -150,7 +150,7 @@ int main(int argc, char** argv) {
         const std::string a = argv[i];
         if (a == "--demo") opt.demo = true;
         else if (a == "--no-browser") opt.browser = false;           // prints the address instead
-        else if (a == "--selftest" && i + 1 < argc) { opt.demo = true; opt.selftest = argv[++i]; }
+        else if (a == "--selftest" && i + 1 < argc) { opt.selftest = argv[++i]; opt.demo = opt.selftest != "world"; }
         else if (a == "--connect" && i + 1 < argc) opt.connect = argv[++i];
         else if (a == "--data" && i + 1 < argc) opt.data = fs::absolute(argv[++i]);
         else if (a == "--wait" && i + 1 < argc) { const pid_t old = std::atoi(argv[++i]); for (int k = 0; k < 150 && old > 0 && !kill(old, 0); ++k) usleep(100000); }

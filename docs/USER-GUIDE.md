@@ -67,6 +67,7 @@ In the "Map" section the arrow keys, + and − work too.
 | Layer | Source |
 |---|---|
 | Cities | Positions taken in the game: base map, older DLC, ProMods. Cities of new DLC may be missing |
+| Game roads | Read from the files of the game and its DLC once the game folder is set |
 | Driven roads | Recorded by the program while the driver drives |
 | Coasts and borders | Real geography in the projection of the game. It is hundreds of metres off, so the layer fades out close up |
 
@@ -76,7 +77,7 @@ In the "Map" section the arrow keys, + and − work too.
 - The compass shows the azimuth of the driver. Name and colour of the driver are set below the search. 
 - The button in the top left corner opens the layers: every kind of marker, tracks, lines and their names, roads, cities, coasts and more. The same panel is on the maps of "Race" and "Engineer".
   Coasts and borders are real and match the game approximately.
-- "Guide the driver" shows an arrow and the distance on the HUD. When the way along driven roads is known, the arrow follows it and the map draws it;
+- "Guide the driver" shows an arrow and the distance on the HUD. When a way along the roads is known, the arrow follows it and the map draws it;
   if the driver leaves it, a new one is found. Otherwise the arrow points straight at the place. It disappears 30 m before the point and during a run.
 - The search also takes coordinates, `x; z`. "Copy coordinates" copies those of the selected place.
 - "Ruler" measures the distance along points.

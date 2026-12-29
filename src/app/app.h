@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include "demo.h"
+#include "game_graph.h"
 #include "garage.h"
 #include "hud.h"
 #include "link.h"
@@ -67,7 +68,11 @@ private:
     Json zonesNow() const;
     void demoLoadsMods();
     void setTarget(std::optional<Vec2> at, const std::string& name);
-    const RoadGraph& graph();                                           // of the roads known now
+    const RoadGraph& graph();                                           // of the driven roads known now
+    std::vector<RouteLeg> route(const std::vector<Vec2>& points, bool closed);          // on the roads of the game, otherwise on driven ones
+    void startWorld();                                                  // reads the roads of the game unless this is done
+    Json worldState() const;
+    GameWorld world_;
     void findGuide();                                                   // the way from the car to the target
     void guideStep(double seconds);
     void applyTrack(const Track& t);                                    // a saved track reaches race control

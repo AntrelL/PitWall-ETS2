@@ -470,16 +470,16 @@ uint64_t cityHash64(const std::string& str) {
         const uint64_t wf = a + z, ws = b + rot(a, 31) + c;
         return mix(mix((vf + ws) * k2 + (wf + vs) * k0) * k0 + vs) * k2;
     }
-    uint64_t x = q(s), y = q(s + n - 16) ^ k1, z = q(s + n - 56) ^ k0;
-    Pair v = weak32(s + n - 64, n, y), w = weak32(s + n - 32, n * k1, k0);
-    z += mix(v.second) * k1; x = rot(z + x, 39) * k1; y = rot(y, 33) * k1;
+    uint64_t x = q(s + n - 40), y = q(s + n - 16) + q(s + n - 56), z = hash16(q(s + n - 48) + n, q(s + n - 24));
+    Pair v = weak32(s + n - 64, n, z), w = weak32(s + n - 32, y + k1, x);
+    x = x * k1 + q(s);
     n = (n - 1) & ~size_t(63);
     do {
-        x = rot(x + y + v.first + q(s + 16), 37) * k1;
+        x = rot(x + y + v.first + q(s + 8), 37) * k1;
         y = rot(y + v.second + q(s + 48), 42) * k1;
-        x ^= w.second; y ^= v.first; z = rot(z ^ w.first, 33);
+        x ^= w.second; y += v.first + q(s + 40); z = rot(z + w.first, 33) * k1;
         v = weak32(s, v.second * k1, x + w.first);
-        w = weak32(s + 32, z + w.second, y);
+        w = weak32(s + 32, z + w.second, y + q(s + 16));
         std::swap(z, x);
         s += 64; n -= 64;
     } while (n);

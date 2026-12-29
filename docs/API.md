@@ -66,6 +66,8 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `window.fullscreen` / `window.close` | — | `true` or `false` |
 | `window.list` | — | `windows`, `monitors` |
 | `demo.set` | `on` | the new state |
+| `map.tiles` | `tiles`: `[[x,z],...]`, up to 64 | `tiles`: `[[x,z,base64],...]`, int16 records of 9 numbers, see `GameGraph::packTile` |
+| `map.overview` | — | `data`: base64, int16 `ax,az,bx,bz` in units of 4 m |
 | `roads.clear` | — | `true` |
 | `roads.route` | `points`: `[[x,z],...]`, `closed` | `legs`: `path`, `length`, `onRoad` for every piece between two points |
 | `file.save` / `file.open` | `name`, `text` / — | `true` / text |
@@ -79,6 +81,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 - `race`: `type` (`phase`, `gate`, `lap`, `finish`, `warning`, `info`, `pit`) and `text`.
 - `radio`: a message of `radio.send` from another side with `from`. `ptt`: `down`, or `learned` and `name` after `ui.learn`.
 - `lang`: the language was changed.
+- `world`: `status` (`none`, `reading`, `ready`, `failed`), `roads`, `tile`: roads of the game; also in `state`.
 - `guide`: `path`, the way to the chosen point along known roads; empty when it is unknown. `live.target.left` is the distance along it.
 - `runs`: the full list after a new run, `added` is its id.
 - `sync`: what another window has changed, `from` is its id. `reload`, `roadsCleared`: another library, erased map.

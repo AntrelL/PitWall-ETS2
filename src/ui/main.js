@@ -71,7 +71,7 @@ async function selectTrack(id) {
   if (S.view && S.view.trackChanged) S.view.trackChanged();
 }
 const clockFormat = () => { Panels.format.h12 = !!(S.ui && S.ui.h12); };
-function apply(state) { loadLayers((state.ui || {}).layers); Object.assign(S, state, { hist: [], roads: new Roads(state.roads), live: null, lastRun: null, log: [] }); Draft.track = null; Draft.dirty = false; Draft.undo = []; Draft.redo = []; RunsState.picked.clear(); RunsState.track = ''; clockFormat(); updateTop(); }
+function apply(state) { loadLayers((state.ui || {}).layers); Object.assign(S, state, { hist: [], roads: new Roads(state.roads), live: null, lastRun: null, log: [] }); Draft.track = null; Draft.dirty = false; Draft.undo = []; Draft.redo = []; RunsState.picked.clear(); RunsState.track = ''; World.reset(state.world); clockFormat(); updateTop(); }
 const setDemo = act(async on => { apply(await rpc('demo.set', { on })); go('race'); });
 
 const names = { offline: 'Нет связи с игрой', waiting: 'Игра загружается', paused: 'Пауза', live: 'На связи', wrongVersion: 'Обновите плагин' };

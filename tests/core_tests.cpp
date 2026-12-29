@@ -1,3 +1,4 @@
+#include "game_graph.h"
 #include <cstdio>
 #include <cstring>
 #include <random>
@@ -7,6 +8,7 @@
 #include "setups.h"
 #include "team.h"
 #include "saves.h"
+#include "save_cipher.h"
 #include "sii.h"
 #include "store.h"
 
@@ -350,6 +352,23 @@ static void saves(const fs::path& dir) {
     int backups = 0; for (const auto& f : fs::directory_iterator(save)) backups += pathUtf8(f.path()).ends_with(".bak");
     CHECK(backups == 1);
     bool threw = false; try { applySave(dir, "../..", 1, 1); } catch (const std::exception&) { threw = true; } CHECK(threw);
+    // Game 1.62 encrypts text saves too. The sample was made with OpenSSL; the cipher itself is checked with FIPS-197, C.3.
+    const auto bytes = [](const std::string& hex) { std::string o; for (size_t i = 0; i < hex.size(); i += 2) o += char(std::stoi(hex.substr(i, 2), nullptr, 16)); return o; };
+    CHECK(aesDecryptCbc(bytes("8ea2b7ca516745bfeafc49904b496089"), bytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"), std::string(16, '\0')) == bytes("00112233445566778899aabbccddeeff"));
+    const std::string wrapped = bytes(
+        "5363734300000000000000000000000000000000000000000000000000000000000000000102030405060708090a0b0c0d0e0f106a000000e08d23cf"
+        "6fd01db71e0d28c661c8335f1046367e057955451e555a02f09b42016411b798290f383db5beb2901fa82c5a346669eae9176b1e1dfd6c04b9b60286"
+        "6ea1329ea9d445cc82be0d931c8c7ea38670fe66815f656b14b41d5d56d3bea281fa82dee5ff7b9deb366a211cb444c7");
+    const auto open = unwrapSave(wrapped);
+    CHECK(open && isTextSave(*open) && saveValue(*open, "money_account") == 1500);
+    for (size_t i = 0; i < wrapped.size(); ++i) { const auto cut = unwrapSave(wrapped.substr(0, i)); CHECK(!cut || (cut == open && i + 16 == wrapped.size())); if (i < 4 || i >= 52) { std::string bad = wrapped; bad[i] = char(bad[i] ^ 0x15); CHECK(unwrapSave(bad) != open); } }
+    const fs::path coded = dir / "profiles" / "42" / "save" / "7";
+    writeFileAtomic(coded / "game.sii", wrapped); writeFileAtomic(coded / "info.sii", wrapped);
+    applySave(dir, "profiles/42/save/7", 777, std::nullopt);
+    CHECK(saveValue(*readFile(coded / "game.sii"), "money_account") == 777 && saveValue(*readFile(coded / "game.sii"), "experience_points") == 10);
+    int whole = 0; for (const auto& f : fs::directory_iterator(coded)) whole += pathUtf8(f.path()).ends_with(".bak") && readFile(f.path()) == wrapped;
+    CHECK(whole == 1);
+    for (const auto& p : listProfiles(dir)) if (p.at("name") == "B") CHECK(p.at("saves").at(0).at("money") == 777 && p.at("saves").at(0).at("text") == true);
     const auto cfg = setConfigVars("uset g_console \"0\"\r\nuset r_x \"1\"", {{"g_console", "1"}, {"g_save_format", "2"}});
     CHECK(cfg == "uset g_console \"1\"\r\nuset r_x \"1\"\r\nuset g_save_format \"2\"\r\n");
 }
@@ -357,6 +376,8 @@ static void saves(const fs::path& dir) {
 // ---- mods ----
 static void archives(const fs::path& dir) {
     CHECK(cityHash64("") == 0x9ae16a3b2f90404fULL);
+    // Paths longer than 64 characters take another branch; the number is the one base.scs of the game has for this file.
+    CHECK(cityHash64("prefab2/fork_temp/un/un_fork_0-1_merge_0-1_curved_11m_round_50m.ppd") == 0x5946225b46b6943dULL);
     // Fixed deflate block, "hello hello hello hello\n"; and a damaged copy.
     const std::string z("\x78\x9c\xcb\x48\xcd\xc9\xc9\x57\xc8\x40\x27\xb9\x00\x70\xbe\x08\xbb", 17);
     CHECK(inflateZlib(z, 100) == "hello hello hello hello\n");
@@ -487,12 +508,55 @@ static int showGarage(const char* folder) {
     for (const auto& u : g.unreadable()) std::printf("unreadable: %s\n", u.c_str());
     return 0;
 }
+// ---- roads of the game ----
+static void gameRoads(const fs::path& dir) {
+    CHECK(scsToken("a") == 11 && scsToken("1") == 2 && scsToken("ab") == 11 + 12 * 38);
+    // A sector with one road between two nodes, as the game writes it.
+    std::string d;
+    const auto u8 = [&](int v) { d += char(v); };
+    const auto u32 = [&](uint32_t v) { d.append(reinterpret_cast<const char*>(&v), 4); };
+    const auto u64 = [&](uint64_t v) { d.append(reinterpret_cast<const char*>(&v), 8); };
+    const auto f32 = [&](float v) { d.append(reinterpret_cast<const char*>(&v), 4); };
+    u32(907); d.append(12, '\0'); u32(1);
+    u32(3); d.append(0x30, '\0'); d.append(6, '\0'); u8(2); d.append(2, '\0'); u64(scsToken("look")); d.append(0xB4, '\0'); u64(71); u64(72); u32(0);
+    u32(2);
+    for (const int i : {0, 1}) { u64(uint64_t(71 + i)); u32(uint32_t(i * 100 * 256)); u32(256); u32(uint32_t(-50 * 256)); f32(1); f32(0); f32(0); f32(0); d.append(20, '\0'); }
+    u32(0);
+    const auto s = MapSector::parse(d);
+    CHECK(s && s->roads.size() == 1 && s->nodes.size() == 2); if (!s) return;
+    CHECK(s->roads[0].a == 71 && s->roads[0].b == 72 && s->roads[0].guard == 2 && !s->roads[0].hidden && s->roads[0].look == scsToken("look"));
+    NEAR(s->nodes[1].x, 100, 1e-6); NEAR(s->nodes[1].z, -50, 1e-6); NEAR(s->nodes[1].heading, 0, 1e-9);
+    for (size_t n = 0; n < d.size(); ++n) CHECK(!MapSector::parse(d.substr(0, n)));                   // cut anywhere
+    CHECK(!MapSector::parse(d + "x"));
+    for (size_t i = 0; i < d.size(); ++i) { std::string bad = d; bad[i] = char(bad[i] ^ 0xA5); MapSector::parse(bad); PrefabPlan::parse(bad); }      // must not crash
+
+    // A one-way ring 0-1-2-3 of 1 km sides, and a bridge over its first side that is not connected to it.
+    GameRoads g;
+    g.nodes = {{0, 0, 0}, {1000, 0, 0}, {1000, 0, 1000}, {0, 0, 1000}, {500, 9, -300}, {500, 9, 300}};
+    const auto add = [&](uint32_t a, uint32_t b, uint8_t flags) { const float x = g.nodes[b].x - g.nodes[a].x, z = g.nodes[b].z - g.nodes[a].z; g.roads.push_back({a, b, x, z, x, z, 9, flags}); };
+    add(0, 1, GameRoads::kForward); add(1, 2, GameRoads::kForward); add(3, 2, GameRoads::kBack); add(3, 0, GameRoads::kForward);
+    add(4, 5, GameRoads::kForward | GameRoads::kBack);
+    const auto packed = unpackRoads(packRoads(g));
+    CHECK(packed && packed->roads.size() == 5 && packed->nodes.size() == 6 && packed->roads[2].flags == GameRoads::kBack && packRoads(*packed) == packRoads(g));
+    CHECK(!unpackRoads("") && !unpackRoads(packRoads(g) + "x") && !unpackRoads(packRoads(g).substr(0, 60)));
+    const GameGraph q(g);
+    RouteLeg l = q.leg({200, 3}, {800, -3}); CHECK(l.onRoad); NEAR(l.length, 600, 1);
+    l = q.leg({0, 200}, {200, 0}); CHECK(l.onRoad); NEAR(l.length, 400, 1);                              // with the traffic
+    l = q.leg({900, 0}, {100, 0}); CHECK(l.onRoad); NEAR(l.length, 800, 1);                              // against it: 4 x 800 is less than 3200 + 200 round the ring
+    l = q.leg({950, 0}, {0, 50}); CHECK(l.onRoad); NEAR(l.length, 3000, 1);                              // here the ring is better
+    CHECK(!q.leg({500, 250}, {800, 0}).onRoad);                                                         // from the bridge nothing leads down
+    CHECK(!q.leg({500, -5000}, {800, 0}).onRoad);
+    CHECK(q.tile(0, 0).size() == 5 && q.packTile(0, 0).size() == 5 * 18 && q.packTile(9, 9).empty() && !q.packOverview().empty());
+
+    GameWorld w; w.start(dir, dir / "cache.bin"); CHECK(w.status() == GameWorld::Status::None);         // no game there
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
-    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); accuracy();
+    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); accuracy(); gameRoads(dir / "a");
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

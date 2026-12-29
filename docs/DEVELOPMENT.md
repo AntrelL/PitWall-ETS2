@@ -22,6 +22,7 @@ The compiler is llvm-mingw (clang), for Linux Zig; the build is CMake and Ninja.
 | `link-tests` | `build.bat` | Encrypted channel: keys, rubbish, large messages, a lost connection |
 | `plugin-tests` | `build.bat` | Loads the DLL like the game and compares the shared memory |
 | Translations | `python scripts\check_lang.py` | Whether every text exists in English |
+| Real map | `PitWall-ETS2.exe --selftest world --data <dir>` | Needs the game: `gamePath` in `<dir>/config.json`. Screenshots in `<dir>/shots` |
 | End to end | `scripts\selftest.ps1` | Starts the program with demo data and walks through every screen, 1 to 1.5 minutes |
 | Update | `scripts\test-update.ps1` | A copy named 0.0.1 updates itself from GitHub |
 

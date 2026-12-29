@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Map: all roads of the game with its DLC, read from the game files. Routes and guiding use them, also where nobody has driven yet.
+- Money and level: text saves that game 1.62 encrypts can be changed.
+- Garage: files with long paths inside game and mod archives are found.
+
 ## 0.10.0 — 2026-12-29
 
 - Tracks: "By points" finds the route along driven roads through the places you click. Points can be dragged, added in the middle and removed.

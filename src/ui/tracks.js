@@ -53,7 +53,7 @@ function TracksView() {
     const r = Math.max(12, 18 / map.scale), t = Draft.track;
     const path = t.circuit && t.path.length > 2 ? [...t.path, t.path[0]] : t.path;
     const n = nearest(path, p.x, p.z);
-    return n && n.off < r ? n : S.roads ? S.roads.near(p.x, p.z, r) : null;
+    return n && n.off < r ? n : World.near(p.x, p.z, r) || (S.roads ? S.roads.near(p.x, p.z, r) : null);
   }
   // The place of a new gate follows the route; without a route it goes last (before the finish of a sprint).
   function insertAt(t, g) {

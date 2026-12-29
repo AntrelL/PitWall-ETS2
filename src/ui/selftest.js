@@ -29,6 +29,17 @@ async function selftest(part) {
       await off(); s = await lib(s => !s.link.remote); check('deleted on both sides', s.tracks.length === 2 && s.runs.length === 5, [s.tracks.length, s.runs.length]);
       return await finish();
     }
+    if (kind === 'world') {
+      // Not a part of the usual run: needs the game and "gamePath" in <data>/config.json.
+      const first = S.world.status; check('roads of the game', await until(() => S.world.status === 'ready', 40000), [first, S.world]);
+      go('map'); await sleep(400); const m = S.view.map, idle = () => until(() => !World.wanted.size && World.blocks && !m.dirty && performance.now() - quiet > 400, 8000); let quiet = performance.now(), seen = -1; const watch = setInterval(() => { if (World.version !== seen) { seen = World.version; quiet = performance.now(); } }, 30);
+      const cost = () => { const t = performance.now(); m.layer.scale = 0; m.anim = null; m.render(); return Math.round(performance.now() - t); }, look = async (name, x, z, scale) => { m.setFollow(false); m.anim = null; m.cx = x; m.cz = z; m.scale = scale; m.dirty = true; quiet = performance.now(); await sleep(150); await idle(); const first = cost(), t = performance.now(); m.cx += 20; m.render(); check('painted ' + name, first < 1500, { firstMs: first, movedMs: Math.round(performance.now() - t), tiles: World.tiles.size }); await shot('world-' + name); };
+      m.fit(EUROPE); await look('europe', m.cx, m.cz, m.scale); await look('alps', -14000, 20000, .03); await look('bern', -13600, 19900, .11); await look('town', -13600, 19900, .35); await look('streets', -13830, 19890, 1.6);
+      const n = World.near(-13830, 19880, 60); check('line snaps to a road', n && n.off < 60, n);
+      const way = await rpc('roads.route', { points: [[-13806, 19855], [-13857, 19905]] }); check('way through the network', way.legs[0].onRoad, way.legs[0].length);
+      go('settings'); await sleep(400); check('settings overflow', !overflow().length, overflow()); await shot('world-settings'); clearInterval(watch);
+      return await finish();
+    }
     check('live', await until(() => S.live && S.live.connection === 'live' && (kind !== 'link' && kind !== 'radio' || S.demo), kind === 'link' || kind === 'radio' ? 15000 : 5000));
     check('demo seeded', S.tracks.length === 2 && S.runs.length === 6);
     const byName = n => S.tracks.find(t => t.name === n), ring = byName('Демо-кольцо');
@@ -240,7 +251,7 @@ async function selftest(part) {
       const moved = (await rpc('state')).markers[1], want = 60 / v.map.scale; check('selected marker is dragged', Math.abs(moved.x - pit.x - want) < want * .1 && moved.id === 'b', [pit, moved, want]);
       // The panel of layers: a hidden kind of markers is neither drawn nor clicked, the choice is stored, a new marker shows its layer again.
       $('.layerbtn').click(); const tile = n => [...document.querySelectorAll('.layerpanel button')].find(b => b.textContent === L(n)); await sleep(100); await shot('layers');
-      check('layer panel', document.querySelectorAll('.layerpanel button').length === 15 && $('.layerbtn').getAttribute('aria-expanded') === 'true' && !overflow().length, overflow());
+      check('layer panel', document.querySelectorAll('.layerpanel button').length === 16 && $('.layerbtn').getAttribute('aria-expanded') === 'true' && !overflow().length, overflow());
       tile('Питы').click(); await sleep(200); const kept1 = (await rpc('state')).ui.layers; check('markers of one kind hidden', !markShown({ kind: 'pit' }) && markShown({ kind: 'fuel' }) && tile('Питы').getAttribute('aria-pressed') === 'false' && kept1.pit === false && kept1.fuel === true, kept1);
       loadLayers({ marks: false, roads: false }); check('layers of older versions', !MapLayers.pit && !MapLayers.plain && !MapLayers.roads && MapLayers.gates); loadLayers(kept1);
       tile('Питы').click(); await sleep(200); check('and shown again', markShown({ kind: 'pit' })); $('.layerbtn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); check('Escape closes the panel', $('.layerpanel').classList.contains('hidden'));
