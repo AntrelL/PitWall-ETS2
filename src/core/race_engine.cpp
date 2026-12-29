@@ -71,7 +71,7 @@ void RaceEngine::connectionLost() {
 }
 
 int RaceEngine::crossing(const Gate& g, const MotionSample& a, const MotionSample& b, double& f, double margin, bool* wide) const {
-    const Vec2 dir = headingToDir(g.heading), c{g.x, g.z}, pa{a.x, a.z}, pb{b.x, b.z};
+    const Vec2 dir = headingToDir(g.heading), c{g.x, g.z}, pa = Vec2{a.x, a.z} + headingToDir(a.heading) * axle_, pb = Vec2{b.x, b.z} + headingToDir(b.heading) * axle_;
     const double sa = dot(pa - c, dir), sb = dot(pb - c, dir);
     if ((sa < 0) == (sb < 0)) return 0;
     f = sa / (sa - sb);
@@ -80,6 +80,10 @@ int RaceEngine::crossing(const Gate& g, const MotionSample& a, const MotionSampl
     if (wide) *wide = aside > g.width / 2;
     // Bridges and tunnels: a line on another level must not trigger.
     if (g.hasHeight && std::abs(a.y + (b.y - a.y) * f - g.y) > kGateHeight) return 0;
+    // The share of the way becomes the share of the time: under braking the first half of the way takes less than half of the time.
+    // Only when the speeds agree with the way; otherwise (a crash, a slide) the straight line is the safer guess.
+    const double v0 = std::abs(a.speed), v1 = std::abs(b.speed), way = length(pb - pa), told = (v0 + v1) / 2 * (b.t - a.t);
+    if (v0 + v1 > 1 && std::abs(told - way) < 0.1 * way) f = (v0 + v1) * f / (v0 + std::sqrt(v0 * v0 + (v1 * v1 - v0 * v0) * f));
     return sa < 0 ? 1 : -1;
 }
 
@@ -91,6 +95,7 @@ void RaceEngine::feed(const MotionSample& s) {
         // Quick travel, towing, or a loaded save. 120 m/s is far above any modded car.
         if (jump > 15 + 120 * dt) continuous = false;
     }
+    if (continuous) timing_.add(last_, s);
     if (!continuous && haveLast_ && phase_ == Phase::Running) finish(false, "Телепортация или перезагрузка игры");
     if (track_ && phase_ != Phase::NoTrack && phase_ != Phase::Running) feedStart(s, continuous);
     else if (phase_ == Phase::Running && continuous) feedRunning(s);
@@ -254,6 +259,12 @@ void RaceEngine::feedRunning(const MotionSample& s) {
         const double v = last_.speed + (s.speed - last_.speed) * h.f;
         if (h.wide) {                                  // off the road or in the oncoming lane: the clock goes on
             const std::string text = "Линия «" + track_->gates[h.gate].name + "» пройдена в стороне от дороги, время засчитано";
+            run_.notes.push_back(text);
+            emit("warning", text);
+        }
+        if (s.t - last_.t > kGap) {                    // the line lies in a hole of the telemetry: say so instead of pretending
+            char b[32]; std::snprintf(b, sizeof b, "%.2f", s.t - last_.t);
+            const std::string text = "Линия «" + track_->gates[h.gate].name + "»: телеметрия прерывалась на " + b + " с, время приблизительное";
             run_.notes.push_back(text);
             emit("warning", text);
         }

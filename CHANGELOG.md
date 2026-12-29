@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.1 — 2026-12-29
+
+- Timing: the front axle crosses the lines, so cars of different length are timed alike.
+- Timing: braking and acceleration between two frames are taken into account, the error of the calculation is below 0.01 ms.
+- Timing: a note in the run when telemetry was interrupted on a line; the settings show the accuracy measured in the game.
+- Radio: prompts are spoken in English when the system has no Russian voice, instead of Russian text read by an English one; the radio page says so.
+- Radio: bursts of noise no longer overload the loudspeaker.
+- Map: a selected marker, for example the pits, can be dragged to another place.
+- The plugin has a new data format. PitWall replaces it by itself when the game is closed.
+
 ## 0.9.0 — 2026-12-29
 
 - Linux: `PitWall-ETS2-linux`, one file for any x86-64 distribution, for the game run by Proton or Wine. The interface opens in a window of the

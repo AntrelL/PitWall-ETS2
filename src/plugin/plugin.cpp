@@ -139,6 +139,7 @@ SCSAPI_VOID onConfiguration(const scs_event_t, const void* const info, const scs
             if (g_now.gearCount <= a->index) g_now.gearCount = a->index + 1;
         }
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_radius, SCS_VALUE_TYPE_float))   g_now.wheels[a->index].radius = a->value.value_float.value;
+        else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_position, SCS_VALUE_TYPE_fvector)) g_now.wheels[a->index].ahead = -a->value.value_fvector.z;
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_powered, SCS_VALUE_TYPE_bool))   g_now.wheels[a->index].powered = a->value.value_bool.value;
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_steerable, SCS_VALUE_TYPE_bool)) g_now.wheels[a->index].steerable = a->value.value_bool.value;
     }

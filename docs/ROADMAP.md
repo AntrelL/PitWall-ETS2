@@ -3,23 +3,25 @@
 ## Next
 
 1. Linux on the driver's computer: check with the real game — [LINUX.md](LINUX.md#checked).
-2. Extra screens: a phone as a dashboard — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
-3. Pit stop: repair and setups only there, recovery — [plan](PLANS.md#pit-stop).
-4. Weather forecast and rain map — [plan](PLANS.md#weather).
-5. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
-6. Everything in the list "To check in the real game" below.
-7. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
-8. Connection over Steam — [STEAM.md](STEAM.md).
-9. Archives with a `.scs` inside: add a mod straight from them.
-10. Tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
-11. Texts in the code: English instead of Russian, with Russian in the dictionary.
-12. Several drivers at once — [plan](PLANS.md#several-drivers).
+2. Routes by points, like a navigator — [plan](PLANS.md#routes-by-points).
+3. Extra screens: a phone as a dashboard — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
+4. Pit stop: repair and setups only there, recovery — [plan](PLANS.md#pit-stop).
+5. Weather forecast and rain map — [plan](PLANS.md#weather).
+6. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
+7. Everything in the list "To check in the real game" below.
+8. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
+9. Connection over Steam — [STEAM.md](STEAM.md).
+10. Archives with a `.scs` inside: add a mod straight from them.
+11. Tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
+12. Texts in the code: English instead of Russian, with Russian in the dictionary.
+13. Several drivers at once — [plan](PLANS.md#several-drivers).
 
 ## To check in the real game 1.50.4.1
 
 The game is not on the development computer yet, so this was only simulated:
 
 - [ ] The plugin loads, `game.log.txt` shows no missing channels
+- [ ] Settings → "Game": timing accuracy after a minute of steady driving is below 1 ms; if not, position and clock are out of step
 - [ ] Position and heading of the car match the map, the HUD arrows point right
 - [ ] Reference point of the car: the box may have to move to the front bumper
 - [ ] The HUD is visible over the game in a borderless window

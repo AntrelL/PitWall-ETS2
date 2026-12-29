@@ -132,19 +132,27 @@ function SettingsView() {
   const second = h('select', { 'aria-label': 'Раздел на втором мониторе', style: 'width:180px' }, shownViews().map(k => h('option', { value: k, selected: k === 'board' }, Views[k][0])));
   const loadScreens = () => rpc('window.list').then(x => { screens = x; render(); }, () => {});
   const set = f => act(async () => { S.game = await f(); render(); });
+  const timing = h('p.dim');
+  const measure = () => rpc('game.timing').then(t => {
+    const bad = t.frames >= 300 && t.errorMs > 2, n = (v, k) => v.toFixed(k).replace('.', Lang.en ? '.' : ',');
+    timing.className = bad ? 'yellow' : 'dim';
+    const e = n(Math.max(t.errorMs, .1), 1), f = n(t.frameMs, 1);
+    setText(timing, t.frames < 300 ? 'Точность хронометража измеряется, пока машина едет ровно быстрее 40 км/ч.' : bad ? `Точность хронометража: ±${e} мс, кадр ${f} мс. Игра отдаёт положение и время вразнобой.` : `Точность хронометража: ±${e} мс, кадр ${f} мс.`);
+  }, () => {});
+  const timer = S.link.remote ? 0 : setInterval(measure, 2000); if (timer) measure();
   function render() {
     const g = S.game, path = h('input', { value: g.path || '', placeholder: 'Папка, в которой лежит bin\\win_x64\\eurotrucks2.exe' });
     const save = p => rpc('game.setPath', { path: p });
     const status = { noGame: 'Сначала укажите папку игры.', missing: 'Плагин не установлен.', outdated: 'В игре стоит другая версия плагина, её нужно обновить.', installed: 'Плагин установлен.' }[g.plugin];
     fill(body, !S.link.remote && h('div.card', {}, h('h2', {}, 'Игра'), h('div.row', {}, path, h('button', { onclick: set(() => save(path.value.trim())) }, 'Применить'), h('button', { onclick: act(async () => { const p = await rpc('game.browse'); if (p) { S.game = await save(p); render(); } }) }, 'Обзор'), h('button', { onclick: act(async () => { const p = await rpc('game.detect'); if (!p) throw new Error('В библиотеках Steam игра не найдена, укажите папку вручную'); S.game = await save(p); render(); }) }, 'Найти')),
       h('div.row.wrap', {}, h('span', { class: g.plugin === 'installed' ? 'green' : 'yellow' }, status), g.plugin !== 'noGame' && g.plugin !== 'installed' && h('button.primary', { onclick: act(async () => { S.game = await rpc('game.installPlugin'); render(); toast('Плагин установлен. Перезапустите игру'); }) }, g.plugin === 'outdated' ? 'Обновить плагин' : 'Установить плагин'), (g.plugin === 'installed' || g.plugin === 'outdated') && h('button', { onclick: set(() => rpc('game.removePlugin')) }, 'Удалить плагин')),
-      h('p.dim', {}, 'При первом запуске игра спросит о сторонних дополнениях SDK. Ответьте «ОК».')),
+      h('p.dim', {}, 'При первом запуске игра спросит о сторонних дополнениях SDK. Ответьте «ОК».'), timing),
       h('div.card', {}, h('h2', {}, 'Кто за этим компьютером'), h('div.row.wrap', {}, [['engineer', 'Инженер'], ['driver', 'Гонщик']].map(([id, n]) => h('button', { 'aria-pressed': String((S.ui.role || 'engineer') === id), onclick: act(async () => { S.ui.role = id; await rpc('ui.set', { role: id }); buildTop(); go(id === 'driver' ? 'driver' : 'settings'); }) }, n))),
         h('p.dim', {}, 'Программа одна и та же. Гонщику остаются только нужные разделы и экран готовности с приглашением и рацией.')),
       linkBlock(),
       h('div.card', {}, h('h2', {}, 'Экраны'), h('p.dim', {}, 'Любой раздел можно открыть в отдельном окне кнопкой в шапке. Программа запомнит, где стояло каждое окно, и откроет их так же.'),
         screens && h('div.monitors', {}, screens.monitors.map((m, i) => h('div.monitor', { style: `aspect-ratio:${m.w}/${m.h}` }, h('b.num', {}, `${m.w} × ${m.h}`), h('span.dim', {}, i ? 'второе окно' : 'главное окно')))),
-        screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Расставить окна'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, 'Сейчас подключён один монитор.'),
+        screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Расставить окна'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, BOOT.os === 'linux' ? 'Откройте раздел в новом окне и перетащите его на нужный монитор.' : 'Сейчас подключён один монитор.'),
         h('label.check', { title: 'Полоски, графики и записи всегда точные' }, h('input', { type: 'checkbox', checked: S.ui.calm !== false, onchange: act(async e => { S.ui.calm = e.target.checked; await rpc('ui.set', { calm: S.ui.calm }); }) }), 'Не давать дрожать процентам педалей и руля')),
       h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Язык'), h('div.row', {}, [['ru', 'Русский'], ['en', 'English']].map(([id, n]) => h('button', { 'aria-pressed': String(Lang.en === (id === 'en')), onclick: act(() => rpc('lang.set', { lang: id })) }, n))))),
       h('div.card', {}, h('h2', {}, 'Обновления'), updateBlock()),
@@ -155,5 +163,5 @@ function SettingsView() {
   render();
   loadScreens();
   rpc('game.state').then(g => { S.game = g; render(); }, () => {});
-  return { el: h('div.page', {}, h('div.masonry', {}, body, !S.link.remote && profileCards())), live() {}, refresh: render, destroy() {} };
+  return { el: h('div.page', {}, h('div.masonry', {}, body, !S.link.remote && profileCards())), live() {}, refresh: render, destroy() { clearInterval(timer); } };
 }

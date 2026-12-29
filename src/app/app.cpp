@@ -377,6 +377,7 @@ void App::tick(double seconds) {
         snapshot_.differentialRatio = float(differential);
         snapshot_.gearCount = uint32_t(std::min<size_t>(ratios.size(), kMaxGears));
         for (uint32_t i = 0; i < snapshot_.gearCount; ++i) snapshot_.gearRatios[i] = float(ratios[i]);
+        engine_.setFrontAxle(frontAxle(snapshot_));
         connection_ = Connection::Live;
         if (fitted_.id.empty()) { fitted_.id = carId(snapshot_.vehicleId); demoLoadsMods(); vehicleChanged(); }
     } else if (!link_.remote()) {
@@ -390,6 +391,7 @@ void App::tick(double seconds) {
             Fitted f{carId(clean(s.vehicleId)), s.rpmLimit, s.differentialRatio, {s.gearRatios, s.gearRatios + std::min(s.gearCount, kMaxGears)}};
             if (f.id != fitted_.id || f.rpmLimit != fitted_.rpmLimit || f.differential != fitted_.differential || f.ratios != fitted_.ratios) { fitted_ = std::move(f); vehicleChanged(); }
         }
+        engine_.setFrontAxle(frontAxle(snapshot_));
         for (const MotionSample& s : samples) feed(s);
         if (connection_ == Connection::Live || connection_ == Connection::Paused) car_ = snapshot_.motion;
     }
@@ -730,6 +732,7 @@ Json App::call(const std::string& method, const Json& p) {
 
     // ---- game installation
     if (method == "game.state") return gameState();
+    if (method == "game.timing") { const auto r = engine_.timing().result(); return {{"frames", r.frames}, {"frameMs", r.frameMs}, {"errorMs", r.errorMs}, {"longestGapMs", r.longestGapMs}}; }
     if (method == "game.browse") { const fs::path f = host_.pickFolder(); return f.empty() ? Json() : Json(pathUtf8(f)); }
     if (method == "game.detect") return pathUtf8(game::locate());
     if (method == "game.setPath") {

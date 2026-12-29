@@ -43,6 +43,7 @@ In the "Map" section the arrow keys, + and − work too.
 
 - The search on the left finds cities, countries, markers and tracks.
 - A click selects a place, the right button places a marker. A marker can be pits, a fuel station, service or a hazard.
+  A selected marker can be dragged to another place.
 - The compass shows the azimuth of the driver. Name and colour of the driver are set below the search. Layers are switched off at the bottom.
 - "Guide the driver" shows an arrow and the straight distance on the HUD. It disappears 30 m before the point and during a run.
 - "Ruler" measures the distance along points.

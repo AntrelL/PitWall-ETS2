@@ -19,7 +19,7 @@ constexpr char     kLinuxFile[]        = "/dev/shm/ets2-pitwall";
 constexpr char     kWineFile[]         = "Z:\\dev\\shm\\ets2-pitwall";
 constexpr char     kPluginSideFile[]   = "ets2-pitwall.shm";
 constexpr uint32_t kProtocolMagic      = 0x4C575450; // "PTWL"
-constexpr uint32_t kProtocolVersion    = 5;
+constexpr uint32_t kProtocolVersion    = 6;
 constexpr uint32_t kRingCapacity       = 4096;       // over a minute at 60 fps
 constexpr uint32_t kMaxWheels          = 14;
 constexpr uint32_t kMaxGears           = 32;
@@ -44,6 +44,7 @@ struct WheelState {
     float   radius;            // m
     float   suspension;        // m
     float   angularVelocity;   // rotations per second
+    float   ahead;             // m, from the reference point of the vehicle towards its nose
     uint8_t onGround, powered, steerable, reserved;
 };
 
@@ -93,6 +94,12 @@ inline float wheelSlip(const WheelState& w, float speed) {
     const float base = a > b ? a : b;
     if (base < 1.5f) return 0;                         // creeping: only noise
     return (a - b) / base;
+}
+// Lines are crossed by the front axle, as with the light beams of a real race. 0 when the game has not told the positions.
+inline float frontAxle(const Snapshot& s) {
+    float best = 0;
+    for (uint32_t i = 0; i < s.wheelCount && i < kMaxWheels; ++i) if (s.wheels[i].ahead > best) best = s.wheels[i].ahead;
+    return best < 10 ? best : 0;
 }
 inline float worstSlip(const Snapshot& s) {
     float worst = 0;

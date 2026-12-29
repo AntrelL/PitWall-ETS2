@@ -50,6 +50,15 @@ const EN = {
   'Браузер не даёт доступ к микрофону': 'The browser does not allow access to the microphone', 'Как в системе': 'System default',
   'На Linux команды в консоль игры пока не отправляются: введите их в игре сами': 'Console commands are not sent on Linux yet: type them in the game', 'На Linux HUD пока нет: пользуйтесь рацией с подсказками': 'There is no HUD on Linux yet: use the radio with prompts',
   'Для выбора файла нужна программа zenity или kdialog': 'Choosing a file needs zenity or kdialog', 'Обновление установлено. Запустите программу ещё раз': 'The update is installed. Start the program again',
+  'Метка перенесена': 'Marker moved', 'Метку можно перетащить мышью.': 'The marker can be dragged with the mouse.',
+  'В системе нет голоса, слышны только сигналы. Поставьте speech-dispatcher и espeak-ng.': 'The system has no voice, only the signals are heard. Install speech-dispatcher and espeak-ng.',
+  'В системе нет голоса, слышны только сигналы. Добавьте его в параметрах Windows: Время и язык → Речь.': 'The system has no voice, only the signals are heard. Add one in the Windows settings: Time & language → Speech.',
+  'Русского голоса в системе нет, поэтому подсказки звучат по-английски.': 'The system has no Russian voice, so the prompts are in English.',
+  // timing
+  'Точность хронометража измеряется, пока машина едет ровно быстрее 40 км/ч.': 'Timing accuracy is measured while the car drives steadily above 40 km/h.',
+  'Точность хронометража: ±{} мс, кадр {} мс.': 'Timing accuracy: ±{} ms, frame {} ms.', 'Точность хронометража: ±{} мс, кадр {} мс. Игра отдаёт положение и время вразнобой.': 'Timing accuracy: ±{} ms, frame {} ms. The game reports position and time out of step.',
+  'Линия «{}»: телеметрия прерывалась на {} с, время приблизительное': 'Line “{}”: telemetry was interrupted for {} s, the time is approximate',
+  'Откройте раздел в новом окне и перетащите его на нужный монитор.': 'Open a section in a new window and drag it to the monitor you want.',
   // radio
   'Рация': 'Radio', 'Частота, МГц': 'Frequency, MHz', 'МГц': 'MHz', 'Ниже на 12,5 кГц': 'Down 12.5 kHz', 'Выше на 12,5 кГц': 'Up 12.5 kHz', 'Каналы': 'Channels', 'Выключена': 'Off', 'Свободно': 'Clear', 'Передача': 'Transmitting', 'Приём': 'Receiving', 'Занято': 'Busy', 'Говорить': 'Push to talk', 'Проверить себя': 'Test',
   'Говорит кто-то один: пока идёт приём, передача занята. Слышат друг друга только на одной частоте.': 'One at a time: while you receive, you cannot transmit. You hear each other only on the same frequency.',

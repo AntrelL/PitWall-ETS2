@@ -1,5 +1,6 @@
 #include <cstdio>
 #include <cstring>
+#include <random>
 #include "demo.h"
 #include "garage.h"
 #include "saves.h"
@@ -55,6 +56,25 @@ static void flyingSprint() {
     NEAR(run.passes[0].segment, 100 / 37.0, 1e-6);
     NEAR(run.passes[1].segment, 150 / 37.0, 1e-6);
     CHECK(run.reaction < 0 && r.e.phase() == Phase::Approach);
+}
+// The time of a crossing against the exact solution: any frame rate, uneven frames, braking and pulling away over a turned line.
+static void exactTimes() {
+    std::mt19937 g{7};
+    const auto random = [&](double a, double b) { return std::uniform_real_distribution<>(a, b)(g); };
+    for (const double fps : {20.0, 60.0, 144.0}) for (const double a : {0.0, -12.0, 8.0}) for (const double v0 : {15.0, 60.0}) for (int k = 0; k < 60; ++k) {
+        Track t = sprint(false); const double axle = random(0, 2), way = a < 0 ? v0 * v0 / -a * .35 : 150;
+        t.gates = {gate("S", 0, 0, 0, 12), gate("F", 0, -way, random(-.08, .08), 12)};
+        RaceEngine e{1}; double total = -1; e.onRun = [&](Run&& r) { total = r.finished && r.valid && r.notes.empty() ? r.total : -2; };
+        e.setTrack(t); e.setFrontAxle(axle); e.arm();
+        const double exact = a == 0 ? way / v0 : (-v0 + std::sqrt(v0 * v0 + 2 * a * way)) / a;
+        for (double T = -random(.3, .35); T < exact + .3; T += random(.7, 1.3) / fps) { MotionSample m{}; m.t = T + 10; m.z = axle - v0 * T - a * T * T / 2; m.speed = float(v0 + a * T); e.feed(m); }
+        NEAR(total, exact, 1e-5);
+    }
+    Rig r(sprint(false)); r.drive(0, -20, 9.9); r.drive(0, -20, .4, .4); r.drive(0, -20, 10);            // a hole over line "1"
+    CHECK(r.runs.size() == 1 && r.runs[0].valid && r.runs[0].notes.size() == 1); if (!r.runs.empty()) NEAR(r.runs[0].total, 12.5, 1e-6);
+    TimingCheck good, bad; MotionSample a{}, b{}; a.speed = b.speed = 50;                                 // positions one step behind the clock now and then
+    for (int i = 1; i < 2000; ++i) { a.t = i / 60.0; b.t = (i + 1) / 60.0; a.x = a.t * 50; b.x = b.t * 50; good.add(a, b); if (i % 7 == 0) b.x = a.x; bad.add(a, b); }
+    CHECK(good.result().frames == 1800 && good.result().errorMs < .01 && bad.result().errorMs > 15); NEAR(good.result().frameMs, 1000 / 60.0, .01);
 }
 static void standingStart() {
     Rig r(sprint(true));
@@ -369,7 +389,7 @@ static int showGarage(const char* folder) {
 int main(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
-    geometry(); flyingSprint(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
+    geometry(); flyingSprint(); exactTimes(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
     archives(dir / "c"); definitions(); garage(dir / "d"); accuracy();
     std::error_code ec; fs::remove_all(dir, ec);

@@ -29,7 +29,13 @@ The clock starts when the car crosses the start line in the right direction.
 - The next line in order also counts when passed beside it, up to 30 m from its edge. The oncoming lane or the roadside does not
   spoil a run, but a note is kept. Other lines react only within their width.
 - If the height of a line is known ("Line at the car"), the difference in height must be below 7 m.
-- The moment of crossing is interpolated between frames, so it is more exact than one frame.
+- The front axle crosses the line, as with the light beams of a real race. The game tells its position for every car, so cars of
+  different length are timed alike. The start place is still measured from the reference point of the car.
+- The moment of crossing is calculated between two frames from the way and both speeds. Compared with the exact solution the error is
+  below 0.01 ms at 20 to 144 frames per second, also under full braking (`exactTimes()` in `tests/core_tests.cpp`).
+- All lines, laps and the finish use the same code and the physics time of the game. Network, screen and sound have no influence.
+- If telemetry was interrupted for more than 0.25 s on a line, the run gets a note that this time is approximate.
+- Settings → "Game" shows the accuracy measured in the game: whether position and clock belong to the same moment (`timing_check.h`).
 - Crossing a line backwards gives a warning and does not spoil the run.
 - A line already passed, for example after turning around, does not count.
 - Reaching the next line without the previous one marks it as missed; the lap and the run are not valid.

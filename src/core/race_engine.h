@@ -4,6 +4,7 @@
 #include <functional>
 #include <random>
 #include "run.h"
+#include "timing_check.h"
 
 namespace pitwall {
 
@@ -39,6 +40,7 @@ public:
     static constexpr double kFalseStartMove = 0.3, kGateHeight = 7, kTraceStep = 0.05;
     // The next line also counts when it is passed beside the road, up to this far from its end.
     static constexpr double kWideMargin = 30;
+    static constexpr double kGap = 0.25;               // s, a longer pause between two frames makes a crossing inexact
     // Farther from the route than the first number is an excursion, closer than the second ends it.
     static constexpr double kOffRoute = 40, kBackOnRoute = 20;
 
@@ -52,6 +54,9 @@ public:
     void setReference(std::optional<Run> run);         // run to compute deltas against
     void setBestSectors(std::vector<double> s) { bestSectors_ = std::move(s); }
     void setVehicle(std::string v) { vehicle_ = std::move(v); }
+    // Metres from the reference point of the car to its front axle, which is what crosses the lines. Fixed during a run.
+    void setFrontAxle(double ahead) { if (phase_ != Phase::Running) axle_ = ahead; }
+    const TimingCheck& timing() const { return timing_; }
     void setSlot(int slot);                            // place on the grid, from 0; not during a run
     void arm();
     void stop();                                       // abort the run or disarm
@@ -89,13 +94,15 @@ private:
     void updateDelta();
     void updateRoute(const MotionSample& s);
     Vec2 routeAt(double distance) const;
-    // Interpolated crossing 0..1 between previous and current sample; +1 forward, -1 backward.
+    // Crossing of the front axle, 0..1 of the time between previous and current sample; +1 forward, -1 backward.
     int crossing(const Gate& g, const MotionSample& a, const MotionSample& b, double& f, double margin = 0, bool* wide = nullptr) const;
 
     std::optional<Track> track_;
     std::optional<Run> reference_;
     std::vector<double> bestSectors_;
     std::string vehicle_;
+    double axle_ = 0;
+    TimingCheck timing_;
     std::mt19937 rng_;
 
     Phase phase_ = Phase::NoTrack;

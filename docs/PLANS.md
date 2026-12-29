@@ -46,12 +46,26 @@ The pit box is entered with the same drawing as the place on the grid: `drawBox(
 - A pit stop is placed on the map and has a radius. The car is in the pit when it stands inside the circle.
 - Repair, refuelling and installing a setup are allowed only there. For a setup the last position of the car counts, because the game
   is closed while installing.
-- The pit box is entered with the same view from above as the start place: `drawBox()` in `race.js` needs only a place and a heading.
 - "Recovery" brings the car back to the pit at any moment. The run then ends as not finished and the log keeps the event.
 - Without a pit stop on the map there are no limits.
 - The SDK only reads, so repair and moving the car need another way. Try in the game, in this order: the developer console (`goto` and
   moving the truck to the free camera), editing the save (`truck_placement`, wear fields) with a quick load, writing the memory.
 - The time in the pit and the list of work go into the run.
+- Work costs money as in the game: repair by the damage taken away, fuel by litres, tuning by parts. It is charged in the game when the way
+  of repairing does so itself, otherwise by PitWall, and goes into the [journal of the team](#team-drivers-their-cars-presets-and-money).
+- Refuelling: the driver only stops in the box and turns the engine off, the engineer does the rest. The amount is ordered beforehand
+  ("40 l" or "for 12 laps", from the measured consumption). The fuel goes in at the speed of a real pump while the car stands.
+  The driver has no interface, so everything is heard: "engine off", "refuelling", litres every ten, "done, go". The engineer sees the
+  bar. Starting the engine stops the pump, as leaving too early would. Try first whether the game's own fuel station can be used at any place.
+- Pits are markers of the map and can be moved (dragging works since 0.9.1).
+- Garages the drivers own in the game appear as bases, read from the save. A list shows or hides each of them, by driver. A base can serve
+  as pits, too.
+
+## Voice pack
+
+The prompts use the voice of the system today. It differs on every computer, may be missing (a Windows without the Russian speech pack, a Linux
+without speech-dispatcher), and cannot be sent through the effects of the radio. Better: phrases made once with a free synthesizer (Piper) or
+recorded by a person, kept in the program and played through the radio like a real engineer. Numbers and corrections are put together from parts.
 
 ## Weather
 
@@ -97,3 +111,16 @@ One place that answers "who drives what, with which setup, and what has it cost"
 - **Money and experience in the game** for each driver separately: today `saves.apply` changes the profile on this computer; the engineer
   should be able to do it for the chosen driver over the link, with the same backup and only while that driver's game is closed.
 - `car.exe` gets the same commands, because setups will mostly be made by Claude.
+
+## Routes by points
+
+The user marks points, the program finds the way along the roads, as a navigator does. Nobody has to draw a line by hand.
+
+- **Road graph.** Two sources behind one interface: the roads already driven (`RoadMap`, available now) and the network from the game files
+  (`base_map.scs`, DLC, map mods; needs the game). Directions, lanes and ferries come only from the second one.
+- **Search.** A* between neighbouring points; the points can be dragged, added in the middle and removed, the way is recalculated at once.
+  "Shortest" and "fastest". Where there is no road the piece is a straight line and is marked as such.
+- **For a track.** Points → way → start and finish → "Split into sectors" (exists already) → manual corrections of the lines.
+- **For guiding.** The same way can be sent to the driver without making a track: the arrow, the distance and the voice ("in 300 m left").
+  The engineer can change it during the drive. Leaving the way recalculates it here, but never in a race, where the route is fixed.
+- Coordinates: a point can also be entered as `x; z`, and copied from any place on the map.

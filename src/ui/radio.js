@@ -101,8 +101,10 @@ const Radio = {
     const filter = (type, frequency, Q = .7, gain = 0) => new BiquadFilterNode(ctx, { type, frequency, Q, gain }), chain = (...n) => { n.reduce((a, b) => (a.connect(b), b)); return n; };
     this.ctx = ctx; this.set = new AudioWorkletNode(ctx, 'pitwall-set', { numberOfInputs: 0, outputChannelCount: [1] }); this.mic = new AudioWorkletNode(ctx, 'pitwall-mic', { outputChannelCount: [1] });
     this.out = new GainNode(ctx, { gain: r.volume * 1.4 }); this.meter = new AnalyserNode(ctx, { fftSize: 2048 });
+    // Straight up to 0.6, then bends towards 1: bursts of noise must not clip.
+    const limit = new WaveShaperNode(ctx, { curve: Float32Array.from({ length: 4097 }, (_, i) => { const v = (i / 2048 - 1), a = Math.abs(v) * 3; return Math.sign(v) * (a < .6 ? a : .6 + .38 * Math.tanh((a - .6) / .38)); }) }), before = new GainNode(ctx, { gain: 1 / 3 });
     // The small loudspeaker: no bass, no treble, a hump in the middle.
-    this.speaker = filter('highpass', 380); chain(this.set, this.speaker, filter('highpass', 300), filter('peaking', 1700, .9, 6), filter('lowpass', 2900), filter('lowpass', 3200), filter('lowpass', 3400), this.out, this.meter, ctx.destination);
+    this.speaker = filter('highpass', 380); chain(this.set, this.speaker, filter('highpass', 300), filter('peaking', 1700, .9, 6), filter('lowpass', 2900), filter('lowpass', 3200), filter('lowpass', 3400), this.out, before, limit, this.meter, ctx.destination);
     const curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.6)), silent = new GainNode(ctx, { gain: 0 });
     this.input = filter('highpass', 280);
     chain(this.input, filter('lowpass', 3300), filter('lowpass', 3300, 1.2), new DynamicsCompressorNode(ctx, { threshold: -34, ratio: 12, knee: 6, attack: .004, release: .16 }), new GainNode(ctx, { gain: 2.4 }), new WaveShaperNode(ctx, { curve }), this.mic, silent, ctx.destination);
@@ -131,7 +133,7 @@ const Radio = {
     if (!this.ctx || this.state === 'tx') return;
     if (this.state === 'rx') { this.tone([[480, .12], [0, .08], [480, .12]]); this.show('busy'); setTimeout(() => { if (this.state === 'busy') this.show(this.from === null ? 'idle' : 'rx'); }, 500); return; }
     if (!this.stream) { toast(this.error || 'Микрофон не найден', { error: true }); return; }
-    speechSynthesis.cancel(); this.talk = uid(); this.mhz = this.next(); this.test = test ? [] : null; this.tone([[1200, .015, .2]]);
+    if (window.speechSynthesis) speechSynthesis.cancel(); this.talk = uid(); this.mhz = this.next(); this.test = test ? [] : null; this.tone([[1200, .015, .2]]);
     this.show('tx'); this.transmit({ type: 'start' }); this.mic.port.postMessage(true);
     this.limit = setTimeout(() => { this.release(); this.tone([[700, .1], [0, .05], [500, .2]]); toast(`Передача остановлена: дольше ${TALK_LIMIT} секунд говорить нельзя`); }, TALK_LIMIT * 1000);
   },
@@ -162,7 +164,7 @@ const Radio = {
     if (!this.ctx || !radioHears(radioSet(), m.mhz) || this.state === 'tx') return;      // who talks does not hear
     if (this.from === null) {
       if (m.type === 'end') return;
-      speechSynthesis.cancel(); this.from = m.talk; this.called = { mhz: m.mhz, at: performance.now() }; this.set.port.postMessage({ open: true, weak: this.weakness() }); this.show('rx');
+      if (window.speechSynthesis) speechSynthesis.cancel(); this.from = m.talk; this.called = { mhz: m.mhz, at: performance.now() }; this.set.port.postMessage({ open: true, weak: this.weakness() }); this.show('rx');
     }
     if (m.talk !== this.from) return;                      // two at once: the first one is heard
     if (m.type === 'voice') { const f = fromMulaw(unpack(m.data)); this.level = Math.max(...f.map(Math.abs)); this.set.port.postMessage({ frame: f, weak: this.weakness() }, [f.buffer]); }
@@ -174,11 +176,16 @@ const Radio = {
   },
   // ---- the engineer's computer voice, only on the driver's side
   get prompting() { const r = radioSet(); return this.here && this.ctx && r.on && r.prompts && !(S.link && S.link.remote); },
+  // Without a Russian voice the prompts are in English: an English voice cannot read Russian.
+  voice(all) {
+    const find = l => all.find(v => v.lang.toLowerCase().startsWith(l)), ru = !Lang.en && find('ru');
+    return ru ? { voice: ru, en: false } : { voice: find('en'), en: true };
+  },
   say(text, urgent = false) {
-    if (!this.prompting || this.state === 'tx' || this.from !== null) return;
+    if (!window.speechSynthesis || !this.prompting || this.state === 'tx' || this.from !== null) return;
     if (urgent) speechSynthesis.cancel(); else if (speechSynthesis.pending) return;
-    const u = new SpeechSynthesisUtterance(L(text)); u.lang = Lang.en ? 'en-GB' : 'ru-RU'; u.volume = clamp(radioSet().volume, 0, 1); u.rate = 1.15;
-    const v = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(Lang.en ? 'en' : 'ru')); if (v) u.voice = v;
+    const { voice, en } = this.voice(speechSynthesis.getVoices()); if (!voice) return;
+    const u = new SpeechSynthesisUtterance(en ? Lang.find(text, 0) : text); u.voice = voice; u.lang = voice.lang; u.volume = clamp(radioSet().volume, 0, 1); u.rate = 1.15;
     this.said = u.text; speechSynthesis.speak(u);
   },
   // Metres to the place on the grid, once for every step, then what to correct.
@@ -227,6 +234,11 @@ function RadioView() {
   Radio.onlearn = d => { learning = false; if (d.learned) save({ key: d.learned, keyName: d.name }); else render(); };
   const range = (name, key) => h('label.r-range', {}, h('span', {}, name), h('input', { type: 'range', min: 0, max: 1, step: .05, value: radioSet()[key], 'aria-label': name, onchange: e => save({ [key]: +e.target.value }) }));
   const tick = (name, key, title) => h('label.check', { title }, h('input', { type: 'checkbox', checked: radioSet()[key], onchange: e => save({ [key]: e.target.checked }) }), name);
+  const noVoice = () => {
+    const all = window.speechSynthesis ? speechSynthesis.getVoices() : [], { voice, en } = Radio.voice(all);
+    return !voice ? h('div.note.warn', {}, BOOT.os === 'linux' ? 'В системе нет голоса, слышны только сигналы. Поставьте speech-dispatcher и espeak-ng.' : 'В системе нет голоса, слышны только сигналы. Добавьте его в параметрах Windows: Время и язык → Речь.')
+      : en && !Lang.en ? h('div.note', {}, 'Русского голоса в системе нет, поэтому подсказки звучат по-английски.') : null;
+  };
   function render() {
     const r = radioSet();
     fill(front, h('div.row.between', {}, state, h('button', { 'aria-pressed': String(r.on), onclick: () => save({ on: !r.on }) }, r.on ? 'Выключить' : 'Включить')),
@@ -239,7 +251,7 @@ function RadioView() {
       h('div.card', {}, h('h2', {}, 'Звук'), h('label.field', {}, 'Микрофон', h('select', { onchange: e => save({ mic: e.target.value }) }, h('option', { value: '' }, BOOT.os === 'linux' ? 'Как в системе' : 'Как в Windows'), mics.map(m => h('option', { value: m.deviceId, selected: m.deviceId === r.mic }, m.label || 'Микрофон')))),
         Radio.error && h('div.note.warn', {}, Radio.error), range('Громкость', 'volume'), range('Помехи', 'noise'),
         tick('Шумоподавитель', 'squelch', 'Без него в паузах слышно шипение эфира'), tick('Связь слабеет вдали от питов', 'distance', 'Считается от ближайшей метки «Питы» на карте: до 800 м чисто, к 6 км едва слышно'), tick('Сигнал в конце передачи', 'roger', 'Собеседник услышит, что вы закончили'), h('div.row', {}, check, h('span.dim', {}, 'Держите и говорите, потом услышите себя, как в рации.'))),
-      !S.link.remote && h('div.card', {}, h('h2', {}, 'Подсказки гонщику'), tick('Голос и сигналы вместо HUD', 'prompts', ''), h('p.dim', {}, 'Метры до места на решётке, огни старта сигналами, круги, предупреждения и сообщения инженера.')),
+      !S.link.remote && h('div.card', {}, h('h2', {}, 'Подсказки гонщику'), tick('Голос и сигналы вместо HUD', 'prompts', ''), h('p.dim', {}, 'Метры до места на решётке, огни старта сигналами, круги, предупреждения и сообщения инженера.'), noVoice()),
       !Radio.here && h('div.note', {}, 'Говорит и слышит главное окно программы. Здесь можно менять настройки.'));
     paint();
   }
@@ -251,6 +263,7 @@ function RadioView() {
   }
   const devices = async () => { if (!navigator.mediaDevices) return; mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications' && d.deviceId); render(); };
   let state0 = '', had = !!Radio.stream; const changed = () => { if (state0 !== Radio.state + Radio.error) { state0 = Radio.state + Radio.error; if (had !== !!Radio.stream) { had = !!Radio.stream; devices(); } } paint(); };
+  const voices = () => render(); if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', voices);
   Radio.views.add(changed); const timer = setInterval(paint, 50); render(); devices().catch(() => {});
-  return { el: h('div.page', {}, h('div.radio', {}, front, body)), live() {}, refresh() { if (!body.contains(document.activeElement) && !front.contains(document.activeElement)) render(); }, destroy() { clearInterval(timer); Radio.views.delete(changed); Radio.onlearn = null; if (learning) rpc('ui.learn', { on: false }).catch(() => {}); } };
+  return { el: h('div.page', {}, h('div.radio', {}, front, body)), live() {}, refresh() { if (!body.contains(document.activeElement) && !front.contains(document.activeElement)) render(); }, destroy() { clearInterval(timer); if (window.speechSynthesis) speechSynthesis.removeEventListener('voiceschanged', voices); Radio.views.delete(changed); Radio.onlearn = null; if (learning) rpc('ui.learn', { on: false }).catch(() => {}); } };
 }
