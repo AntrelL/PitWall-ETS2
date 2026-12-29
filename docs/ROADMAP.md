@@ -33,6 +33,10 @@ The game is not on the development computer yet, so this was only simulated:
 - [ ] Fields `money_account` and `experience_points` in a 1.62 save, the level after loading is the same
 - [ ] Slip: near 0 when rolling straight and in bends; scale of the wheel speed, positions and order of wheels in mods
 - [ ] G-force: directions of the acceleration axes
+- [ ] Lamps: indicators, hazard lights, low and high beam, parking brake, warnings; "R" in reverse
+- [ ] Drift: the arrow leans to the side the car slides to, and stays away on a straight road
+- [ ] Time in the game on the map is the same as in the truck
+- [ ] Dashboard on the driver's phone (1080 × 2400): both looks, both ways up, delay, changes made by the engineer
 - [ ] Cities on the map match the game
 - [ ] Car names from mods, the car id equals the folder in the mod
 - [ ] "PitWall Setup" is visible in the mod manager and its values work
@@ -44,6 +48,7 @@ The game is not on the development computer yet, so this was only simulated:
 
 ## Done
 
+- **0.10.0** Own panels and a phone as a dashboard in two looks, panels of the driver edited by the engineer, tracks by points and guiding along driven roads, presets and history of setups, journal of money, lamps, G-force and clock on the race page
 - **0.9.4** Panel of map layers, natural dropouts of the radio, review of all texts in both languages
 - **0.9.3** Radio follows a microphone that is pulled out or plugged in, documentation revised
 - **0.9.2** Radio as a calculated FM link, car noise, helmet microphone

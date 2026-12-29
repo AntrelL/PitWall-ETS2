@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 — not released yet
+## 0.10.0 — 2026-12-29
 
 - Tracks: "By points" finds the route along driven roads through the places you click. Points can be dragged, added in the middle and removed.
 - Map: the driver is guided along known roads, on the HUD and on the maps, and a new way is found when they leave it.

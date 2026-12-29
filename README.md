@@ -58,6 +58,10 @@ Cities of the game, driven roads, markers for pits and fuel, a ruler, and an arr
 
 **Radio.** Push to talk through a calculated FM link: hiss, fading with distance from the pits, the engine behind the driver's voice. Frequencies and channels, a talk button on the keyboard or the wheel, start signals by ear.
 
+![Two dashboards: modern and classic](docs/images/dashboard-en.png)
+
+**Dashboards.** A phone or another window becomes the dashboard of the car: scan a QR code, nothing to install. Two looks, your own layouts, and the engineer can change what the driver sees.
+
 **Timing.** Every simulated frame is timed and the front axle crosses the line, so the calculated time is within 0.01 ms at any frame rate. Start lights, false starts, a starting grid, circuits and rally stages from A to B.
 
 **Two computers.** The engineer connects to the driver over IP, encrypted, Windows and Linux in any combination. Timing stays with the driver, so a lost connection does not spoil a run.

@@ -20,9 +20,15 @@ real Euro Truck Simulator 2 **1.62.4.2**. Each step needs the ones before it. Wr
 | Slip, straight at a steady speed and in a slow bend | 0 to 2 % | `measureSlip()`: wheel positions, unit of the wheel speed |
 | Slip, full brake without ABS and wheels spinning on grass | lock-up and wheelspin at the right wheels | order of the wheels |
 | G-force | braking up, left bend to the right | signs in `storeAcceleration` |
+| Drift | no arrow on a straight road; sliding in a left bend the arrow leans to the right | `drift_` in `app.cpp` |
+| Lamps on the race page | indicators one by one, hazard lights, low and high beam, parking brake as in the truck | channel names in `plugin.cpp` |
+| Reverse and neutral | "R" and "N" | sign of the gear channel |
+| Clock on the map | "in game" as in the truck | `gameMinutes` |
 | Pause, loading a save, teleport | no false crossing, a run is aborted when it should be | `epoch`, `RaceEngine::feed` |
 
 Save a run and keep its file: it is the first real data and a good test for the future.
+
+Then the driver's phone: Settings → "Turn on" for phones, scan the QR code, try "Classic" and the dials in both ways up. The needles must follow without a visible delay.
 
 ## 3. Race
 

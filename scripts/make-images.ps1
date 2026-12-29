@@ -32,3 +32,15 @@ foreach ($group in $groups) {
         Write-Host "ok   $name"
     } }
 }
+# Both dashboards from src/ui/panel.js, drawn by Edge.
+$edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+$panel = [IO.File]::ReadAllText("$root\src\ui\panel.js")
+foreach ($lang in 'en', 'ru') {
+    $page = "<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;display:flex;gap:20px;background:#101317}body>div{width:930px;height:418px}</style><body><script>$panel
+const l = { connection: 'live', car: { speed: 45, rpm: 5900, gear: 4, throttle: .8, brake: 0, fuel: 41 }, race: { delta: -.24, run: { elapsed: 83.4, lap: 2, passes: [] } }, state: { rpmLimit: 8000, revZones: [5270, 6500, 7760], fuelCapacity: 70, waterTemp: 91, oilTemp: 98, brakeTemp: 240, wear: [0], lowBeam: true } };
+for (const k of ['dials', 'classic']) { const b = document.createElement('div'), v = Panels.View(); b.append(v.el); document.body.append(b); v.show({ look: Panels.Ready[k].look, items: Panels.Ready[k].wide }, '$lang'); v.live(l); }</script>"
+    [IO.File]::WriteAllText("$base\dashboard-$lang.html", $page)
+    $name = 'dashboard' + $(if ($lang -eq 'en') { '-en' })
+    Start-Process $edge -Wait -ArgumentList '--headless=new', '--mute-audio', '--no-first-run', '--hide-scrollbars', "`"--user-data-dir=$base\edge`"", '--window-size=1880,418', '--timeout=2500', "`"--screenshot=$root\docs\images\$name.png`"", "`"file:///$($base -replace '\\', '/')/dashboard-$lang.html`""
+    Write-Host "ok   $name"
+}
