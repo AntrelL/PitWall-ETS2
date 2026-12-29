@@ -171,3 +171,23 @@ Asked for by the owner on 2026-12-29. Needs several drivers on the link and the 
 - **Result**: final places, total time, gaps, best laps, penalties and retirements; kept in the archive.
 - **Replay**: all cars on one map and one time axis, the data of any chosen driver, and the camera recording of each of them (see the synchronous
   video); of another team only what it allows. The clocks of the PCs differ, so every recording and trace is placed on the common time of the race.
+
+## Map layer switch
+
+Asked for by the owner on 2026-12-29 for the next session. A button in the top left corner of the map opens a small panel with icons that turn things on
+and off: pits, fuel, service, danger and plain markers each by themselves, timing lines and their names, tracks, driven roads, cities, coasts, grid,
+compass, trail and names of the drivers; later bases, rain and the roads of the game. Today the layers are a list of checkboxes at the bottom of the left
+column of "Map" (`MapLayers` in `map.js`), and markers are only on or off all together. The buttons "Europe", "Track", "Driven roads", "Ruler" are in that
+corner now and need another place. The panel should work on the map of "Race" as well.
+
+## Wording of the interface
+
+Asked for by the owner on 2026-12-29 for the next session: many Russian texts sound crooked. Read every text, not only the examples:
+
+- State of a process is a noun, not a verb in the first person: "Обновление…" instead of "Обновляю…". Look for all "-ю…" and "-ем…" forms.
+- Usual terms of programs and radios: "Шумоподавление" instead of "Шумоподавитель".
+- Same form for the same kind of text: buttons, states, switches, errors, hints. Short, neutral, no colloquial words.
+- The owner cannot judge the English texts, so they need the same review against the usual terms of motorsport, radios and desktop programs.
+- Texts are in `src/ui/*.js`, `src/core`, `src/app`, `src/linux`, the translations in `src/ui/i18n.js` and `src/app/lang.cpp`. The Russian text is the key of
+  the dictionary: change both places, the guides and the self-test, then run `scripts/check_lang.py`. New terms go to the table in
+  [DEVELOPMENT.md](DEVELOPMENT.md#terms).
