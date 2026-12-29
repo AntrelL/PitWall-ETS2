@@ -64,7 +64,30 @@ void RaceEngine::stop() {
     if (phase_ != Phase::NoTrack) setPhase(Phase::Idle);
 }
 
+bool RaceEngine::hold() {
+    if (phase_ == Phase::Running) held_ = true;
+    return held_;
+}
+
+void RaceEngine::release(const MotionSample& s, PitStop stop) {
+    if (!held_) return;
+    held_ = false;
+    const double shift = s.t - last_.t - stop.seconds;
+    stop.lap = lap_; stop.t = last_.t - t0_;
+    t0_ += shift; lapStart_ += shift; lastPass_ += shift;
+    // What the pits have changed is neither consumption nor damage of the run.
+    startFuel_ += s.fuel - last_.fuel;
+    startDamage_ += s.damage - last_.damage;
+    run_.stops.push_back(std::move(stop));
+    last_ = s;
+}
+
+double RaceEngine::fuelPerMetre() const {
+    return phase_ == Phase::Running && run_.distance > 300 ? std::max(0.0, startFuel_ - last_.fuel) / run_.distance : 0;
+}
+
 void RaceEngine::connectionLost() {
+    if (held_) return;
     if (phase_ == Phase::Running) finish(false, "Потеряна связь с игрой");
     else if (phase_ == Phase::Staged || phase_ == Phase::Lights) setPhase(Phase::Approach);
     haveLast_ = false;
@@ -88,6 +111,7 @@ int RaceEngine::crossing(const Gate& g, const MotionSample& a, const MotionSampl
 }
 
 void RaceEngine::feed(const MotionSample& s) {
+    if (held_) return;
     bool continuous = haveLast_ && s.epoch == last_.epoch && s.t >= last_.t;
     if (continuous) {
         const double dt = s.t - last_.t;
@@ -319,6 +343,7 @@ void RaceEngine::violation(const std::string& text) {
 
 void RaceEngine::finish(bool finished, const std::string& reason) {
     run_.finished = finished;
+    held_ = false;
     if (run_.total == 0) {
         // An open-ended session is measured up to its last completed lap.
         run_.total = finished && !run_.laps.empty() ? lapStart_ - t0_ : last_.t - t0_;
@@ -409,6 +434,7 @@ Json RaceEngine::status() const {
         for (const GatePass& p : run_.passes)
             passes.push_back({{"lap", p.lap}, {"gate", p.gate}, {"t", p.t}, {"segment", p.segment}, {"speed", p.speed}, {"missed", p.missed}});
         for (const Lap& l : run_.laps) laps.push_back({{"time", l.time}, {"valid", l.valid}});
+        j["held"] = held_;
         j["run"] = {{"elapsed", elapsed()}, {"lap", lap_}, {"plannedLaps", run_.plannedLaps}, {"nextGate", nextGate_},
                     {"lapTime", last_.t - lapStart_}, {"passes", std::move(passes)}, {"laps", std::move(laps)},
                     {"valid", run_.valid}, {"distance", run_.distance}, {"topSpeed", run_.topSpeed}, {"reaction", run_.reaction}};

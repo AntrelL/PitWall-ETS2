@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <cstring>
 #include <future>
 #include <map>
 #include <mutex>
@@ -172,7 +174,10 @@ void applySave(const fs::path& docs, const std::string& relative, std::optional<
     }
 }
 
-int serviceVehicles(std::string& data, bool repair, bool fuel) {
+int serviceVehicles(std::string& data, bool repair, double fuel) {
+    // The game writes numbers with a fraction as the bits of a float.
+    char tank[16] = "1";
+    if (fuel < 1) { const float f = float(std::max(0.0, fuel)); uint32_t bits; std::memcpy(&bits, &f, 4); std::snprintf(tank, sizeof tank, "&%08x", bits); }
     // Calls f(type and id of the unit, start of the value, end of the value, name) for every "name: value" line.
     const auto each = [&](auto f) {
         std::string type, id;
@@ -205,16 +210,16 @@ int serviceVehicles(std::string& data, bool repair, bool fuel) {
         // "wheels_wear: 4" is the length of the list, its members are "wheels_wear[0]" and so on.
         const std::string bare = name.substr(0, name.find('['));
         const bool wear = (bare.ends_with("_wear") || bare.ends_with("_wear_unfixable")) && (!bare.starts_with("wheels_") || bare != name);
-        const char* to = repair && wear ? "0" : fuel && name == "fuel_relative" ? "1" : nullptr;
+        const char* to = repair && wear ? "0" : fuel >= 0 && name == "fuel_relative" ? tank : nullptr;
         if (wear || name == "fuel_relative") done.insert(id);
         if (!to) return 0;
         data.replace(a, b - a, to);
-        return 1 - (b - a);
+        return std::strlen(to) - (b - a);
     });
     return int(done.size());
 }
 
-std::string serviceLatestSave(const fs::path& docs, bool repair, bool fuel) {
+SaveFile latestSave(const fs::path& docs) {
     std::error_code ec;
     fs::path latest; fs::file_time_type time{};
     for (const char* kind : {"profiles", "steam_profiles"}) for (const auto& p : fs::directory_iterator(docs / kind, ec))
@@ -223,6 +228,11 @@ std::string serviceLatestSave(const fs::path& docs, bool repair, bool fuel) {
             if (!fs::is_regular_file(f, e)) continue;
             if (const auto t = fs::last_write_time(f, e); latest.empty() || t > time) { latest = f; time = t; }
         }
+    return {latest, time};
+}
+
+std::string serviceSave(const fs::path& latest, bool repair, double fuel) {
+    std::error_code ec;
     if (latest.empty()) throw std::runtime_error("Файл сохранения не найден");
     auto data = readSave(latest);
     if (!data) throw std::runtime_error("Файл сохранения не читается");

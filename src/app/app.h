@@ -8,6 +8,7 @@
 #include "garage.h"
 #include "hud.h"
 #include "link.h"
+#include "pit_stop.h"
 #include "updater.h"
 #include "store.h"
 #include "screens.h"
@@ -60,6 +61,37 @@ private:
     Json team() const;                                                  // entries and totals
     std::string author() const;                                         // of the request being answered: engineer or driver
     bool remoteCall_ = false;
+    // ---- pit stop, pit.cpp
+    enum class PitPhase { Idle, Called, Save, Load };
+    struct PitBox { std::string name; Vec2 at; double distance = 0; };
+    struct Pit {
+        PitRules rules; PitOrder order;                                 // pit.json
+        Json marks = Json::array();
+        PitPhase phase = PitPhase::Idle;
+        std::optional<PitBox> box;                                      // the closest one
+        bool inBox = false;
+        double tick = 0, standing = 0, perLap = 0;
+        // Fixed when the work begins.
+        PitPlan plan; PitOrder doing; double tank = -1; MotionSample from{};
+        fs::file_time_type since{}, seen{}, written{};                  // the save has to be newer than "since"; what was seen a second ago; what we have written
+        bool any = false, fitted = false, saved = false, away = false;  // any: take the newest save whatever its age; away: the game was gone
+        std::optional<MotionSample> back;                               // first frame after loading
+        std::string error, save;
+    } pit_;
+    void pitRead();
+    Json pitSettings() const;
+    std::optional<PitBox> pitBox() const;
+    double fuelPerLap() const;                                          // 0 = not known
+    PitPlan pitPlan() const;
+    Json pitState() const;
+    void pitSay(const std::string& text);
+    void pitCall(bool on);
+    void pitBegin();
+    void pitCancel();
+    void pitWork();
+    void pitStep(double seconds);
+    void pitFeed(const MotionSample& s);
+    void pitEnd(bool done, const MotionSample& s, double seconds);
     Json updateState() const;
     std::vector<fs::path> modFolders() const;                           // the first one belongs to the game
     void scanGarage();

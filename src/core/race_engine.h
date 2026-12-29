@@ -61,6 +61,11 @@ public:
     void arm();
     void stop();                                       // abort the run or disarm
     void connectionLost();
+    // Pit stop: the clock of the run stands while the game saves and loads, whatever happens to its own clock.
+    bool hold();                                       // false when no run is on
+    bool held() const { return held_; }
+    void release(const MotionSample& s, PitStop stop); // goes on from this sample; stop.seconds is what the clock is charged with
+    double fuelPerMetre() const;                       // measured in this run, 0 = not known yet
     void feed(const MotionSample& s);
 
     Phase phase() const { return phase_; }
@@ -106,7 +111,7 @@ private:
     std::mt19937 rng_;
 
     Phase phase_ = Phase::NoTrack;
-    bool haveLast_ = false;
+    bool haveLast_ = false, held_ = false;
     MotionSample last_{};
     Staging staging_;
     int slot_ = 0;

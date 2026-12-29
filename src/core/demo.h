@@ -16,6 +16,9 @@ public:
     // before, side: the place on the grid, metres back from the line and right of the road.
     MotionSample step(double dt, bool wantStart, bool go, double before = 4, double side = 0);
     Snapshot snapshot() const;
+    void callIn(std::optional<Vec2> box) { box_ = box; }   // drives to this place on the circuit and waits there
+    void service(bool repair, double litres) { if (repair) damage_ = 0; fuel_ = std::min(70.0, fuel_ + litres); }
+    static Vec2 pitBox();
     void retune();                                    // new pace, called between runs
 private:
     Vec2 at(double s, double& heading) const;
@@ -27,6 +30,7 @@ private:
     std::mt19937 rng_;
     int gear_ = 0;
     double clutch_ = 0, side_ = 0;
+    std::optional<Vec2> box_;
     MotionSample last_{};
 };
 }

@@ -325,6 +325,19 @@ async function selftest(part) {
       const g0 = Draft.track.gates[0].id; click('Развернуть трассу'); check('stage reversed', Draft.track.gates[3].id === g0 && Math.abs(angleDiff(Draft.track.gates[3].heading, rally.gates[0].heading)) > .499); click('Отменить');
       go('race'); click('Ждать старт'); check('stage runs', await until(() => S.live.race.phase === 'running' && S.live.race.run.passes.length > 0, 60000), S.live.race.phase); await shot('rally-race');
     }
+    if (kind === 'pit') {
+    // A race with a stop: the driver is called in, the clock is charged with the work, the money is in the journal.
+    const spot = ring.path[40]; await rpc('markers.save', { markers: [{ id: 'box', name: 'Питы', kind: 'pit', x: spot[0], z: spot[1] }] }); S.markers = (await rpc('state')).markers;
+    await rpc('pit.save', { order: { fuel: 'litres', amount: 5, repair: true } }); S.pit = (await rpc('state')).pit;
+    if (S.live.race.phase === 'idle') await rpc('race.arm'); check('run for the stop', await until(() => S.live.race.phase === 'running' && S.live.race.run.elapsed > 1, 45000), S.live.race.phase);
+    go('pit'); await sleep(400); check('pit overflow', !overflow().length, overflow()); const paid = S.team.entries.length; click('Позвать в бокс');
+    check('work begins in the box', await until(() => S.live.pit.phase === 'save', 60000), S.live.pit); await sleep(300); const held = S.live.race.run.elapsed, plan = S.live.pit.plan; await shot('pit-stop'); await sleep(500); check('clock stands', S.live.race.held && S.live.race.run.elapsed === held, [held, S.live.race.run && S.live.race.run.elapsed]);
+    check('pit stop done', await until(() => S.live.pit.phase === 'idle', 20000), S.live.pit); await sleep(200); const after = S.live.race.run && S.live.race.run.elapsed; check('clock pays for the work', S.live.race.phase === 'running' && after > held + plan.seconds - .1 && after < held + plan.seconds + 1.5, [held, plan.seconds, after]);
+    check('stop in the journal', await until(() => S.team.entries.length > paid && S.team.entries.some(e => e.kind === 'fuel' && e.sum < 0), 2000), S.team.entries); check('fuel is in the tank', plan.litres > 4.9, plan);
+    await until(() => S.live.race.phase === 'running' && S.live.race.run.distance > 900, 12000); go('race'); await sleep(300); await rpc('race.stop'); await sleep(600);
+    const stopped = S.runs.find(r => (r.stops || []).length); check('stop is kept with the run', stopped && Math.abs(stopped.stops[0].seconds - plan.seconds) < .01, S.runs[0]);
+    if (stopped) { openReplay(stopped.id); await S.view.api.ready; check('replay overflow', !overflow().length, overflow()); await shot('pit-replay'); }
+    }
     if (kind === 'archive') {
     go('runs'); await sleep(200); check('runs table', document.querySelectorAll('tbody tr').length === S.runs.length); check('runs overflow', !overflow().length, overflow()); await shot('runs');
     const n = S.runs.length; document.querySelectorAll('tbody input')[0].click(); click('Удалить'); check('deleted', await until(() => S.runs.length === n - 1, 1000));
@@ -336,7 +349,6 @@ async function selftest(part) {
     check('replay overflow', !overflow().length, overflow()); await shot('replay');
     S.view.api.setPlaying(true); await sleep(1000); S.view.api.setPlaying(false); check('playback', Math.abs(S.view.api.state().time - 61) < .4, S.view.api.state().time);
     let refused = false; try { await rpc('game.command', { commands: ['quit'] }); } catch { refused = true; } check('unknown console command refused', refused);
-    go('pit'); await sleep(500); click('Выполнить'); check('pit stop done', await until(() => S.log.some(e => e.type === 'pit' && (e.text || '').startsWith('Пит-стоп выполнен')), 3000), S.log.slice(-2)); check('pit overflow', !overflow().length, overflow()); await shot('pit-stop');
     }
   } catch (e) { check('exception', false, String(e) + '\n' + (e.stack || '')); }
   await finish();

@@ -54,6 +54,14 @@ The clock starts when the car crosses the start line in the right direction.
 - 0 laps means no limit: the run ends with "Stop the run". Complete laps count.
 - A track from A to B (rally) ends at the last line.
 
+## Pit stop
+
+- The work begins when the car stands inside the circle of a "Pits" marker. From then on the clock of the run is held.
+- The game takes repair and fuel only from a save, so the driver saves and loads. A lost connection, another clock of the game and a new place up to 60 m away do not abort a held run.
+- After loading the run is charged with the calculated time: preparation, litres by the speed of the pump, per cents of damage, change of the setup, one after another (`planStop()`).
+- Leaving the box early costs the real time and brings nothing. Loading before the work is done costs no time and brings nothing. A save from another place aborts the run.
+- What the pits add is not counted as consumption or damage of the run.
+
 ## Not finished
 
 A run is aborted when the engineer stops it, the connection to the game is lost, the game reloads or the car teleports

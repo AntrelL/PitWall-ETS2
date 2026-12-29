@@ -4,6 +4,7 @@
 #include <random>
 #include "demo.h"
 #include "garage.h"
+#include "pit_stop.h"
 #include "road_graph.h"
 #include "setups.h"
 #include "team.h"
@@ -168,6 +169,31 @@ static void circuits() {
     if (r.runs.size() == 1) NEAR(r.runs[0].total, r.runs[0].laps[0].time + r.runs[0].laps[1].time + r.runs[0].laps[2].time, 1e-9);
 }
 // Leaving the road must not disturb the timing: the route is fixed and never recalculated.
+// The game saves, closes and comes back with another clock, a full tank and no damage: the run goes on and pays for the work only.
+static void pitStop() {
+    const PitRules rules; PitOrder o; o.fuel = "litres"; o.amount = 30;
+    PitPlan p = planStop(rules, o, 20, 70, .04, 0);
+    NEAR(p.litres, 30, 1e-9); NEAR(p.damage, 4, 1e-9); NEAR(p.seconds, 3 + 15 + 6, 1e-9); CHECK(p.cost() == 48 + 600);
+    o.amount = 500; NEAR(planStop(rules, o, 20, 70, 0, 0).litres, 50, 1e-9);
+    o.fuel = "laps"; o.amount = 10; NEAR(planStop(rules, o, 20, 70, 0, 4).litres, 20, 1e-9); CHECK(planStop(rules, o, 50, 70, 0, 4).litres == 0 && planStop(rules, o, 20, 70, 0, 0).unknownLap);
+    for (const Json& bad : {Json{{"pump", 0}}, Json{{"radius", "a"}}, Json{{"base", -1}}}) { bool threw = false; try { pitRulesFrom(bad); } catch (const std::exception&) { threw = true; } CHECK(threw); }
+    CHECK(pitOrderJson(pitOrderFrom(pitOrderJson(o))) == pitOrderJson(o) && pitRulesJson(pitRulesFrom(pitRulesJson(rules))) == pitRulesJson(rules));
+
+    Rig r(sprint(false)); r.s.fuel = 50; CHECK(!r.e.hold());
+    r.drive(0, -25, 8);                             // the start at z = 0, then 100 m to line "1"; now z = -100
+    r.s.fuel = 40; r.drive(0, -25, 2); r.drive(0, 0, 1);
+    const double before = r.e.elapsed(); CHECK(r.e.hold() && r.e.held());
+    r.e.connectionLost(); CHECK(r.e.phase() == Phase::Running);
+    MotionSample back = r.s; back.epoch = 5; back.t = 3; back.fuel = 70;
+    r.e.feed(back); NEAR(r.e.elapsed(), before, 1e-9);           // nothing counts while it is held
+    PitStop stop; stop.seconds = 24; stop.litres = 30; r.e.release(back, stop); NEAR(r.e.elapsed(), before + 24, 1e-9);
+    r.s = back; r.drive(0, -25, 6);
+    CHECK(r.runs.size() == 1); if (r.runs.empty()) return;
+    const Run& run = r.runs[0];
+    CHECK(run.valid && run.notes.empty() && run.stops.size() == 1); NEAR(run.total, 10 + 1 + 24, .02); NEAR(run.fuelUsed, 10, .01); NEAR(run.stops[0].t, before, 1e-6);
+    CHECK(runSummary(runFromJson(runToJson(run))) == runSummary(run));
+    Rig q(sprint(false)); q.drive(0, -25, 6); q.e.hold(); q.e.stop(); CHECK(!q.e.held() && q.e.phase() == Phase::Idle);
+}
 static void excursion() {
     Track t = sprint(false); t.path = {{0, 20}, {0, -400}};
     Rig r(t);
@@ -356,8 +382,10 @@ static void saves(const fs::path& dir) {
     std::string pit = "SiiNunit\r\n{\r\nplayer_vehicles : _nameless.1 {\r\n vehicle: _nameless.2\r\n trailer: null\r\n}\r\n\r\nplayer_vehicles : _nameless.4 {\r\n vehicle: null\r\n}\r\n\r\n"
         "vehicle : _nameless.2 {\r\n engine_wear: &3c23d70a\r\n engine_wear_unfixable: 0\r\n wheels_wear: 2\r\n wheels_wear[0]: 0.25\r\n wheels_wear[1]: &3c23d70a\r\n fuel_relative: &3f000000\r\n odometer: 55\r\n}\r\n\r\n"
         "vehicle : _nameless.3 {\r\n engine_wear: 0.5\r\n fuel_relative: 0.5\r\n}\r\n\r\n}\r\n";
-    std::string same = pit; CHECK(serviceVehicles(same, false, false) == 1 && same == pit);
-    CHECK(serviceVehicles(pit, true, true) == 1);
+    std::string same = pit; CHECK(serviceVehicles(same, false, -1) == 1 && same == pit);
+    CHECK(serviceVehicles(pit, true, 1) == 1);
+    std::string part = same; CHECK(serviceVehicles(part, false, .75) == 1 && part.find(" wheels_wear[0]: 0.25\r\n") != std::string::npos && part.find(" fuel_relative: &3f400000\r\n odometer: 55") != std::string::npos);
+    std::string again = part; CHECK(serviceVehicles(again, false, .75) == 1 && again == part);
     CHECK(pit.find("_nameless.2 {\r\n engine_wear: 0\r\n engine_wear_unfixable: 0\r\n wheels_wear: 2\r\n wheels_wear[0]: 0\r\n wheels_wear[1]: 0\r\n fuel_relative: 1\r\n odometer: 55\r\n}") != std::string::npos);
     CHECK(pit.find("_nameless.3 {\r\n engine_wear: 0.5\r\n fuel_relative: 0.5\r\n}") != std::string::npos);
     // Game 1.62 encrypts text saves too. The sample was made with OpenSSL; the cipher itself is checked with FIPS-197, C.3.
@@ -594,7 +622,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
-    teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
+    teleportAndEpoch(); circuits(); pitStop(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
     archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); accuracy(); gameRoads(dir / "a");
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);

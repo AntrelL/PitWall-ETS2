@@ -16,6 +16,8 @@ std::vector<Vec2> DemoDriver::line() {
     return p;
 }
 
+Vec2 DemoDriver::pitBox() { return line()[800]; }
+
 Track DemoDriver::demoTrack() {
     const auto p = line();
     Track t;
@@ -117,6 +119,11 @@ MotionSample DemoDriver::step(double dt, bool wantStart, bool go, double before,
         if (left > total_ - 1.4) left = 0;                 // a little too far is still in the box; past the line it takes another lap
         target = std::min(target, left < 0.05 ? 0 : std::sqrt(2 * 4.5 * left));
     } else if (!go) target = 0;
+    if (box_) {
+        double left = std::fmod(nearestOnPath(path_, *box_).distance - pos + total_, total_);
+        if (left > total_ - 3) left = 0;
+        target = std::min(target, left < 0.2 ? 0 : std::sqrt(2 * 4.5 * left));
+    }
     side_ += std::clamp((wantStart ? side : 0) - side_, -0.12 * v_ * dt, 0.12 * v_ * dt);
     const double was = v_;
     v_ += std::clamp(target - v_, -10 * dt, (6.5 - v_ * 0.075) * dt);
@@ -127,6 +134,7 @@ MotionSample DemoDriver::step(double dt, bool wantStart, bool go, double before,
     if (v_ == 0) throttle_ = 0;
     s_ += v_ * dt;
     fuel_ = std::max(5.0, fuel_ - v_ * dt * 0.00035 * (0.4 + throttle_));
+    damage_ = std::min(1.0, damage_ + v_ * dt * 2.5e-6);
     if (v_ > 1) wobble_ += (std::normal_distribution<double>(0, 1)(rng_) - wobble_ * 0.6) * dt;
 
     MotionSample m{};
@@ -167,6 +175,7 @@ Snapshot DemoDriver::snapshot() const {
     s.odometer = float(4210 + s_ / 1000);
     s.oilPressure = 62; s.oilTemp = 98; s.waterTemp = 91; s.battery = 14.1f; s.airPressure = 125;
     s.brakeTemp = float(90 + 260 * brake_);
+    s.wearEngine = float(damage_ * 0.6); s.wearChassis = float(damage_ * 0.4); s.wearWheels = float(damage_);
     s.accelX = float(lateral_); s.accelZ = float(-accel_);
     s.gameMinutes = 14 * 60 + 20;
     s.engineOn = s.electricOn = s.lowBeam = 1;

@@ -150,7 +150,8 @@ function RaceView() {
     clock.update(l); sectors.update(l); records.update(l);
     lights.classList.toggle('hidden', race.phase !== 'lights' && race.phase !== 'staged');
     [...lights.children].forEach((e, i) => e.classList.toggle('on', i < (race.lights || 0)));
-    const state = l.connection !== 'live' ? offline[l.connection] : race.problem ? race.problem : race.phase === 'noTrack' ? 'Выберите трассу'
+    const pit = l.pit && { called: 'Бокс, бокс', save: l.demo ? 'Пит-стоп: идут работы' : 'Пит-стоп: пилот сохраняется и выходит в меню', load: 'Пит-стоп: загрузите последнее сохранение' }[l.pit.phase];
+    const state = pit ? pit : l.connection !== 'live' ? offline[l.connection] : race.problem ? race.problem : race.phase === 'noTrack' ? 'Выберите трассу'
       : race.phase === 'idle' ? 'Хронометраж выключен' : race.phase === 'lights' ? 'Ожидание погасания огней' : race.staging && race.phase !== 'running' ? stagingText(race.staging, t) : '';
     setText(hint, state || ''); hint.classList.toggle('hidden', !state);
     drawBox(race.phase !== 'running' && race.phase !== 'idle' && l.car ? race.staging : null, t);

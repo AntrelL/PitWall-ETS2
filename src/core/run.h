@@ -19,6 +19,15 @@ struct GatePass {
 
 struct Lap { double time = 0; bool valid = true; };
 
+// A pit stop inside a run. The clock counts the time of the work, not the time the game needs to save and load.
+struct PitStop {
+    int    lap = 0;               // 0-based
+    double t = 0, seconds = 0;    // when the car has stopped, how long it was held
+    double litres = 0, damage = 0;  // filled in, per cent repaired
+    std::string setup;            // name of the setup fitted, empty = not changed
+    int64_t cost = 0;
+};
+
 struct TracePoint {
     float t, x, y, z, heading, speed, rpm, throttle, brake, steer, fuel, dist;
     int   gear;
@@ -41,6 +50,7 @@ struct Run {
     double distance = 0, topSpeed = 0, fuelUsed = 0, damage = 0;
     std::vector<GatePass> passes;
     std::vector<Lap> laps;
+    std::vector<PitStop> stops;
     std::vector<Gate> gates;      // track geometry at the time of the run
     std::vector<Vec2> path;
     std::vector<TracePoint> trace;

@@ -10,13 +10,15 @@ Json runSummary(const Run& r) {
         passes.push_back({{"lap", p.lap}, {"gate", p.gate}, {"t", r3(p.t)}, {"segment", r3(p.segment)},
                           {"speed", r3(p.speed)}, {"missed", p.missed}});
     for (const Lap& l : r.laps) laps.push_back({{"time", r3(l.time)}, {"valid", l.valid}});
+    Json stops = Json::array();
+    for (const PitStop& p : r.stops) stops.push_back({{"lap", p.lap}, {"t", r3(p.t)}, {"seconds", r3(p.seconds)}, {"litres", r3(p.litres)}, {"damage", r3(p.damage)}, {"setup", p.setup}, {"cost", p.cost}});
     return {{"id", r.id}, {"trackId", r.trackId}, {"trackName", r.trackName}, {"trackRevision", r.trackRevision},
             {"startedAt", r.startedAt}, {"vehicle", r.vehicle}, {"comment", r.comment}, {"plannedLaps", r.plannedLaps},
             {"circuit", r.circuit}, {"standingStart", r.standingStart}, {"slot", r.slot}, {"finished", r.finished}, {"valid", r.valid},
             {"notes", r.notes}, {"total", r3(r.total)}, {"reaction", r3(r.reaction)}, {"falseStarts", r.falseStarts},
             {"distance", r3(r.distance)}, {"topSpeed", r3(r.topSpeed)}, {"fuelUsed", r3(r.fuelUsed)},
             {"damage", std::round(r.damage * 1e5) / 1e5}, {"bestLap", r3(r.bestLap())},
-            {"passes", std::move(passes)}, {"laps", std::move(laps)}};
+            {"passes", std::move(passes)}, {"laps", std::move(laps)}, {"stops", std::move(stops)}};
 }
 
 Json runToJson(const Run& r) {
@@ -65,6 +67,7 @@ Run runFromJson(const Json& j) {
     for (const Json& p : j.value("passes", Json::array()))
         r.passes.push_back({p.at("lap"), p.at("gate"), p.at("t"), p.at("segment"), p.at("speed"), p.at("missed")});
     for (const Json& l : j.value("laps", Json::array())) r.laps.push_back({l.at("time"), l.at("valid")});
+    for (const Json& p : j.value("stops", Json::array())) r.stops.push_back({p.at("lap"), p.at("t"), p.at("seconds"), p.at("litres"), p.at("damage"), p.at("setup"), p.at("cost")});
     r.gates = j.value("gates", std::vector<Gate>{});
     for (const Json& p : j.value("path", Json::array())) r.path.push_back({p.at(0), p.at(1)});
     if (j.contains("trace")) {

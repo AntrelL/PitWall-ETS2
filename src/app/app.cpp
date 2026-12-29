@@ -228,7 +228,7 @@ void App::post(int window, const std::string& text, bool bulk) { if (window >= L
 // ---- the driver on another computer -------------------------------------------
 static bool starts(const std::string& s, std::initializer_list<const char*> list) { return std::any_of(list.begin(), list.end(), [&](const char* p) { return s.starts_with(p); }); }
 
-// What the driver's computer does for the engineer. Files, settings and the installation stay in the driver's hands; of the saves only "pit.service" changes wear and fuel.
+// What the driver's computer does for the engineer. Files, settings and the installation stay in the driver's hands; of the saves only a pit stop changes wear and fuel.
 static bool allowedRemotely(const std::string& m) {
     return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" || m == "map.tiles" || m == "map.overview" ||
            m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
@@ -447,6 +447,11 @@ void App::openLibrary(bool demo) {
     setups_ = Json::parse(readFile(root / "garage.json").value_or("{}"), nullptr, false);
     if (!setups_.is_object()) setups_ = Json::object();
     if (demo) writeFileAtomic(root / "mod" / "demo_gt.scs", DemoDriver::demoMod());
+    if (std::error_code ec; demo && !fs::exists(root / "markers.json", ec)) {
+        const Vec2 b = DemoDriver::pitBox();
+        writeFileAtomic(root / "markers.json", dump(Json::array({{{"id", "demopit"}, {"name", english() ? "Pits" : "Питы"}, {"kind", "pit"}, {"x", b.x}, {"z", b.z}}})));
+    }
+    pitRead();
     if (demo && store_->tracks().empty() && store_->runs().empty()) seedDemo();
     selectTrack(config_.value(demo ? "demoTrack" : "track", ""));
     startWorld();
@@ -503,7 +508,7 @@ void App::feed(const MotionSample& s) {
         recorded_.push_back({s.x, s.z});
     }
     for (const auto& p : roads_->add(s.x, s.z)) newRoads_.push_back({p.x, p.z, p.start ? 1 : 0});
-    engine_.feed(s);
+    if (pit_.phase >= PitPhase::Save) pitFeed(s); else engine_.feed(s);
     const Vec2 move = Vec2{s.x, s.z} - Vec2{car_.x, car_.z};
     const double dt = s.t - car_.t;
     if (std::abs(s.speed) > 4 && dt > 0 && dt < 0.5 && length(move) > 0.02) {
@@ -583,6 +588,7 @@ void App::tick(double seconds) {
         setTarget(std::nullopt, "");
     }
     guideStep(seconds);
+    if (!link_.remote()) pitStep(seconds);
     if (world_.takeChange()) { send("world", worldState()); if (target_) findGuide(); }
     if (updater_.takeChange()) {
         send("update", updateState());
@@ -608,7 +614,7 @@ static const char* connectionName(Connection c) {
 }
 
 void App::pushLive() {
-    Json j{{"connection", connectionName(connection_)}, {"demo", demo_}, {"race", engine_.status()}, {"recording", recording_}};
+    Json j{{"connection", connectionName(connection_)}, {"demo", demo_}, {"race", engine_.status()}, {"recording", recording_}, {"pit", pitState()}};
     if (target_) j["target"] = {{"x", target_->x}, {"z", target_->z}, {"name", targetName_}};
     if (target_ && !guide_.empty()) j["target"]["left"] = guideLeft_;
     if (recording_) j["recordedPoints"] = recorded_.size();
@@ -665,7 +671,7 @@ Json App::state() const {
     Json out{{"demo", demo_}, {"hud", hud_.enabled()}, {"hudAvailable", Hud::kAvailable},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
-            {"markers", markers()}, {"team", team()}, {"guide", pairs(guide_)}, {"world", worldState()}};
+            {"markers", markers()}, {"team", team()}, {"pit", pitSettings()}, {"guide", pairs(guide_)}, {"world", worldState()}};
     out.update(ownState());
     return out;
 }
@@ -733,6 +739,7 @@ void App::sync(int from, const std::string& method) {
     else if (method == "team.save") d["team"] = team();
     else if (method == "ui.set") d["ui"] = config_.value("ui", Json::object());
     else if (group("garage.") && method != "garage.state") d["garage"] = garageState();
+    else if (method == "pit.save") d["pit"] = pitSettings();
     else if (method == "pit.hud") d["hud"] = hud_.enabled();
     else if (method == "game.setPath" || method == "game.installPlugin" || method == "game.removePlugin" || method == "game.configure") d["game"] = gameState();
     else return;
@@ -973,23 +980,17 @@ Json App::call(const std::string& method, const Json& p) {
         send("race", {{"type", "pit"}, {"text", "Инженер: " + text}, {"say", text}});
         return true;
     }
-    // While the driver is in the main menu: a setup, repair and fuel. The game reads all of it when the profile is loaded again.
-    if (method == "pit.service") {
-        const bool repair = p.value("repair", false), fuel = p.value("fuel", false);
-        const std::string car = p.value("car", "");
-        Json out{{"save", ""}};
-        // On the road nothing would change until the next load, which would then throw the driver back to an old place.
-        if (!demo_ && connection_ == Connection::Live && std::abs(car_.speed) > 1) throw std::runtime_error("Пилот ещё едет. Пусть сохранится и выйдет в главное меню");
-        if (repair || fuel) out["save"] = demo_ ? std::string("demo") : serviceLatestSave(game::documents(), repair, fuel);
-        if (!car.empty()) {
-            Json e = setups_.value("cars", Json::object()).value(car, Json{{"active", ""}, {"setups", Json::array()}});
-            e["active"] = p.value("setup", ""); e["car"] = car;
-            call("garage.save", e);
-            call("garage.install", {{"car", car}});
-        }
-        send("race", {{"type", "pit"}, {"text", "Пит-стоп выполнен. Загрузите игру"}, {"say", "Пит-стоп выполнен. Загрузите игру"}});
-        return out;
+    if (method == "pit.save") {
+        const PitRules rules = pitRulesFrom(p.value("rules", pitRulesJson(pit_.rules)));
+        const PitOrder order = pitOrderFrom(p.value("order", pitOrderJson(pit_.order)));
+        if (!writeFileAtomic(store_->root() / "pit.json", dump({{"rules", pitRulesJson(rules)}, {"order", pitOrderJson(order)}}))) throw std::runtime_error("Не удалось сохранить правила пит-стопа");
+        pit_.rules = rules; pit_.order = order;
+        return pitSettings();
     }
+    if (method == "pit.call") { pitCall(p.value("on", true)); return true; }
+    if (method == "pit.begin") { pitBegin(); return true; }
+    if (method == "pit.latest") { pit_.any = true; return true; }     // the driver has saved before the work was ordered
+    if (method == "pit.cancel") { pitCancel(); return true; }
     if (method == "pit.hud") { hud_.setEnabled(p.at("on")); config_["hud"] = hud_.enabled(); saveConfig(); return true; }
     if (method == "pit.target") {                              // no coordinates: cancel
         if (!p.contains("x")) setTarget(std::nullopt, "");
@@ -1058,6 +1059,7 @@ Json App::call(const std::string& method, const Json& p) {
         for (const Json& m : p.at("markers"))
             out.push_back({{"id", m.at("id").get<std::string>()}, {"name", m.at("name").get<std::string>()}, {"kind", m.value("kind", "")}, {"x", m.at("x").get<double>()}, {"z", m.at("z").get<double>()}});
         if (!writeFileAtomic(store_->root() / "markers.json", dump(out))) throw std::runtime_error("Не удалось сохранить метки");
+        pit_.marks = out;
         return true;
     }
     if (method == "team.save") {

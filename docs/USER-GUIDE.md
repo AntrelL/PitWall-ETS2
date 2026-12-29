@@ -205,9 +205,18 @@ The HUD is drawn over the game, so the game must run in a borderless window. It 
 On Linux there is no HUD and no world commands yet. World commands are typed into the console of the game like on the keyboard. Close the game first and press "Enable console":
 `g_developer 1` and `g_console 1` appear in `config.cfg`, the old file stays as `config.cfg.pitwall.bak`.
 
-"Pit stop" works while the driver is in the main menu: the driver saves and leaves the profile, the engineer ticks what to do (install a setup, repair,
-full tank) and presses "Do it", the driver loads the latest save. Repair and fuel are written into the newest save, only for the driver's own car; a copy
-`game.sii.pitwall-pit.bak` stays next to it. The save has to be in the text format, see "Money and level".
+### Pit stop
+
+1. On the map place a marker, choose the type "Pits". The dashed circle around it is the box, 12 m by default. Without such a marker the work can be done anywhere.
+2. "Engineer" → "Pit stop": choose the fuel (full tank, so many litres, or enough for so many laps), repair and a setup. The time and the price are shown at once.
+3. "Call in" tells the driver. When the car stands in the box, the work begins by itself; "Begin work" starts it by hand.
+4. The driver saves and leaves for the main menu, waits for "Work done" and loads the latest save.
+
+The clock of the run stands meanwhile and then goes on: only the calculated time of the work is added, not the time the game needs to load. A driver who leaves
+the box before the work is done gets nothing. The stops are listed in the replay, the costs go into the journal of the team. Time and prices are in "Pit stop rules".
+
+If the driver had saved before the work began, press "Use the existing save". The save has to be in the text format, see "Money and level"; a copy
+`game.sii.pitwall-pit.bak` stays next to it.
 
 ## Money and level
 

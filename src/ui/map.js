@@ -395,6 +395,8 @@ class MapView {
   // A square sign with a symbol: pits, fuel, service, danger.
   sign(q) {
     const g = this.g, [x, y] = this.toScreen(q.x, q.z), color = (MarkerKinds[q.kind] || MarkerKinds[''])[1];
+    const reach = q.kind === 'pit' && S.pit ? S.pit.rules.radius * this.scale : 0;                          // the box: the car has to stand inside
+    if (reach > 12) { g.save(); g.beginPath(); g.arc(x, y, reach, 0, 7); g.fillStyle = 'rgba(95,179,255,.1)'; g.fill(); g.setLineDash([6, 5]); g.lineWidth = 1.5; g.strokeStyle = color; g.stroke(); g.restore(); }
     g.save(); g.translate(Math.round(x), Math.round(y)); g.beginPath(); g.roundRect(-10, -10, 20, 20, 4); g.fillStyle = '#12171d'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = color; g.stroke(); g.fillStyle = color; g.lineJoin = 'round';
     if (q.kind === 'fuel') { g.beginPath(); g.moveTo(0, -6.5); g.bezierCurveTo(2, -3, 4.5, -.5, 4.5, 2); g.arc(0, 2, 4.5, 0, Math.PI); g.bezierCurveTo(-4.5, -.5, -2, -3, 0, -6.5); g.fill(); }
     else if (q.kind === 'service') { g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-4.5, 4.5); g.lineTo(1, -1); g.stroke(); g.lineWidth = 2.2; g.beginPath(); g.arc(2.8, -2.8, 3, Math.PI * .02, Math.PI * 1.48); g.stroke(); }

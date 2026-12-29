@@ -28,7 +28,7 @@ The compiler is llvm-mingw (clang), for Linux Zig; the build is CMake and Ninja.
 
 Screenshots of the end-to-end check are in `build\selftest\<part>\shots`. Look at them after changing the interface.
 `scripts\make-images.ps1` takes the screenshots of the README in both languages.
-The parts are independent and run side by side: `race`, `editor`, `archive`, `map`, `garage`, `grid`, `link`, `radio`, `library`, `english`,
+The parts are independent and run side by side: `race`, `editor`, `archive`, `pit`, `map`, `garage`, `grid`, `link`, `radio`, `library`, `english`,
 `screens-wide`, `screens-square`. The part `map` takes both monitors for a couple of seconds to check the layout of windows.
 `link`, `radio` and `library` talk to two more copies of the program that play the driver.
 

@@ -90,6 +90,7 @@ are translated too. HUD texts are in `src/app/lang.cpp`. `scripts/check_lang.py`
 | `cities.js` | Built-in list of cities for a computer without the game |
 | `widgets.js` | Common parts: clock, sectors, revs, G-force, charts |
 | `race.js`, `atlas.js`, `board.js`, `garage.js`, `tracks.js`, `runs.js`, `pages.js` | Sections |
+| `pit.js` | Pit stop of the engineer; its steps on the driver's computer are in `src/app/pit.cpp`, the calculation in `src/core/pit_stop.cpp` |
 | `panel.js` | Draws panels, their instruments and the rev counter; also sent to phones, so it uses nothing from the other files |
 | `panels.js` | Editor of panels and the window with one panel (page `panel:<id>`) |
 | `screens.js`, `phone.html` | Phones: QR code and list of devices in the settings; the page a phone opens. Served by `src/app/screens.cpp`: HTTP on port 47801, values as server-sent events, read-only |

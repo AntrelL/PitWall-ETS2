@@ -34,6 +34,8 @@ std::string english(const std::string& s) {
         {"# м", "# m"}, {"# км", "# km"}, {"вбок # м     до места # м     угол #°", "offset # m     to box # m     angle #°"},
         {"Старт / финиш", "Start / finish"}, {"Старт", "Start"}, {"Финиш", "Finish"}, {"Сектор #", "Sector #"}, {"Отсечка #", "Split #"}, {"Точка #", "Point #"},
         {"Точка на карте", "Point on the map"},
+        {"Бокс, бокс", "Box, box"}, {"Пит-стоп отменён", "Pit stop cancelled"}, {"Работы начались", "Work has begun"}, {"Стоп в боксе. Сохранитесь и выйдите в главное меню", "Stop in the box. Save and leave for the main menu"},
+        {"Работы выполнены. Загрузите последнее сохранение", "Work done. Load the latest save"}, {"Пит-стоп выполнен за # с. Поехали", "Pit stop done in # s. Go"},
     };
     std::string key;
     std::vector<std::string> numbers;

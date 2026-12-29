@@ -203,7 +203,8 @@ function ReplayView({ id, other }) {
       run.notes.length > 0 && h('div.note.warn', {}, run.notes.map(x => h('div', {}, x))),
       h('div.kv', {}, h('span', {}, 'Дистанция'), h('b', {}, fmtDist(run.distance)), h('span', {}, 'Средняя скорость'), h('b', {}, Math.round(kmh(avg)) + ' км/ч'), h('span', {}, 'Максимальная'), h('b', {}, Math.round(kmh(run.topSpeed)) + ' км/ч'),
         run.reaction >= 0 && [h('span', {}, 'Реакция на старте'), h('b', {}, run.reaction.toFixed(3) + ' с')], run.falseStarts > 0 && [h('span', {}, 'Фальстарты'), h('b', {}, String(run.falseStarts))],
-        h('span', {}, 'Топливо'), h('b', {}, run.fuelUsed.toFixed(2) + ' л'), h('span', {}, 'Новые повреждения'), h('b', {}, (run.damage * 100).toFixed(2) + ' %'))),
+        h('span', {}, 'Топливо'), h('b', {}, run.fuelUsed.toFixed(2) + ' л'), h('span', {}, 'Новые повреждения'), h('b', {}, (run.damage * 100).toFixed(2) + ' %')),
+      (run.stops || []).length > 0 && h('div.stack', { style: 'gap:6px' }, h('h3', {}, 'Пит-стопы'), run.stops.map(p => h('button.item', { onclick: () => seek(p.t) }, h('div', {}, `Круг ${p.lap + 1}`, h('span.num', { style: 'float:right' }, p.seconds.toFixed(1) + ' с')), h('div.dim', {}, [p.litres > 0 && p.litres.toFixed(0) + ' л', p.damage > 0 && 'ремонт ' + p.damage.toFixed(1) + ' %', p.setup && 'настройка ' + p.setup, p.cost > 0 && money(p.cost) + ' €'].filter(Boolean).join(', ') || 'без работ'))))),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Точка'), h('th.num', {}, 'Время'), h('th.num', {}, 'Сектор'), h('th.num', {}, ref ? 'Разница' : 'км/ч'))), h('tbody', {}, out)));
   }
   const keys = e => {

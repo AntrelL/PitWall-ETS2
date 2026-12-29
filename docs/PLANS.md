@@ -141,7 +141,7 @@ The pit box is entered with the same drawing as the place on the grid: `drawBox(
   is closed while installing.
 - "Recovery" brings the car back to the pit at any moment. The run then ends as not finished and the log keeps the event.
 - Without a pit stop on the map there are no limits.
-- Done: repair, a full tank and a setup through the save while the driver is in the main menu (`pit.service`), without a place and a price.
+- Done for 0.12.0: place with a radius, fuel by litres or laps, repair, setup, calculated time in the run, costs in the journal ([rules](RACE-RULES.md#pit-stop)). Not done: the pump by the engine being off, recovery, own garages, charging the money inside the game.
 - The SDK only reads, so repair and moving the car need another way. Try in the game, in this order: the developer console (`goto` and
   moving the truck to the free camera), editing the save (`truck_placement`, wear fields) with a quick load, writing the memory.
 - The time in the pit and the list of work go into the run.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 — in progress
+
+- Pit stop inside a race: a box on the map, the driver is called in, the clock stands while the game saves and loads, and only the calculated time of the work is added.
+- Pit stop: fuel by litres or for a number of laps, repair, a setup; time and price are shown before the stop, the costs go into the journal, the stops into the replay.
+
 ## 0.11.0 — 2026-12-29
 
 The first version tried in the real game, 1.62.4.2. New and not tried there yet: the pit stop and installing a setup from the main menu.

@@ -8,6 +8,7 @@ Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, on Linux `$XDG_DATA_HOME/PitWall-ETS
 | `garage.json` | Car setups: `cars.<id>.{active, setups[{id, name, values, history}], zones}`, `presets`, `physicsCar` |
 | `panels.json` | Panels of this computer, next to `config.json`: `[{id, name, look, w, h, items}]`, see `panels.save` in [API.md](API.md) |
 | `team.json` | Accounts of the team: `entries[{id, at, driver, car, kind, sum, note}]` |
+| `pit.json` | Pit stop: `rules` and the last `order`, see `pit.save` in [API.md](API.md) |
 | `markers.json` | Map markers: `id, name, kind, x, z` |
 | `update/` | Downloaded update |
 | `tracks/<id>.json` | Track |
@@ -32,7 +33,7 @@ Grid: `slots, first, spacing, tolerance, poleRight`. Tracks without it get one p
 
 `trace` is stored by columns, 20 points a second: `t` (s), `x y z` (m), `h` (heading), `v` (m/s), `rpm`, `thr`, `brk`, `str`,
 `fuel` (l), `d` (m from the start), `gear`, `clu` (clutch), `slip` (the worst wheel, −1…1). Runs before 0.4.0 lack the last two.
-Crossed lines are in `passes`: `lap, gate, t, segment, speed, missed`.
+Crossed lines are in `passes`: `lap, gate, t, segment, speed, missed`. Pit stops are in `stops`: `lap, t, seconds, litres, damage` (per cent repaired), `setup, cost`.
 
 ## Shared memory
 
