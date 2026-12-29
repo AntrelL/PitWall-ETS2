@@ -23,9 +23,9 @@ The compiler is llvm-mingw (clang), the build is CMake and Ninja. Versions are f
 | End to end | `scripts\selftest.ps1` | Starts the program with demo data and walks through every screen, about 45 s |
 
 Screenshots of the end-to-end check are in `build\selftest\<part>\shots`. Look at them after changing the interface.
-The parts are independent and run side by side: `race`, `editor`, `archive`, `map`, `garage`, `grid`, `link`, `library`, `english`,
+The parts are independent and run side by side: `race`, `editor`, `archive`, `map`, `garage`, `grid`, `link`, `radio`, `library`, `english`,
 `screens-wide`, `screens-square`. The part `map` takes both monitors for a couple of seconds to check the layout of windows.
-`link` and `library` talk to two more copies of the program that play the driver.
+`link`, `radio` and `library` talk to two more copies of the program that play the driver.
 
 ## Command line
 

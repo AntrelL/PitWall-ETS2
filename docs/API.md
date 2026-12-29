@@ -18,6 +18,8 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `record.start` / `record.stop` | — | `true` / points `[[x,z],...]` |
 | `race.arm` / `race.stop` | — | `true` |
 | `race.autoRearm` | `on` | `true` |
+| `radio.send` | `type` (`start`, `voice`, `end`), `talk`, `mhz`, `data`, `roger` | `true`. The event `radio` goes to everybody else, see [RADIO.md](RADIO.md) |
+| `ui.learn` | `on` | `true`. The next pressed button comes as the event `ptt`: `learned`, `name` |
 | `race.slot` | `slot`, from 0 | `tracks`. Place on the grid, not during a run |
 | `race.reference` | `id`, empty = the best | `true` |
 | `runs.get` | `id` | The whole run with its trace |
@@ -40,7 +42,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `garage.save` | `car`, `active`, `setups`, `zones` (three numbers or nothing) | the same. All setups of one car |
 | `garage.install` | `car` | the same. Builds `pitwall_setup.scs` |
 | `markers.save` | `markers`: `id, name, kind, x, z`; kind is empty, `pit`, `fuel`, `service` or `danger` | `true` |
-| `ui.set` | `layers`, `phrases`, `wheels`, `calm`, `drivers` (`name, color`) | `true`. Added to the stored fields |
+| `ui.set` | `layers`, `phrases`, `wheels`, `calm`, `drivers` (`name, color`), `role`, `radio` | `true`. Added to the stored fields |
 | `lang.set` | `lang`: `en` or `ru` | `true`, event `lang` to every window |
 | `link.listen` | `mode`: `off`, `pc`, `net`; `newKey` | `remote`, `listen`, `invites`, `engineers`, `error`. Disconnects from a driver |
 | `link.connect` | `invite` | `remote`, `ready`, `delay`, `invite`, `error` |

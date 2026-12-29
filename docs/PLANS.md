@@ -21,15 +21,28 @@ To find out: does the driver have the native Linux game or the Windows version t
 
 ## Radio
 
-The next version. The driver plays without the HUD, so the voice of the engineer is the main channel.
+Done for Windows in 0.8.0: [RADIO.md](RADIO.md). Left:
 
-- Push to talk, one speaker at a time: while one side talks the other hears "busy". The driver's button must work while the game has the
-  keyboard: a key read in the background, and later a button of the wheel.
-- Its own section: frequency, volume, squelch, microphone, test. Both sides hear each other only on the same frequency.
-- Sound of a real set: 300–3000 Hz, compression, a little overdrive and hiss, a click when the button is pressed and a noise tail when
-  it is released. Start lights as beeps in the same sound.
-- Voice goes through `Link` in the priority stream, in small frames. Everything is done in the browser part (Web Audio), so it is the same
-  on Windows and Linux.
+- Linux: the talk button through `/dev/input` (`src/app/input.cpp`). The voice itself is in the browser part and needs no changes.
+- Spoken prompts for the pit box, as for the place on the grid.
+- With several drivers: a channel for each of them and one for all.
+
+## Extra screens: phones, tablets, small displays
+
+The driver puts a phone behind the wheel and sees a dashboard; the engineer may use any spare screen the same way.
+
+- A device opens an address of the driver's (or engineer's) program in its browser, nothing is installed. A QR code with the address and
+  a key is shown in the program. This is the same local server Linux needs, so it comes together with it.
+- The list of devices: name, resolution and orientation, taken from the device itself or typed in. Each has its own layout.
+- Layout editor in the program: a frame with the proportions of the device and widgets that snap to a grid and to each other: revs with the
+  zones of the car, gear, speed, lap time and gap, flags, fuel, temperatures, damage, start guide, map, radio state.
+- The device shows only the layout, full screen, and cannot control anything.
+- Low delay: a separate small binary message with the values the layout needs, sent with every frame of the game instead of the 20 per second
+  of `live`; over WebSocket with TCP_NODELAY in the local network. The device draws the newest value at once, without the smoothing of maps.
+  Goal: under 50 ms from the game to the screen, to be measured.
+- Android app (APK), after the browser version: a thin shell around the same page. It finds PitWall in the local network, keeps the screen on,
+  hides the system bars and starts the last layout by itself. Updates from the GitHub releases like the main program; Android asks the
+  user to confirm each installation. Needs a signing key that is kept outside the repository: without the same key updates are refused.
 
 ## Several drivers
 

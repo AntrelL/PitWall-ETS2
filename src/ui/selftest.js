@@ -29,7 +29,7 @@ async function selftest(part) {
       await off(); s = await lib(s => !s.link.remote); check('deleted on both sides', s.tracks.length === 2 && s.runs.length === 5, [s.tracks.length, s.runs.length]);
       return await finish();
     }
-    check('live', await until(() => S.live && S.live.connection === 'live' && (kind !== 'link' || S.demo), kind === 'link' ? 15000 : 5000));
+    check('live', await until(() => S.live && S.live.connection === 'live' && (kind !== 'link' && kind !== 'radio' || S.demo), kind === 'link' || kind === 'radio' ? 15000 : 5000));
     check('demo seeded', S.tracks.length === 2 && S.runs.length === 6);
     const byName = n => S.tracks.find(t => t.name === n), ring = byName('Демо-кольцо');
     await selectTrack(ring.id);
@@ -45,6 +45,31 @@ async function selftest(part) {
     if (kind === 'screens') {
       click('Ждать старт'); await until(() => S.live.race.staging && S.live.race.staging.distance < 9, 30000); await shot('startbox'); await until(() => S.live.race.phase === 'running', 45000); await sleep(1500); await shot('launch'); await sleep(10500);
       for (const k of ['race', 'board', 'garage', 'map', 'pit', 'tracks', 'runs', 'settings']) await page(k);
+    }
+    if (kind === 'radio') {
+      // The engineer of a second pair. Transmissions really travel to the driver's program and back.
+      go('radio'); await sleep(300); check('off at first', Radio.state === 'off' && $('.r-talk').disabled); await shot('off');
+      click('Включить'); check('turns on', await until(() => Radio.state === 'idle' && Radio.stream, 8000), [Radio.state, Radio.error]); await sleep(300); check('overflow', !overflow().length, overflow());
+      const wave = Float32Array.from({ length: 800 }, (_, i) => .5 * Math.sin(i / 5)), back = fromMulaw(toMulaw(wave)); check('codec', Math.max(...wave.map((v, i) => Math.abs(v - back[i]))) < .02);
+      const heard = []; on('radio', d => heard.push(d)); const button = $('.r-talk'), hold = d => button.dispatchEvent(new PointerEvent(d, { pointerId: 1, button: 0 })); button.setPointerCapture = () => {};
+      const at = performance.now(); hold('pointerdown'); check('transmits', Radio.state === 'tx'); check('voice reaches the other computer', await until(() => heard.some(d => d.type === 'voice'), 1500), heard.length); const delay = performance.now() - at; check('delay', delay < 400, delay);
+      await sleep(2200); await shot('talk'); hold('pointerup'); await until(() => heard.some(d => d.type === 'end'), 1000); check('button up ends it', Radio.state === 'idle' && heard[heard.length - 1].type === 'end' && heard[0].type === 'start', heard.map(d => d.type).slice(-3));
+      const voice = heard.filter(d => d.type === 'voice'), loud = Math.max(...voice.map(d => Math.max(...fromMulaw(unpack(d.data)).map(Math.abs)))); check('nothing lost', voice.length > 48 && voice.length < 75, voice.length); check('voice is loud', loud > .3, loud);
+      const buf = new Float32Array(512), rms = () => { Radio.meter.getFloatTimeDomainData(buf); return Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length); }, take = [...heard]; await sleep(300); check('silence when nobody talks', rms() < 1e-4, rms());
+      Radio.replay(take); check('receives', await until(() => Radio.state === 'rx', 500)); let top = 0; for (let i = 0; i < 25; i++) { await sleep(40); top = Math.max(top, rms()); } check('heard', top > .05, top); await shot('receive');
+      Radio.press(); check('busy while receiving', Radio.state === 'busy'); check('closes after the end', await until(() => Radio.state === 'idle', 5000), Radio.state); await sleep(500); check('squelch closes', rms() < 1e-4, rms());
+      Radio.replay(take.slice(0, 20)); await sleep(500); check('lost end is not forever', await until(() => Radio.state === 'idle', 3500), Radio.state);
+      const own = radioMhz(radioSet()); $('.r-memory button:nth-child(2)').click(); await sleep(300); check('another channel', radioMhz(radioSet()) !== own); Radio.replay(take); await sleep(400); check('another frequency is not heard', Radio.state === 'idle'); await sleep(2600);
+      const f = $('.r-freq'); f.value = '461,33'; f.dispatchEvent(new Event('change')); await sleep(200); check('step 12.5 kHz', Math.abs(radioMhz(radioSet()) - 461.325) < 1e-6 && (await rpc('state')).ui.radio.memory[1] === radioMhz(radioSet()), radioSet().memory);
+      // The driver's side: spoken prompts and beeps.
+      const said = [], say = Radio.say; Radio.say = t => said.push(t); const st = (forward, o = {}) => Radio.guide({ phase: 'approach', staging: { forward, side: 0, distance: Math.abs(forward), inBox: Math.abs(forward) < 1.5, stopped: false, headingError: 0, ...o } });
+      for (let d = 60; d > -3; d -= .5) st(d, d > 9 && d < 20 ? { side: 3 } : {}); Radio.say = say; check('prompts', JSON.stringify(said) === JSON.stringify(['50', '30', '20', '20, левее', '10, левее', '10', '5', '3', '2', 'Стоп', 'Назад 2', 'Назад 3']), said);
+      check('message is accepted by the radio', await rpc('pit.message', { text: 'Бокс' }).then(() => true, e => e.message) === true);
+      check('zones set by car.exe arrive', await until(() => S.live.state.revZones.join() === '3100,5200,7100', 6000), S.live.state.revZones);
+      // The driver's mode of the program.
+      go('settings'); await sleep(200); click('Гонщик'); check('driver screen', await until(() => S.viewName === 'driver' && document.querySelectorAll('nav button').length === 5, 1500)); await sleep(300); check('driver overflow', !overflow().length, overflow()); await shot('driver');
+      go('settings'); await sleep(200); click('Инженер'); check('engineer again', await until(() => document.querySelectorAll('nav button').length === 9, 1500), document.querySelectorAll('nav button').length); go('radio'); await sleep(200);
+      click('Выключить'); check('turns off', await until(() => Radio.state === 'off' && !Radio.stream, 1000));
     }
     if (kind === 'grid') {
       // Numbers for the eye: calm under a trembling hand, immediate on a real move, exact at the ends.

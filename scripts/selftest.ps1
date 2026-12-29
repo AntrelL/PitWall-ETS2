@@ -5,17 +5,17 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $base = "$root\build\selftest"
 if (Test-Path $base) { Remove-Item -Recurse -Force $base }
-# The windows overlap; without this the browser freezes the covered ones.
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding'
+# A generated microphone instead of the real one, and no sound.
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --mute-audio'
 # Client sizes are those of the target station: 16:9 at 1920x1080 and a 1280x1024 screen, without taskbar and title.
 $parts = @(
     @('race', 1880, 990), @('editor', 1280, 930), @('archive', 1880, 990),
-    @('map', 1880, 990), @('garage', 1880, 990), @('grid', 1264, 930), @('link', 1880, 990), @('library', 1280, 930), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
+    @('map', 1880, 990), @('garage', 1880, 990), @('grid', 1264, 930), @('link', 1880, 990), @('radio', 1264, 930), @('library', 1280, 930), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
 $failed = 0
-# The part "link" is an engineer. Its driver is a second copy that waits on this computer only.
+# The parts "link" and "radio" are engineers. Their driver is a second copy that waits on this computer only.
 $key = 'TEST-TEST-TEST'; $port = 47900
 New-Item -ItemType Directory -Force "$base\driver" | Out-Null
-[IO.File]::WriteAllText("$base\driver\config.json", (@{ demo = $true; lang = 'ru'; link = @{ listen = 'pc'; port = $port; key = $key } } | ConvertTo-Json))
+[IO.File]::WriteAllText("$base\driver\config.json", (@{ demo = $true; lang = 'ru'; link = @{ listen = 'pc'; port = $port; key = $key }; ui = @{ radio = @{ on = $true } } } | ConvertTo-Json -Depth 5))
 try {
 $driver = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--data', "`"$base\driver`"", '--size', 960, 640 -PassThru
 # "library" copies tracks and runs from a driver without the demo mode: the demo data above moved to the usual place.
@@ -31,9 +31,11 @@ $driver2 = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--data', 
 $batch = if ([Environment]::ProcessorCount -ge 16) { 10 } else { 3 }
 for ($i = 0; $i -lt $parts.Count; $i += $batch) {
     $jobs = foreach ($p in $parts[$i..($i + $batch - 1)]) {
-        $arguments = @('--selftest', $p[0], '--size', $p[1], $p[2], '--data', "`"$base\$($p[0])`"") + $(if ($p[0] -in 'link', 'library') { @('--connect', "`"127.0.0.1:$($port + ($p[0] -eq 'library')) $key`"") })
+        $arguments = @('--selftest', $p[0], '--size', $p[1], $p[2], '--data', "`"$base\$($p[0])`"") + $(if ($p[0] -in 'link', 'library', 'radio') { @('--connect', "`"127.0.0.1:$($port + ($p[0] -eq 'library')) $key`"") })
         @{ Part = $p[0]; Process = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList ($arguments | Where-Object { $_ }) -PassThru }
     }
+    # A change from the command line must reach the running driver and, through the link, the engineer: checked in "radio".
+    if ($i -eq 0) { & "$root\build\car.exe" zones demo.gt 3100 5200 7100 --data "$base\driver" --demo | Out-Null; if ($LASTEXITCODE) { Write-Host 'FAIL car.exe'; $failed++ } }
     $deadline = (Get-Date).AddSeconds(85)
     foreach ($j in $jobs) {
         $left = [Math]::Max(1, ($deadline - (Get-Date)).TotalMilliseconds)

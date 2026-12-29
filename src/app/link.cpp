@@ -32,6 +32,7 @@ void Link::broadcast(const std::string& event, const Json& data, const std::stri
         if (!c->welcome) continue;
         // A slow line: skip frames, but never the ones with new roads.
         if (event == "live" && c->channel->waiting() > 256 * 1024 && !data.contains("roads")) continue;
+        if (event == "radio" && c->channel->waiting() > 64 * 1024) continue;          // late voice is useless; the receiver closes by itself
         if (!data.contains("from")) { c->channel->send("E\n" + ready); continue; }
         Json d = data;                                    // "from" is a window; the engineer has other numbers
         const int from = d["from"];

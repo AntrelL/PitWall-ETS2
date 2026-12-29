@@ -57,7 +57,6 @@ private:
     std::vector<fs::path> modFolders() const;                           // the first one belongs to the game
     void scanGarage();
     Json garageState() const;
-    std::string setupPackage() const;                                   // what the installed mod must contain
     void vehicleChanged();
     Json zonesNow() const;
     void demoLoadsMods();
@@ -66,6 +65,12 @@ private:
     void startLink(const std::string& invite);
     void linkAnswer(int window, const std::string& method, const Json& params, const std::string& text);
     void linkEvent(const std::string& text);
+    Json radio() const;                                                 // settings of the radio on this computer
+    void readTalkButton();
+    std::string talkButton_;
+    bool talkHeld_ = false, learning_ = false;
+    fs::file_time_type setupsAt_{};
+    double sinceSetups_ = 0;
     void askDriver(const std::string& id, const std::string& method, const Json& params);
     void takeLibrary(const Json& d);                                    // keeps a copy of the driver's tracks and runs
     void fetchRuns();

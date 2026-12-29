@@ -200,7 +200,24 @@ void attachView(Window& w) {
             put("/*BOOT*/", "const BOOT=" + Json{{"id", id}, {"main", w->main}, {"page", w->page}, {"params", w->params}, {"lang", g_app->english() ? "en" : "ru"}}.dump() + ";");
             put("/*JS*/", resource(RES_JS));
             resize(*w);
-            w->view->NavigateToString(wide(html).c_str());
+            // The microphone and the audio thread exist only on secure pages, so the page gets an https address that is answered right here.
+            w->view->AddWebResourceRequestedFilter(L"https://pitwall.invalid/*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+            w->view->add_WebResourceRequested(new Handler<ICoreWebView2WebResourceRequestedEventHandler, IID_ICoreWebView2WebResourceRequestedEventHandler, ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs*>(
+                [html](ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* a) {
+                    IStream* body = SHCreateMemStream(reinterpret_cast<const BYTE*>(html.data()), UINT(html.size()));
+                    ICoreWebView2WebResourceResponse* answer = nullptr;
+                    if (body && SUCCEEDED(g_environment->CreateWebResourceResponse(body, 200, L"OK", L"Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store", &answer))) { a->put_Response(answer); answer->Release(); }
+                    if (body) body->Release();
+                    return S_OK;
+                }), &token);
+            w->view->add_PermissionRequested(new Handler<ICoreWebView2PermissionRequestedEventHandler, IID_ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs*>(
+                [](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* a) {
+                    COREWEBVIEW2_PERMISSION_KIND kind{};
+                    a->get_PermissionKind(&kind);
+                    a->put_State(kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE ? COREWEBVIEW2_PERMISSION_STATE_ALLOW : COREWEBVIEW2_PERMISSION_STATE_DENY);
+                    return S_OK;
+                }), &token);
+            w->view->Navigate(L"https://pitwall.invalid/");
             return S_OK;
         }));
 }
@@ -345,6 +362,10 @@ void capture(ICoreWebView2* view, const fs::path& file, std::function<void(bool)
 }
 
 void startEnvironment() {
+    // The radio has to work while the game covers the window, and to sound before the first click.
+    wchar_t given[1024] = L"";
+    GetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", given, 1024);
+    SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", (std::wstring(L"--autoplay-policy=no-user-gesture-required --disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling ") + given).c_str());
     // The loader is a tiny Microsoft DLL; it travels inside the exe.
     const std::string loader = resource(RES_LOADER);
     const fs::path file = g_options.data / "WebView2Loader.dll";

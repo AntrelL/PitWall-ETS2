@@ -1,5 +1,7 @@
 // ---- shell -------------------------------------------------------------------------------------
-const Views = { race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
+const Views = { driver: ['Гонщик', DriverView], race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], radio: ['Рация', RadioView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
+// The driver sees only what is useful at the wheel, the engineer everything else.
+const shownViews = () => Object.keys(Views).filter(k => Views[k][0] && (S.ui && S.ui.role === 'driver' ? ['driver', 'race', 'map', 'radio', 'settings'].includes(k) : k !== 'driver'));
 S.log = [];
 const connEl = h('div.conn', {}, h('i'), h('span', {}, 'Нет связи'));
 const trackSelect = h('select', { 'aria-label': 'Трасса', onchange: act(() => selectTrack(trackSelect.value)) });
@@ -27,7 +29,7 @@ function showLink(l) {
   setText(linkBadge, l.remote ? (l.ready && l.delay >= 0 ? 'Гонщик, ' + l.delay + ' мс' : 'Гонщик') : 'Инженер на связи');
   if (was && was.remote && l.remote && was.ready && !l.ready) toast(l.error || 'Связь с гонщиком пропала', { error: true });
   const quick = was && was.remote === l.remote && was.ready === l.ready && was.error === l.error && l.remote;   // only the delay has changed
-  if (S.viewName === 'settings' && !quick) S.view.refresh();
+  if ((S.viewName === 'settings' || S.viewName === 'driver') && !quick) S.view.refresh();
 }
 on('link', showLink);
 
@@ -94,6 +96,7 @@ on('sync', d => {
   Object.assign(S, rest); updateTop();
   if (rest.ui && rest.ui.layers) Object.assign(MapLayers, rest.ui.layers);
   if (was !== S.selectedTrack) { S.lastRun = null; if (S.view && S.view.trackChanged) S.view.trackChanged(); }
+  if (rest.ui) Radio.apply().catch(() => {});
   if (S.view) S.view.refresh();
 });
 on('reload', act(async d => { if (d.from === BOOT.id) return; const page = S.viewName === 'replay' ? 'runs' : S.viewName, draft = Draft.dirty ? { ...Draft } : null;
@@ -106,11 +109,11 @@ on('runs', d => { S.runs = d.runs; S.lastRun = d.added; if (S.view) S.view.refre
 function buildTop() {
   document.documentElement.lang = Lang.en ? 'en' : 'ru';
   setText(demoBadge, 'Демо'); trackSelect.setAttribute('aria-label', L('Трасса'));
-  fill($('#top'), h('div.brand', {}, 'PitWall'), h('nav', { 'aria-label': 'Разделы' }, Object.entries(Views).filter(([, v]) => v[0]).map(([k, v]) => h('button', { 'data-view': k, onclick: () => go(k) }, v[0])), h('i.mark')),
+  fill($('#top'), h('div.brand', {}, 'PitWall'), h('nav', { 'aria-label': 'Разделы' }, shownViews().map(k => h('button', { 'data-view': k, onclick: () => go(k) }, Views[k][0])), h('i.mark')),
     h('div.right', {}, updateBtn, linkBadge, demoBadge, trackSelect, connEl,
       h('div.row', { style: 'gap:2px' }, h('button.quiet.icon', { title: 'Открыть этот раздел в новом окне', 'aria-label': 'В новом окне', onclick: act(() => rpc('window.open', { page: S.viewName === 'replay' ? 'runs' : S.viewName })) }, icon('M6 3H3v10h10v-3M9 2.5h4.5V7M13.2 2.8 7.5 8.5')),
         h('button.quiet.icon', { title: 'На весь экран (F11)', 'aria-label': 'На весь экран', onclick: act(() => rpc('window.fullscreen')) }, icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10')))));
-  navSize.disconnect(); navSize.observe($('nav'));
+  Radio.show(); navSize.disconnect(); navSize.observe($('nav'));
 }
 on('lang', d => {
   Lang.set(d.lang === 'en'); S.lang = d.lang; buildTop(); updateTop(); showUpdate(S.update); showLink(S.link);
@@ -120,12 +123,13 @@ async function boot() {
   buildTop();
   document.addEventListener('keydown', e => {
     if (e.key === 'F11') { e.preventDefault(); rpc('window.fullscreen'); }
-    if (e.altKey && /^Digit[1-8]$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); go(Object.keys(Views)[e.code[5] - 1]); }
+    if (e.altKey && /^Digit[1-9]$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); const k = shownViews()[e.code[5] - 1]; if (k) go(k); }
   });
-  apply(await rpc('state')); showUpdate(S.update); showLink(S.link);
+  apply(await rpc('state')); buildTop(); updateTop(); showUpdate(S.update); showLink(S.link);
   go(Views[BOOT.page] ? BOOT.page : 'race');
   if (BOOT.main && !S.demo && !S.link.remote && S.game.plugin !== 'installed' && !S.runs.length)
     toast('Плагин ещё не установлен в игру', { action: 'Настроить', onaction: () => go('settings') });
+  Radio.apply().catch(e => toast(e.message, { error: true }));
   if (S.selftest && BOOT.main) selftest(S.selftest);
 }
 boot().catch(e => toast(e.message, { error: true, ms: 60000 }));

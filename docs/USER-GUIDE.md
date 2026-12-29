@@ -26,7 +26,7 @@ The driver opens access in the settings and sends the invitation, the engineer p
 ## Windows and monitors
 
 Settings → "Arrange windows" arranges the windows at once: the race on the wide monitor, telemetry on the second one.
-The arrow button at the top opens the current section in a new window, F11 is full screen, Alt+1…8 switch the sections.
+The arrow button at the top opens the current section in a new window, F11 is full screen, Alt+1…9 switch the sections.
 Windows are linked: a track chosen in one changes in all. Closing the main window, the one opened first, closes all of them;
 they come back in their places next time.
 
@@ -86,6 +86,12 @@ the finish is the last line.
 
 Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, Delete removes a line.
 Changing the lines of a saved track starts its records over: old times cannot be compared with new ones.
+
+**Radio.** Turn it on in "Radio" on both computers and choose the same frequency. Hold the talk button (right Ctrl, can be changed to
+any key or wheel button), speak, release. While somebody talks to you the channel is busy. "Test" plays your own voice as the radio sounds.
+
+**Driver.** The driver starts the same program and chooses "Driver" in "Settings". One screen then shows what is missing, the invitation for the
+engineer and the radio.
 
 **Starting grid.** One place is enough for solo runs. Places, distance to the line, accuracy and spacing are set for each track.
 With several places choose the driver's one in "Race" before the start.

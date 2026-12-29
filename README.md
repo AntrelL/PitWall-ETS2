@@ -26,6 +26,7 @@ One `PitWall-ETS2.exe`, nothing to install: Windows 10/11 with Microsoft Edge is
   the car mod stays untouched, and telemetry confirms what is really fitted.
 - **Two computers.** The engineer connects to the driver over IP, encrypted. Timing stays with the driver, so a lost
   connection does not spoil a run.
+- **Radio.** Push to talk with the sound of a real set, frequencies, a talk button on the wheel, voice prompts instead of a HUD.
 - **Map.** Cities of the game, driven roads, markers, a ruler and an arrow that leads the driver to any point.
 - **Engineer.** Messages over the game, time of day, weather and traffic.
 - English and Russian, several windows, one-click updates, and a demo mode that needs no game.
@@ -59,6 +60,7 @@ build.bat
 |---|---|
 | [User guide](docs/USER-GUIDE.md) | Every section of the program |
 | [Two computers](docs/REMOTE.md) | Driver and engineer over the network |
+| [Radio](docs/RADIO.md) | Push to talk, frequencies, sound |
 | [Garage](docs/GARAGE.md) | Car mods and setups |
 | [Race rules](docs/RACE-RULES.md) | Exact rules of the start, timing and validity |
 | [Architecture](docs/ARCHITECTURE.md) | How the program is built |

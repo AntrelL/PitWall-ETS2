@@ -13,6 +13,7 @@ function RaceView() {
       m.drivers();
     }
   });
+  map.compass = true;
   map.content = () => { const t = trackById(S.selectedTrack); return t && [...t.path, ...t.gates.map(g => [g.x, g.z])]; };
 
   const clock = Clock(), sectors = SectorBar(), records = Records(), revs = RevBar(), car = CarStatus(), hint = h('div.hint');

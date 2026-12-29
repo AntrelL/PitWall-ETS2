@@ -35,6 +35,26 @@ really fitted: the setup, factory values or another mod. Torque, weight and phys
 
 A car without a known torque curve gets 60, 92 and 97 % of the limiter. Own values are stored in `garage.json` and never go into the mod.
 
+## Setups from the command line
+
+`build\car.exe` works with the same `garage.json` and the same rules (`src/core/setups.cpp`). It answers with JSON. A running program takes
+changes over within a second, also the ones made by an editor, and shows them to the engineer.
+
+```
+car.exe list                                      what is installed, warnings
+car.exe show porsche992                           factory values, changes, zones
+car.exe fields                                    what can be changed and the limits
+car.exe set porsche992 engine.torque=3000 transmission.differential_ratio=4.1 --setup Rain
+car.exe set porsche992 engine.torque=factory      back to the value of the mod
+car.exe zones porsche992 auto                     or: zones porsche992 5200 7800 8700
+car.exe export porsche992 > porsche992.json       keep it, edit it
+car.exe apply porsche992.json
+car.exe install porsche992                        writes the mod, the game must be closed
+```
+
+The usual order for a new car: `list`, `show` (read the warnings), `set`, `show`, `install`. Zones need nothing: they are calculated, and set by hand only
+when the calculation does not suit. `--demo` works with the demo data, `--data` and `--mods` with any folders.
+
 ## Physics
 
 `def/vehicle/physics2.sii` (brakes, dampers, anti-roll bars, tyre slip) is one file for all cars.

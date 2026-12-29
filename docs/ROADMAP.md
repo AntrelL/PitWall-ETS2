@@ -2,8 +2,8 @@
 
 ## Next
 
-1. Radio with push to talk and frequencies — [plan](PLANS.md#radio).
-2. Linux: the driver will use it — [plan](PLANS.md#linux).
+1. Linux: the driver will use it — [plan](PLANS.md#linux).
+2. Extra screens: a phone as a dashboard — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
 3. Pit stop: repair and setups only there, recovery — [plan](PLANS.md#pit-stop).
 4. Weather forecast and rain map — [plan](PLANS.md#weather).
 5. Video recorded together with telemetry — [plan](PLANS.md#video-recorded-together-with-telemetry).
@@ -32,10 +32,12 @@ The game is not on the development computer yet, so this was only simulated:
 - [ ] "PitWall Setup" is visible in the mod manager and its values work
 - [ ] The car mods work in 1.50.4.1
 - [ ] Start guide: which point of the car the game reports; the drawing assumes the middle
+- [ ] Radio: real microphone, wheel button, the key inside the game, delay between two computers
 - [ ] Driver and engineer on two real computers
 
 ## Done
 
+- **0.8.0** Radio with push to talk, voice prompts for the driver, driver mode, car setups from the command line
 - **0.7.0** Starting grid with a guide, rev zones for every car, calm numbers, compass, marker types, name and colour of the driver
 - **0.6.0** Driver and engineer on different computers by IP, public repository under MIT, percentages of pedals and steering
 - **0.5.0** Garage: cars from mods, setups, confirmation by telemetry. English and Russian, icon, window titles, smooth map

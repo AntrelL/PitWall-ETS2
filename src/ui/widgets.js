@@ -194,8 +194,8 @@ function SlipView() {
   } };
 }
 function CarStatus() {
-  const slip = SlipView(), rows = {}, el = h('div.carstatus', {}, slip.el, h('div.kv', {}, [['fuel', 'Топливо'], ['avg', 'Расход'], ['oil', 'Масло'], ['water', 'Вода'], ['brakes', 'Тормоза']].map(([k, n]) => [h('span', {}, n), rows[k] = h('b', {}, '—')])),
-    h('div.kv', {}, ['Двигатель', 'Коробка', 'Кабина', 'Шасси', 'Колёса'].map((n, i) => [h('span', {}, n), rows['w' + i] = h('b', {}, '—')])));
+  const slip = SlipView(), rows = {}, el = h('div.carstatus', {}, slip.el, h('div', {}, h('div.kvhead', {}, 'Состояние'), h('div.kv', {}, [['fuel', 'Топливо'], ['avg', 'Расход'], ['oil', 'Масло'], ['water', 'Вода'], ['brakes', 'Тормоза']].map(([k, n]) => [h('span', {}, n), rows[k] = h('b', {}, '—')]))),
+    h('div.wear', { title: 'Износ и повреждения частей машины, 0 % — целая' }, h('div.kvhead', {}, 'Повреждения'), h('div.kv', {}, ['Двигатель', 'Коробка', 'Кабина', 'Шасси', 'Колёса'].map((n, i) => [h('span', {}, n), rows['w' + i] = h('b', {}, '—')]))));
   return { el, update(l) {
     const s = l.state, set = (k, v, cls = '') => { setNum(rows[k], v); if (rows[k].className !== cls) rows[k].className = cls; };
     set('fuel', `${l.car.fuel.toFixed(1)} / ${Math.round(s.fuelCapacity)} л`, s.fuelWarning ? 'red' : ''); set('avg', s.fuelAverage ? (s.fuelAverage * 100).toFixed(1) + ' л/100' : '—');

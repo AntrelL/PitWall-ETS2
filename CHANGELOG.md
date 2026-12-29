@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 — 2026-12-29
+
+- Radio between the driver and the engineer: push to talk, one speaker at a time, frequencies and six channels, sound of a real set with
+  squelch, hiss and roger beep. The talk button is a key, a mouse button or a button of the wheel and works inside the game.
+- The driver can play without the HUD: a voice says the metres to the place on the grid, laps, warnings and the engineer's messages, the start lights beep.
+- Driver mode: the same program with fewer sections and one screen that shows whether everything is ready, the invitation and the radio.
+- The race map has a compass, too.
+- Damage has a heading in the car panel.
+- `car.exe` sets up cars and rev zones from the command line; a running program takes the changes over at once.
+
 ## 0.7.0 — 2026-12-29
 
 - Starting grid: exact places instead of one large box. One place in the middle by default, up to 20 in two columns. The distance to the

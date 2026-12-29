@@ -34,6 +34,9 @@ The experience table comes from the open project TS SE Tool.
 **The driver plays without the HUD.** It stays as an option. The realistic way is the voice of the engineer, so the engineer's screen
 shows exactly what to say: metres forward, metres aside, degrees.
 
+**Radio without a codec library.** Mu-law at 8 kHz needs 64 kbit/s, nothing beside a video stream, and a real set sounds no better.
+It works the same in every browser, so also on Linux.
+
 **The drawn car is about 0.1 s late.** `Glide` in `map.js` draws it between two received positions. Predicting ahead would be faster but shows
 places where the car never was. Timing and numbers are not delayed.
 
