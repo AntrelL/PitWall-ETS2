@@ -30,11 +30,16 @@ The sound is made at the receiver, so each side sets interference, squelch and v
 `src/app/input.cpp` reads a key, a mouse button or a button of a wheel or gamepad every 15 ms, also while the game has the keyboard.
 The default is right Ctrl. The game sees the same key, so it should not be assigned there.
 
+## Volume
+
+The speaker in the top bar is the common volume of the program: radio, signals and voice. It starts at 50 %, which is a quarter of the full
+amplitude. The volume on the radio page is only that of the radio.
+
 ## Prompts for the driver
 
-On the driver's computer the voice of the system says the metres to the place on the grid, "left", "right", "stop", "hold", then laps, warnings and
-messages typed by the engineer. The start has three kinds of [signals](#start-signals). Browsers cannot route this voice through the radio
-effects, so it sounds clean. A real transmission interrupts it.
+In a race everything the driver hears is real: the engineer on the radio and the [start signals](#start-signals). The voice of the computer
+is off and only meant for trying things alone; it says the metres to the place, laps, warnings and typed messages. Without a Russian voice in the system it
+speaks English. Prompts recorded by a real person are [planned](PLANS.md#recorded-prompts).
 
 ## Start signals
 

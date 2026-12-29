@@ -455,7 +455,7 @@ void App::pushLive() {
         Json wheels = Json::array();
         for (uint32_t i = 0; i < std::min(s.wheelCount, kMaxWheels); ++i) {
             const WheelState& w = s.wheels[i];
-            wheels.push_back({{"ground", !!w.onGround}, {"powered", !!w.powered}, {"suspension", w.suspension}, {"slip", wheelSlip(w, m.speed)}, {"radius", w.radius}});
+            wheels.push_back({{"ground", !!w.onGround}, {"powered", !!w.powered}, {"suspension", w.suspension}, {"slip", w.slip}, {"radius", w.radius}});
         }
         j["state"]["wheels"] = std::move(wheels);
     }
@@ -704,9 +704,10 @@ Json App::call(const std::string& method, const Json& p) {
 
     // ---- pit
     if (method == "pit.message") {
-        if (!hud_.enabled() && !radio().value("on", false)) throw std::runtime_error("Гонщик не узнает о сообщении: включите у него рацию или HUD");
+        const std::string text = p.at("text").get<std::string>().substr(0, 400);
+        if (p.value("from", "") == "driver") { send("race", {{"type", "pit"}, {"text", "Гонщик: " + text}}); return true; }
         if (hud_.enabled()) hud_.message(p.at("text"), std::clamp(p.value("seconds", 6.0), 1.0, 60.0));
-        send("race", {{"type", "pit"}, {"text", "Гонщику: " + p.at("text").get<std::string>()}, {"say", p.at("text")}});
+        send("race", {{"type", "pit"}, {"text", "Инженер: " + text}, {"say", text}});
         return true;
     }
     if (method == "pit.hud") { hud_.setEnabled(p.at("on")); config_["hud"] = hud_.enabled(); saveConfig(); return true; }

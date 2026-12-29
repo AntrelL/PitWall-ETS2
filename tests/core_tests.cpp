@@ -76,6 +76,27 @@ static void exactTimes() {
     for (int i = 1; i < 2000; ++i) { a.t = i / 60.0; b.t = (i + 1) / 60.0; a.x = a.t * 50; b.x = b.t * 50; good.add(a, b); if (i % 7 == 0) b.x = a.x; bad.add(a, b); }
     CHECK(good.result().frames == 1800 && good.result().errorMs < .01 && bad.result().errorMs > 15); NEAR(good.result().frameMs, 1000 / 60.0, .01);
 }
+// Wheels that roll must show no slip, whatever the bend, the tyre and the load; wheels that slide must show how much.
+static void wheelSlips() {
+    const auto car = [](float v, float yaw, float right, float squash, float spinRear, float lockFront) {
+        Snapshot s{}; s.wheelCount = 4; s.motion.speed = v;
+        for (int i = 0; i < 4; ++i) {
+            WheelState& w = s.wheels[i]; w.radius = .35f; w.onGround = 1; w.steerable = i < 2; w.powered = i > 1; w.ahead = i < 2 ? 1.3f : -1.3f; w.side = i % 2 ? .8f : -.8f;
+            const float along = v + yaw * w.side, across = right - yaw * w.ahead, ground = i < 2 ? std::hypot(along, across) : std::abs(along);
+            w.angularVelocity = ground * (i < 2 ? 1 - lockFront : 1 / (1 - spinRear)) / (6.2831853f * .35f * squash);
+        }
+        return s;
+    };
+    for (const float yaw : {-1.5f, -.3f, 0.f, .3f, 1.5f}) { Snapshot s = car(12, yaw, 0, 1, 0, 0); measureSlip(s, {12, 0, yaw, .016f}); CHECK(std::abs(s.motion.slip) < 1e-4); }
+    Snapshot s = car(30, 0, 0, .95f, 0, 0); s.motion.throttle = .8f; measureSlip(s, {30, 0, 0, .016f}); NEAR(s.motion.slip, .05, .003);      // not learned yet
+    s.motion.throttle = .1f; for (int i = 0; i < 1200; ++i) measureSlip(s, {30, 0, 0, .016f});
+    CHECK(std::abs(s.motion.slip) < 1e-4); NEAR(s.wheels[0].trim, .95, 1e-3);
+    Snapshot q = car(20, .4f, .5f, .95f, .3f, 0); for (int i = 0; i < 4; ++i) q.wheels[i].trim = s.wheels[i].trim;
+    q.motion.throttle = 1; measureSlip(q, {20, .5f, .4f, .016f}); NEAR(q.motion.slip, .3, 1e-3); CHECK(std::abs(q.wheels[0].slip) < 1e-3 && q.wheels[0].trim == s.wheels[0].trim);
+    q = car(20, 0, 0, .95f, 0, 1); for (int i = 0; i < 4; ++i) q.wheels[i].trim = s.wheels[i].trim;
+    q.motion.brake = 1; measureSlip(q, {20, 0, 0, .016f}); NEAR(q.motion.slip, -1, 1e-6); CHECK(std::abs(q.wheels[3].slip) < 1e-3);
+    q.wheels[1].onGround = 0; measureSlip(q, {20, 0, 0, .016f}); CHECK(q.wheels[1].slip == 0 && q.wheels[0].slip == -1);
+}
 static void standingStart() {
     Rig r(sprint(true));
     r.drive(0, -10, 9.6);                           // to z = 4
@@ -389,7 +410,7 @@ static int showGarage(const char* folder) {
 int main(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
-    geometry(); flyingSprint(); exactTimes(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
+    geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
     archives(dir / "c"); definitions(); garage(dir / "d"); accuracy();
     std::error_code ec; fs::remove_all(dir, ec);

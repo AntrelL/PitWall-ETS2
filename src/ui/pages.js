@@ -20,7 +20,7 @@ function PitView() {
   }
   renderPhrases();
   const text = h('input', { placeholder: 'Например: бокс в конце круга', maxlength: 60, 'aria-label': 'Сообщение' });
-  const sendText = act(async t => { if (!t) return; await rpc('pit.message', { text: t, seconds: 7 }); toast('Отправлено гонщику: ' + t); });
+  const sendText = act(async t => { if (!t) return; await rpc('pit.message', { text: t, seconds: 7 }); });
   const hud = h('input', { type: 'checkbox', checked: S.hud, onchange: act(async () => { await rpc('pit.hud', { on: hud.checked }); S.hud = hud.checked; }) });
   const command = (...commands) => act(async () => { await rpc('game.command', { commands }); toast('Команда отправлена в игру'); });
   const time = h('select', { style: 'width:90px', 'aria-label': 'Время' }, Array.from({ length: 24 }, (_, i) => h('option', { value: i, selected: i === 12 }, i + ':00')));
@@ -106,6 +106,7 @@ function DriverView() {
   const step = (state, name, text, ...actions) => h('div.step.' + state, {}, h('i'), h('div', {}, h('b', {}, name), h('span.dim', {}, text)), h('div.row', {}, actions));
   const freq = h('b.num', { style: 'font-size:22px' }), state = h('span.dim'), talk = h('button.r-talk', { onpointerdown: e => { if (e.button) return; talk.setPointerCapture(e.pointerId); Radio.press(); }, onpointerup: () => Radio.release(), onpointercancel: () => Radio.release() }, 'Говорить');
   const radioOn = act(async () => { S.ui.radio = { ...radioSet(), on: !radioSet().on }; await rpc('ui.set', { radio: S.ui.radio }); await Radio.apply(); render(); });
+  const log = h('div.log', { 'aria-label': 'Журнал' }), refreshLog = () => fill(log, S.log.map(logRow));
   function paint() { const s = Radio.here ? Radio.state : 'off'; side.dataset.state = s; setText(state, RadioNames[s]); setText(freq, radioMhz(radioSet()).toFixed(4) + ' МГц'); talk.disabled = s === 'off'; }
   function render() {
     const g = S.game, l = S.link, c = S.live ? S.live.connection : 'offline', r = radioSet(), invites = l.invites || [], people = l.engineers || [];
@@ -119,11 +120,12 @@ function DriverView() {
       step(r.on ? 'ok' : 'off', 'Рация', r.on ? 'Кнопка передачи: ' + (r.keyName || 'не назначена') : 'Выключена', h('button', { onclick: radioOn }, r.on ? 'Выключить' : 'Включить'), h('button', { onclick: () => go('radio') }, 'Настроить')),
       invites.length > 0 && h('div.stack', { style: 'gap:8px' }, h('h3', {}, 'Приглашение для инженера'), invites.map(i => h('div.row', {}, h('code.grow.ell', {}, i), h('button', { onclick: () => copyText(i, 'Приглашение скопировано') }, 'Скопировать')))));
     fill(side, h('div.card', {}, h('div.row.between', {}, freq, state), talk, h('p.dim', {}, 'Удерживайте кнопку, пока говорите. В игре работает назначенная клавиша или кнопка руля.')),
-      h('div.card', {}, h('h2', {}, 'Во время заезда'), h('p.dim', {}, 'Программу можно свернуть: рация, подсказки голосом и запись продолжают работать.'), h('label.check', { hidden: !S.hudAvailable, title: 'Игра должна работать в окне без рамки' }, h('input', { type: 'checkbox', checked: S.hud, onchange: act(async e => { const on = e.target.checked; await rpc('pit.hud', { on }); S.hud = on; }) }), 'HUD поверх игры')));
+      h('div.card', {}, h('h2', {}, 'Во время заезда'), h('p.dim', {}, 'Программу можно свернуть: рация, сигналы старта и запись продолжают работать.'), h('label.check', { hidden: !S.hudAvailable, title: 'Игра должна работать в окне без рамки' }, h('input', { type: 'checkbox', checked: S.hud, onchange: act(async e => { const on = e.target.checked; await rpc('pit.hud', { on }); S.hud = on; }) }), 'HUD поверх игры')));
+    side.append(h('div.card', {}, h('h2', {}, 'Журнал'), log, logLine())); refreshLog();
     paint();
   }
   Radio.views.add(paint); render(); if (!S.link.remote) rpc('game.state').then(g => { S.game = g; render(); }, () => {});
-  return { el: h('div.page', {}, h('div.driver', {}, steps, side)), live(l) { if (key.split('|')[0] !== l.connection) render(); }, refresh: render, destroy() { Radio.views.delete(paint); } };
+  return { el: h('div.page', {}, h('div.driver', {}, steps, side)), live(l) { if (key.split('|')[0] !== l.connection) render(); }, log: refreshLog, refresh() { if (!side.contains(document.activeElement)) render(); }, destroy() { Radio.views.delete(paint); } };
 }
 
 function SettingsView() {

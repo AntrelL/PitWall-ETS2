@@ -1,9 +1,11 @@
 // ---- radio: push to talk, one speaker at a time -----------------------------------------------------
 // Works in the main window. Voice is 8 kHz mu-law in frames of 40 ms: a real set carries no more than 3 kHz anyway.
 // The sound of the set is made where it is heard; only a clean compressed voice travels.
-const RADIO = { on: false, channel: 0, memory: [446, 446.1, 446.2, 446.3, 446.4, 446.5], volume: .8, noise: .35, squelch: true, distance: true, roger: true, scan: false, prompts: true, mic: '', key: BOOT.os === 'linux' ? 'x11:105' : 'key:163', keyName: 'Right Ctrl' };
+const RADIO = { on: false, channel: 0, memory: [446, 446.1, 446.2, 446.3, 446.4, 446.5], volume: .8, noise: .35, squelch: true, distance: true, roger: true, scan: false, prompts: true, voice: false, mic: '', key: BOOT.os === 'linux' ? 'x11:105' : 'key:163', keyName: 'Right Ctrl' };
 const RadioNames = { off: 'Выключена', idle: 'Свободно', tx: 'Передача', rx: 'Приём', busy: 'Занято' };
 const radioSet = () => ({ ...RADIO, ...(S.ui && S.ui.radio) });
+// The common volume of the program, 0 to 1. Squared, because the ear hears loudness that way.
+const masterVolume = () => S.ui && S.ui.volume !== undefined ? S.ui.volume : .5, loudness = () => masterVolume() ** 2;
 const radioMhz = r => r.memory[r.channel] || 446;
 const sameMhz = (a, b) => Math.abs(a - b) < STEP / 2, radioHears = (r, mhz) => sameMhz(mhz, radioMhz(r)) || r.scan && r.memory.some(f => sameMhz(f, mhz));
 const AHEAD = .15;                                          // seconds, more than two updates of the telemetry
@@ -92,7 +94,7 @@ const Radio = {
       this.starting ||= this.start(r).finally(() => { this.starting = null; });
       await this.starting; if (!this.ctx) return;
     } else if (this.micId !== r.mic) await this.microphone(r.mic);
-    this.out.gain.value = r.volume * 1.4; this.set.port.postMessage({ noise: r.noise, squelch: r.squelch });
+    this.out.gain.value = r.volume * 1.4 * loudness(); this.set.port.postMessage({ noise: r.noise, squelch: r.squelch });
     this.show();
   },
   async start(r) {
@@ -100,7 +102,7 @@ const Radio = {
     try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
     const filter = (type, frequency, Q = .7, gain = 0) => new BiquadFilterNode(ctx, { type, frequency, Q, gain }), chain = (...n) => { n.reduce((a, b) => (a.connect(b), b)); return n; };
     this.ctx = ctx; this.set = new AudioWorkletNode(ctx, 'pitwall-set', { numberOfInputs: 0, outputChannelCount: [1] }); this.mic = new AudioWorkletNode(ctx, 'pitwall-mic', { outputChannelCount: [1] });
-    this.out = new GainNode(ctx, { gain: r.volume * 1.4 }); this.meter = new AnalyserNode(ctx, { fftSize: 2048 });
+    this.out = new GainNode(ctx, { gain: r.volume * 1.4 * loudness() }); this.meter = new AnalyserNode(ctx, { fftSize: 2048 });
     // Straight up to 0.6, then bends towards 1: bursts of noise must not clip.
     const limit = new WaveShaperNode(ctx, { curve: Float32Array.from({ length: 4097 }, (_, i) => { const v = (i / 2048 - 1), a = Math.abs(v) * 3; return Math.sign(v) * (a < .6 ? a : .6 + .38 * Math.tanh((a - .6) / .38)); }) }), before = new GainNode(ctx, { gain: 1 / 3 });
     // The small loudspeaker: no bass, no treble, a hump in the middle.
@@ -182,10 +184,10 @@ const Radio = {
     return ru ? { voice: ru, en: false } : { voice: find('en'), en: true };
   },
   say(text, urgent = false) {
-    if (!window.speechSynthesis || !this.prompting || this.state === 'tx' || this.from !== null) return;
+    if (!window.speechSynthesis || !this.prompting || !radioSet().voice || this.state === 'tx' || this.from !== null) return;
     if (urgent) speechSynthesis.cancel(); else if (speechSynthesis.pending) return;
     const { voice, en } = this.voice(speechSynthesis.getVoices()); if (!voice) return;
-    const u = new SpeechSynthesisUtterance(en ? Lang.find(text, 0) : text); u.voice = voice; u.lang = voice.lang; u.volume = clamp(radioSet().volume, 0, 1); u.rate = 1.15;
+    const u = new SpeechSynthesisUtterance(en ? Lang.find(text, 0) : text); u.voice = voice; u.lang = voice.lang; u.volume = clamp(radioSet().volume * loudness(), 0, 1); u.rate = 1.15;
     this.said = u.text; speechSynthesis.speak(u);
   },
   // Metres to the place on the grid, once for every step, then what to correct.
@@ -251,7 +253,7 @@ function RadioView() {
       h('div.card', {}, h('h2', {}, 'Звук'), h('label.field', {}, 'Микрофон', h('select', { onchange: e => save({ mic: e.target.value }) }, h('option', { value: '' }, BOOT.os === 'linux' ? 'Как в системе' : 'Как в Windows'), mics.map(m => h('option', { value: m.deviceId, selected: m.deviceId === r.mic }, m.label || 'Микрофон')))),
         Radio.error && h('div.note.warn', {}, Radio.error), range('Громкость', 'volume'), range('Помехи', 'noise'),
         tick('Шумоподавитель', 'squelch', 'Без него в паузах слышно шипение эфира'), tick('Связь слабеет вдали от питов', 'distance', 'Считается от ближайшей метки «Питы» на карте: до 800 м чисто, к 6 км едва слышно'), tick('Сигнал в конце передачи', 'roger', 'Собеседник услышит, что вы закончили'), h('div.row', {}, check, h('span.dim', {}, 'Держите и говорите, потом услышите себя, как в рации.'))),
-      !S.link.remote && h('div.card', {}, h('h2', {}, 'Подсказки гонщику'), tick('Голос и сигналы вместо HUD', 'prompts', ''), h('p.dim', {}, 'Метры до места на решётке, огни старта сигналами, круги, предупреждения и сообщения инженера.'), noVoice()),
+      !S.link.remote && h('div.card', {}, h('h2', {}, 'Подсказки гонщику'), tick('Сигналы старта', 'prompts', 'Приготовиться, пять огней и старт'), tick('Голос компьютера', 'voice', 'Синтезатор системы, для проверки без инженера'), r.voice && h('p.dim', {}, 'Метры до места на решётке, круги, предупреждения и сообщения инженера.'), r.voice && noVoice()),
       !Radio.here && h('div.note', {}, 'Говорит и слышит главное окно программы. Здесь можно менять настройки.'));
     paint();
   }

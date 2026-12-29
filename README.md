@@ -26,7 +26,7 @@ One file, nothing to install. Windows 10/11 with Microsoft Edge, or Linux with t
   the car mod stays untouched, and telemetry confirms what is really fitted.
 - **Two computers.** The engineer connects to the driver over IP, encrypted. Timing stays with the driver, so a lost
   connection does not spoil a run.
-- **Radio.** Push to talk with the sound of a real set, frequencies, a talk button on the wheel, voice prompts instead of a HUD.
+- **Radio.** Push to talk with the sound of a real set, frequencies, a talk button on the wheel, start signals by ear.
 - **Map.** Cities of the game, driven roads, markers, a ruler and an arrow that leads the driver to any point.
 - **Engineer.** Messages over the game, time of day, weather and traffic.
 - English and Russian, several windows, one-click updates, and a demo mode that needs no game.

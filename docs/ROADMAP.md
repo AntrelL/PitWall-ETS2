@@ -27,7 +27,7 @@ The game is not on the development computer yet, so this was only simulated:
 - [ ] The HUD is visible over the game in a borderless window
 - [ ] The console opens with `~` under the Russian keyboard layout, commands work, `g_set_weather` takes 0 and 1
 - [ ] Fields `money_account` and `experience_points` in a 1.50 save, the level after loading is the same
-- [ ] Slip: sign and scale of the wheel speed, order of wheels in mods
+- [ ] Slip: near 0 when rolling straight and in bends; scale of the wheel speed, positions and order of wheels in mods
 - [ ] G-force: directions of the acceleration axes
 - [ ] Cities on the map match the game
 - [ ] Car names from mods, the car id equals the folder in the mod

@@ -45,6 +45,9 @@ struct WheelState {
     float   suspension;        // m
     float   angularVelocity;   // rotations per second
     float   ahead;             // m, from the reference point of the vehicle towards its nose
+    float   side;              // m, to the right of it
+    float   slip;              // -1 locked .. 0 rolling .. 1 spinning on the spot
+    float   trim;              // the real rolling radius divided by the radius from the game files; 0 = not learned yet
     uint8_t onGround, powered, steerable, reserved;
 };
 
@@ -86,14 +89,34 @@ struct Snapshot {
     char     vehicleId[64];
 };
 
-// Slip of one wheel. The larger of both speeds is the base, so a standing start gives sane numbers too.
-inline float wheelSlip(const WheelState& w, float speed) {
-    if (!w.onGround || w.radius <= 0) return 0;
-    const float surface = w.angularVelocity * 6.2831853f * w.radius;
-    const float a = surface < 0 ? -surface : surface, b = speed < 0 ? -speed : speed;
-    const float base = a > b ? a : b;
-    if (base < 1.5f) return 0;                         // creeping: only noise
-    return (a - b) / base;
+// How the body moves over the ground, in the space of the vehicle.
+struct BodyMotion { float forward, right; float yaw; float dt; };      // m/s, m/s, rad/s counter-clockwise, s since the last frame
+
+// Slip of every wheel: the speed of its surface against the speed of the ground under it.
+//  * In a bend the outer wheels run a longer way, so the ground speed is taken at the place of the wheel, not of the car.
+//  * A steered wheel rolls where it points, so for it the whole speed counts, for the others the part along the car.
+//  * A loaded tyre rolls on a smaller radius than the files say. The ratio is learned while the car rolls straight without effort.
+inline void measureSlip(Snapshot& s, const BodyMotion& m) {
+    const auto size = [](float v) { return v < 0 ? -v : v; };
+    const bool calm = size(m.forward) > 8 && size(m.right) < 0.2f && size(m.yaw) < 0.02f && s.motion.brake < 0.01f && s.motion.throttle < 0.5f && size(s.accelZ) < 0.4f;
+    float worst = 0;
+    for (uint32_t i = 0; i < s.wheelCount && i < kMaxWheels; ++i) {
+        WheelState& w = s.wheels[i];
+        w.slip = 0;
+        if (!w.onGround || w.radius <= 0) continue;
+        const float along = m.forward + m.yaw * w.side, across = m.right - m.yaw * w.ahead;
+        const float ground = w.steerable ? __builtin_sqrtf(along * along + across * across) : size(along);
+        const float nominal = size(w.angularVelocity) * 6.2831853f * w.radius;
+        if (calm && nominal > 1) {
+            const float ratio = ground / nominal;
+            if (ratio > 0.85f && ratio < 1.15f) w.trim = w.trim <= 0 ? ratio : w.trim + (ratio - w.trim) * (m.dt < 1 ? m.dt * 0.5f : 0.5f);
+        }
+        const float surface = nominal * (w.trim > 0 ? w.trim : 1), base = surface > ground ? surface : ground;
+        if (base < 1.5f) continue;                     // creeping: only noise
+        w.slip = (surface - ground) / base;
+        if (size(w.slip) > size(worst)) worst = w.slip;
+    }
+    s.motion.slip = worst;
 }
 // Lines are crossed by the front axle, as with the light beams of a real race. 0 when the game has not told the positions.
 inline float frontAxle(const Snapshot& s) {
@@ -101,15 +124,6 @@ inline float frontAxle(const Snapshot& s) {
     for (uint32_t i = 0; i < s.wheelCount && i < kMaxWheels; ++i) if (s.wheels[i].ahead > best) best = s.wheels[i].ahead;
     return best < 10 ? best : 0;
 }
-inline float worstSlip(const Snapshot& s) {
-    float worst = 0;
-    for (uint32_t i = 0; i < s.wheelCount && i < kMaxWheels; ++i) {
-        const float v = wheelSlip(s.wheels[i], s.motion.speed);
-        if ((v < 0 ? -v : v) > (worst < 0 ? -worst : worst)) worst = v;
-    }
-    return worst;
-}
-
 struct SharedBlock {
     uint32_t magic;
     uint32_t version;

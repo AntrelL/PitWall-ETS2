@@ -54,6 +54,9 @@ const EN = {
   'В системе нет голоса, слышны только сигналы. Поставьте speech-dispatcher и espeak-ng.': 'The system has no voice, only the signals are heard. Install speech-dispatcher and espeak-ng.',
   'В системе нет голоса, слышны только сигналы. Добавьте его в параметрах Windows: Время и язык → Речь.': 'The system has no voice, only the signals are heard. Add one in the Windows settings: Time & language → Speech.',
   'Русского голоса в системе нет, поэтому подсказки звучат по-английски.': 'The system has no Russian voice, so the prompts are in English.',
+  'Общая громкость': 'Master volume', 'Сигналы старта': 'Start signals', 'Приготовиться, пять огней и старт': 'Get ready, five lights and the start', 'Голос компьютера': 'Computer voice', 'Синтезатор системы, для проверки без инженера': 'The synthesizer of the system, for trying things without an engineer',
+  'Метры до места на решётке, круги, предупреждения и сообщения инженера.': 'Metres to the place on the grid, laps, warnings and messages from the engineer.', 'Написать в журнал': 'Write to the log', 'Инженер: {}': 'Engineer: {}', 'Гонщик: {}': 'Driver: {}',
+  'Программу можно свернуть: рация, сигналы старта и запись продолжают работать.': 'The program can be minimized: the radio, the start signals and the recording go on.',
   // timing
   'Точность хронометража измеряется, пока машина едет ровно быстрее 40 км/ч.': 'Timing accuracy is measured while the car drives steadily above 40 km/h.',
   'Точность хронометража: ±{} мс, кадр {} мс.': 'Timing accuracy: ±{} ms, frame {} ms.', 'Точность хронометража: ±{} мс, кадр {} мс. Игра отдаёт положение и время вразнобой.': 'Timing accuracy: ±{} ms, frame {} ms. The game reports position and time out of step.',

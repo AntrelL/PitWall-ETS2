@@ -45,9 +45,9 @@ Bottles and `~/.wine` are searched, and the one with the newest `config.cfg` win
 Programs are not allowed to read keys there. XWayland still answers while an X11 window has the focus, and the game under Proton is one.
 In other windows use the button in the program, or a wheel button, which always works.
 
-## Voice of the prompts
+## Computer voice
 
-The browser takes voices from speech-dispatcher (`speech-dispatcher`, `espeak-ng`). Without them only the signals are heard, and the radio page says so.
+Off by default. The browser takes voices from speech-dispatcher (`speech-dispatcher`, `espeak-ng`). Without them only the signals are heard, and the radio page says so.
 
 ## Build
 

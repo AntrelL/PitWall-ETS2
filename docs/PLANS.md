@@ -61,11 +61,11 @@ The pit box is entered with the same drawing as the place on the grid: `drawBox(
 - Garages the drivers own in the game appear as bases, read from the save. A list shows or hides each of them, by driver. A base can serve
   as pits, too.
 
-## Voice pack
+## Recorded prompts
 
-The prompts use the voice of the system today. It differs on every computer, may be missing (a Windows without the Russian speech pack, a Linux
-without speech-dispatcher), and cannot be sent through the effects of the radio. Better: phrases made once with a free synthesizer (Piper) or
-recorded by a person, kept in the program and played through the radio like a real engineer. Numbers and corrections are put together from parts.
+No synthetic voices in the finished program: that is the user's decision. A page where the engineer records the phrases with the own microphone
+("box this lap", numbers, "left", "right", "stop"), listens and records again. The program plays them through the radio exactly like live speech.
+Phrases that were not recorded stay silent. The recordings are copied to the driver together with the library.
 
 ## Weather
 

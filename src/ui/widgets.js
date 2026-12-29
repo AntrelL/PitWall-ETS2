@@ -217,4 +217,9 @@ function Clock() {
       : last ? 'Последний заезд' + (last.finished ? '' : ': сход') : t ? t.name : 'Трасса не выбрана');
   } };
 }
-const logRow = e => h('div', { class: e.type + (performance.now() - e.at < 300 ? ' new' : '') }, h('span.num', {}, e.time), e.text);
+// A line of text into the common log: both sides see the same one.
+function logLine() {
+  const text = h('input', { maxlength: 120, placeholder: 'Написать в журнал', 'aria-label': 'Написать в журнал' });
+  return h('form.logline', { onsubmit: act(async e => { e.preventDefault(); const t = text.value.trim(); if (!t) return; text.value = ''; await rpc('pit.message', { text: t, seconds: 7, from: S.ui.role === 'driver' ? 'driver' : 'engineer' }); }) }, text);
+}
+const logRow = e => h('div', { class: 'l-' + e.type + (performance.now() - e.at < 300 ? ' new' : '') }, h('span.num', {}, e.time), e.text);

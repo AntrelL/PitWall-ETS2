@@ -48,6 +48,7 @@ async function selftest(part) {
     }
     if (kind === 'radio') {
       // The engineer of a second pair. Transmissions really travel to the driver's program and back.
+      check('quiet at first', masterVolume() === .5); S.ui.volume = 1;
       go('radio'); await sleep(300); check('off at first', Radio.state === 'off' && $('.r-talk').disabled); await shot('off');
       click('Включить'); check('turns on', await until(() => Radio.state === 'idle' && Radio.stream, 8000), [Radio.state, Radio.error]); await sleep(300); check('overflow', !overflow().length, overflow());
       const wave = Float32Array.from({ length: 800 }, (_, i) => .5 * Math.sin(i / 5)), back = fromMulaw(toMulaw(wave)); check('codec', Math.max(...wave.map((v, i) => Math.abs(v - back[i]))) < .02);
@@ -73,7 +74,8 @@ async function selftest(part) {
       for (; clock < 8.2; clock += .045) Radio.countdown(clock < 2 ? { phase: 'staged', countdown: { light: 2 - clock } } : clock < 8 ? { phase: 'lights', countdown: { light: 2 - clock, go: 8 - clock } } : { phase: 'running' });
       Radio.tone = tone; S.link = link; const due = [[440, 1], [620, 2], [620, 3], [620, 4], [620, 5], [620, 6], [1000, 8]];
       check('start signals on time', beeps.length === 7 && beeps.every((b, i) => b[0] === due[i][0] && Math.abs(b[1] - due[i][1]) < .03), beeps);
-      check('message is accepted by the radio', await rpc('pit.message', { text: 'Бокс' }).then(() => true, e => e.message) === true);
+      for (const from of ['engineer', 'driver']) await rpc('pit.message', { text: 'Бокс', from }); check('both sides write into the log', await until(() => S.log.some(e => e.text === 'Инженер: Бокс') && S.log.some(e => e.text === 'Гонщик: Бокс'), 1500), S.log.slice(0, 3));
+      const gain = v => { S.ui.volume = v; return loudness(); }, loud0 = S.ui.volume; check('master volume', gain(0) === 0 && gain(1) === 1 && Math.abs(gain(.5) - .25) < 1e-9 && !radioSet().voice); S.ui.volume = loud0; go('race'); $('.volumebox button').click(); check('volume panel opens', !$('.volume').hidden && !overflow().length, overflow()); await shot('volume'); $('.volumebox button').click(); go('radio');
       check('zones set by car.exe arrive', await until(() => S.live.state.revZones.join() === '3100,5200,7100', 6000), S.live.state.revZones);
       // The driver's mode of the program.
       go('settings'); await sleep(200); click('Гонщик'); check('driver screen', await until(() => S.viewName === 'driver' && document.querySelectorAll('nav button').length === 5, 1500)); await sleep(300); check('driver overflow', !overflow().length, overflow()); await shot('driver');

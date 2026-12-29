@@ -36,7 +36,7 @@ function RaceView() {
   const el = h('div.race', {}, map.el, h('div.side.panel', {},
     h('div.control', {}, clock.el, sectors.el, lights, hint, boxEl, h('div.row.wrap', {}, buttons, slotRow)), records.el,
     h('div.grow.scroll', {}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Точка'), h('th.num', {}, 'Время'), h('th.num', {}, 'Сектор'), h('th.num', {}, 'К эталону'))), rows)),
-    options, log), telemetry);
+    options, log, logLine()), telemetry);
 
   function fillReference() {
     const t = trackById(S.selectedTrack);

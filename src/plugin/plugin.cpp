@@ -22,6 +22,10 @@ SharedBlock* g_block   = nullptr;
 uint32_t     g_epoch   = 0;
 uint64_t     g_lastTime = 0;
 bool         g_newPhysicsFrame = false;
+scs_value_fvector_t g_body{};     // velocity in vehicle space
+bool         g_hasBody = false;
+double       g_slipTime = 0;
+float        g_slipHeading = 0;
 
 // Invalid on Windows. The file is never truncated: the reader may have it mapped.
 HANDLE wineFile() {
@@ -71,7 +75,14 @@ void publish() {
                           g_now.wearChassis, g_now.wearWheels};
     g_now.motion.damage = 0;
     for (float w : wear) if (w > g_now.motion.damage) g_now.motion.damage = w;
-    g_now.motion.slip = worstSlip(g_now);
+    if (g_newPhysicsFrame) {
+        const double dt = g_now.motion.t - g_slipTime;
+        float turn = g_now.motion.heading - g_slipHeading;                 // the heading wraps at 1
+        turn -= turn > 0.5f ? 1.0f : turn < -0.5f ? -1.0f : 0.0f;
+        const bool steady = dt > 0 && dt < 0.2;
+        measureSlip(g_now, {g_hasBody ? -g_body.z : g_now.motion.speed, g_hasBody ? g_body.x : 0, steady ? float(turn * 6.283185307 / dt) : 0, steady ? float(dt) : 0});
+        g_slipTime = g_now.motion.t; g_slipHeading = g_now.motion.heading;
+    }
     g_now.motion.epoch = g_epoch;
     g_now.updatedMs = GetTickCount64();
 
@@ -139,7 +150,7 @@ SCSAPI_VOID onConfiguration(const scs_event_t, const void* const info, const scs
             if (g_now.gearCount <= a->index) g_now.gearCount = a->index + 1;
         }
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_radius, SCS_VALUE_TYPE_float))   g_now.wheels[a->index].radius = a->value.value_float.value;
-        else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_position, SCS_VALUE_TYPE_fvector)) g_now.wheels[a->index].ahead = -a->value.value_fvector.z;
+        else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_position, SCS_VALUE_TYPE_fvector)) { g_now.wheels[a->index].ahead = -a->value.value_fvector.z; g_now.wheels[a->index].side = a->value.value_fvector.x; }
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_powered, SCS_VALUE_TYPE_bool))   g_now.wheels[a->index].powered = a->value.value_bool.value;
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_steerable, SCS_VALUE_TYPE_bool)) g_now.wheels[a->index].steerable = a->value.value_bool.value;
     }
@@ -169,6 +180,10 @@ SCSAPI_VOID storePlacement(const scs_string_t, const scs_u32_t, const scs_value_
     g_now.motion.pitch   = p.orientation.pitch;
     g_now.motion.roll    = p.orientation.roll;
     g_now.hasPlacement = 1;
+}
+SCSAPI_VOID storeVelocity(const scs_string_t, const scs_u32_t, const scs_value_t* const v, const scs_context_t) {
+    if (!v) return;
+    g_body = v->value_fvector; g_hasBody = true;
 }
 SCSAPI_VOID storeAcceleration(const scs_string_t, const scs_u32_t, const scs_value_t* const v, const scs_context_t) {
     if (!v) return;
@@ -221,6 +236,7 @@ SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version, const scs_telemetry_in
 
     channel(SCS_TELEMETRY_TRUCK_CHANNEL_world_placement, SCS_U32_NIL, SCS_VALUE_TYPE_dplacement, storePlacement, nullptr);
     channel(SCS_TELEMETRY_TRUCK_CHANNEL_local_linear_acceleration, SCS_U32_NIL, SCS_VALUE_TYPE_fvector, storeAcceleration, nullptr);
+    channel(SCS_TELEMETRY_TRUCK_CHANNEL_local_linear_velocity, SCS_U32_NIL, SCS_VALUE_TYPE_fvector, storeVelocity, nullptr);
     channel(SCS_TELEMETRY_TRUCK_CHANNEL_engine_gear, SCS_U32_NIL, SCS_VALUE_TYPE_s32, storeS32, &g_now.motion.gear);
     channel(SCS_TELEMETRY_CHANNEL_game_time, SCS_U32_NIL, SCS_VALUE_TYPE_u32, storeU32, &g_now.gameMinutes);
 

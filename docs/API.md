@@ -26,7 +26,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `runs.delete` / `runs.restore` | `ids` | `runs`, `tracks`, and `failed` after deleting |
 | `runs.comment` | `id`, `text` | `true` |
 | `pit.hud` | `on` | `true` |
-| `pit.message` | `text`, `seconds` | `true` |
+| `pit.message` | `text`, `seconds`, `from`: `engineer` or `driver` | `true`; a line in the common log, from the engineer also on the HUD |
 | `pit.target` | `x`, `z`, `name`; nothing = cancel | `true` |
 | `game.state` | — | Folder, plugin, console, save format |
 | `game.browse` / `game.detect` | — | path |

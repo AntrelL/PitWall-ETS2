@@ -96,7 +96,7 @@ on('sync', d => {
   Object.assign(S, rest); updateTop();
   if (rest.ui && rest.ui.layers) Object.assign(MapLayers, rest.ui.layers);
   if (was !== S.selectedTrack) { S.lastRun = null; if (S.view && S.view.trackChanged) S.view.trackChanged(); }
-  if (rest.ui) Radio.apply().catch(() => {});
+  if (rest.ui) { volume.paint(); Radio.apply().catch(() => {}); }
   if (S.view) S.view.refresh();
 });
 on('reload', act(async d => { if (d.from === BOOT.id) return; const page = S.viewName === 'replay' ? 'runs' : S.viewName, draft = Draft.dirty ? { ...Draft } : null;
@@ -106,14 +106,24 @@ on('reload', act(async d => { if (d.from === BOOT.id) return; const page = S.vie
 on('roadsCleared', d => { if (d.from !== BOOT.id) { S.roads = new Roads([]); if (S.view) S.view.refresh(); } });
 on('runs', d => { S.runs = d.runs; S.lastRun = d.added; if (S.view) S.view.refresh(); });
 
+// The common volume: one for the radio, the signals and the voice.
+const volume = (() => {
+  const slider = h('input', { type: 'range', min: 0, max: 1, step: .05, oninput: () => { S.ui.volume = +slider.value; paint(); Radio.apply().catch(() => {}); }, onchange: act(() => rpc('ui.set', { volume: S.ui.volume })) });
+  const value = h('b.num'), panel = h('div.volume', { hidden: true }, slider, value), button = h('button.quiet.icon', { onclick: () => { panel.hidden = !panel.hidden; paint(); if (!panel.hidden) slider.focus(); } });
+  const paint = () => { const v = masterVolume(); slider.value = v; setText(value, Math.round(v * 100) + ' %'); fill(button, icon(v ? 'M2.5 6v4H5l3.5 3V3L5 6zM11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.5a6.2 6.2 0 0 1 0 9' : 'M2.5 6v4H5l3.5 3V3L5 6zM11 6l3.5 4M14.5 6 11 10')); };
+  document.addEventListener('pointerdown', e => { if (!panel.hidden && !el.contains(e.target)) panel.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') panel.hidden = true; });
+  const el = h('div.volumebox', {}, button, panel);
+  return { el, paint, name() { for (const e of [button, slider]) { e.title = L('Общая громкость'); e.setAttribute('aria-label', L('Общая громкость')); } paint(); } };
+})();
 function buildTop() {
   document.documentElement.lang = Lang.en ? 'en' : 'ru';
   setText(demoBadge, 'Демо'); trackSelect.setAttribute('aria-label', L('Трасса'));
   fill($('#top'), h('div.brand', {}, 'PitWall'), h('nav', { 'aria-label': 'Разделы' }, shownViews().map(k => h('button', { 'data-view': k, onclick: () => go(k) }, Views[k][0])), h('i.mark')),
     h('div.right', {}, updateBtn, linkBadge, demoBadge, trackSelect, connEl,
-      h('div.row', { style: 'gap:2px' }, h('button.quiet.icon', { title: 'Открыть этот раздел в новом окне', 'aria-label': 'В новом окне', onclick: act(() => rpc('window.open', { page: S.viewName === 'replay' ? 'runs' : S.viewName })) }, icon('M6 3H3v10h10v-3M9 2.5h4.5V7M13.2 2.8 7.5 8.5')),
+      h('div.row', { style: 'gap:2px' }, volume.el, h('button.quiet.icon', { title: 'Открыть этот раздел в новом окне', 'aria-label': 'В новом окне', onclick: act(() => rpc('window.open', { page: S.viewName === 'replay' ? 'runs' : S.viewName })) }, icon('M6 3H3v10h10v-3M9 2.5h4.5V7M13.2 2.8 7.5 8.5')),
         h('button.quiet.icon', { title: 'На весь экран (F11)', 'aria-label': 'На весь экран', onclick: act(() => rpc('window.fullscreen')) }, icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10')))));
-  Radio.show(); navSize.disconnect(); navSize.observe($('nav'));
+  volume.name(); Radio.show(); navSize.disconnect(); navSize.observe($('nav'));
 }
 on('lang', d => {
   Lang.set(d.lang === 'en'); S.lang = d.lang; buildTop(); updateTop(); showUpdate(S.update); showLink(S.link);

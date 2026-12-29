@@ -18,7 +18,9 @@ another function, and some channel names were wrong. Telemetry did not work.
 - Wheel speed is in rotations per second, not radians.
 - Throttle, brake and steering come from the `effective` channels: what the car really applies.
 - Fuel is `truck.fuel.amount`, oil pressure is `truck.oil.pressure`.
-- The SDK does not report slip. The plugin compares the speed of the wheel surface with the speed of the car (`wheelSlip`).
+- The SDK does not report slip. `measureSlip` compares the speed of the wheel surface with the speed of the ground under that wheel: velocity of the body
+  (`truck.local.velocity.linear`), yaw rate and position of the wheel, so bends do not look like slip. The rolling radius is learned while the car
+  rolls straight without effort, because a loaded tyre is smaller than its files say.
   Side drift is calculated by the program: the angle between the nose of the car and its movement.
 - Gear ratios, final drive and rev limit come with the truck configuration event.
 

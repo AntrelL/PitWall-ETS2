@@ -154,7 +154,7 @@ MotionSample DemoDriver::step(double dt, bool wantStart, bool go, double before,
     clutch_ = v_ < 0.05 ? 1 : std::max(0.0, clutch_ - dt * 4);
     m.clutch = float(clutch_);
     last_ = m;
-    last_.slip = m.slip = worstSlip(snapshot());
+    last_.slip = m.slip = snapshot().motion.slip;
     return m;
 }
 
@@ -174,7 +174,8 @@ Snapshot DemoDriver::snapshot() const {
     s.wheelCount = 4;
     // Rear wheels spin under power at low speed, front ones slide under braking.
     const double spin = v_ > 0.1 ? 0.45 * throttle_ * std::max(0.0, 1 - v_ / 16) : 0, lock = 0.4 * std::max(0.0, brake_ - 0.35);
-    for (int i = 0; i < 4; ++i) s.wheels[i] = {0.33f, float(0.02 * brake_), float(v_ * (i > 1 ? 1 / (1 - spin) : 1 - lock) / (2 * kPi * 0.33)), i < 2 ? 1.3f : -1.3f, 1, uint8_t(i > 1), uint8_t(i < 2), 0};
+    for (int i = 0; i < 4; ++i) s.wheels[i] = {0.33f, float(0.02 * brake_), float(v_ * (i > 1 ? 1 / (1 - spin) : 1 - lock) / (2 * kPi * 0.33)), i < 2 ? 1.3f : -1.3f, i % 2 ? 0.8f : -0.8f, 0, 1, 1, uint8_t(i > 1), uint8_t(i < 2), 0};
+    measureSlip(s, {float(v_), 0, 0, 0});
     std::strcpy(s.vehicleBrand, "PitWall");
     std::strcpy(s.vehicleName, "Demo GT");
     std::strcpy(s.vehicleId, "demo.gt");

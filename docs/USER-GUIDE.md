@@ -93,6 +93,10 @@ any key or wheel button), speak, release. While somebody talks to you the channe
 "Listen to all channels" hears all six; for 6 seconds after a call you answer on the channel it came from. With a "Pits" marker on the map
 the signal gets weaker with distance; this can be turned off.
 
+The speaker at the top right is the common volume.
+
+**Log.** Events of the race and short lines typed by the engineer or the driver, the same on both sides.
+
 **Start by ear.** A double low beep means get ready, five short ones are the lights, a long high one is the start.
 
 **Driver.** The driver starts the same program and chooses "Driver" in "Settings". One screen then shows what is missing, the invitation for the
