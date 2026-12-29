@@ -43,8 +43,30 @@ async function selftest(part) {
       } else { await rpc('update.check'); check('updated copy runs', await until(() => S.update.status === 'upToDate', 20000), { version: S.version, update: S.update }); }
     }
     if (kind === 'screens') {
-      click('Ждать старт'); await until(() => S.live.race.phase === 'running', 45000); await sleep(1500); await shot('launch'); await sleep(10500);
+      click('Ждать старт'); await until(() => S.live.race.staging && S.live.race.staging.distance < 9, 30000); await shot('startbox'); await until(() => S.live.race.phase === 'running', 45000); await sleep(1500); await shot('launch'); await sleep(10500);
       for (const k of ['race', 'board', 'garage', 'map', 'pit', 'tracks', 'runs', 'settings']) await page(k);
+    }
+    if (kind === 'grid') {
+      // Numbers for the eye: calm under a trembling hand, immediate on a real move, exact at the ends.
+      let t = 10, shown = new Set(); calmed.clear(); for (let i = 0; i < 80; i++) shown.add(percent('x', .3 + (i % 2 ? .012 : -.012), t += .05));
+      check('steady hand, steady number', shown.size <= 2, [...shown]); let n = 0; while (Math.abs(percent('x', .8, t += .05) - 80) > 2 && n < 40) n++; check('real move shows at once', n <= 3, n);
+      percent('x', 0, t += .05); check('zero is exact', percent('x', 0, t += .05) === 0);
+      // The car glides: 20 positions a second arriving unevenly become even steps of 60 frames, a jump of the game is not smeared.
+      const gl = new Glide(), steps = []; let sent = 0, seen = null;
+      for (let now = 1000; now < 5000; now += 1000 / 60) { while (1000 + sent * 50 + (sent % 3) * 9 <= now) { gl.push({ t: 7 + sent * .05, x: sent, z: 0, h: ((.99 + sent * .001) % 1), speed: 20 }, 1000 + sent * 50 + (sent % 3) * 9); sent++; } const c = gl.at(now); if (now > 2500) steps.push(c.x - seen); seen = c.x; }
+      check('car glides evenly', Math.min(...steps) > .2 && Math.max(...steps) < .47, [Math.min(...steps), Math.max(...steps)]);
+      gl.push({ t: 7 + sent * .05, x: 9000, z: 0, h: 0, speed: 20 }, 5000); check('a jump is immediate', gl.at(5001).x === 9000);
+      // Six places in two columns: the program and the map agree, the driver stops in the chosen one.
+      const track = structuredClone(trackById(S.selectedTrack)); track.grid = { slots: 6, first: 5, spacing: 9, tolerance: 1, poleRight: false };
+      S.tracks = (await rpc('tracks.save', { track })).tracks; await selectTrack(track.id); go('race'); await sleep(300);
+      const pick = $('select[aria-label="Место на решётке"]'); check('place can be chosen', pick.options.length === 6 && pick.offsetWidth > 0); pick.value = 3; pick.dispatchEvent(new Event('change'));
+      check('place chosen', await until(() => S.live.race.slot === 3, 1000)); click('Ждать старт');
+      check('same place in the program and on the map', await until(() => { const s = S.live.race.staging, p = gridSlot(trackById(track.id), 3); return s && Math.hypot(s.x - p.x, s.z - p.z) < .05; }, 1000), [S.live.race.staging, gridSlot(trackById(track.id), 3)]);
+      await until(() => S.live.race.staging && S.live.race.staging.distance < 14, 110000); await shot('approach');
+      check('stops in the place', await until(() => S.live.race.phase === 'lights', 15000), S.live.race); check('grid overflow', !overflow().length, overflow()); await shot('grid');
+      const m = S.view.map; m.fit(Array.from({ length: 6 }, (_, i) => gridSlot(trackById(track.id), i)).map(p => [p.x, p.z])); m.scale = 11; await sleep(200); await shot('grid-map');
+      check('starts', await until(() => S.live.race.phase === 'running', 9000)); await sleep(1500); check('place is fixed during a run', await rpc('race.slot', { slot: 1 }).then(() => false, () => true)); await rpc('race.stop');
+      go('tracks'); await sleep(500); check('editor overflow', !overflow().length, overflow()); await shot('grid-editor');
     }
     if (kind === 'garage') {
       go('garage'); const v = S.view.api; await until(() => GarageState.data, 3000);
@@ -58,6 +80,11 @@ async function selftest(part) {
       await type(input('Баланс тормозов вперёд'), 1.3);
       let refused = false; try { await rpc('garage.save', { car: id, active: 'a', setups: [{ id: 'a', name: 'x', values: { [file]: { differential_ratio: 'a }' } } }] }); } catch { refused = true; } check('bad value refused', refused);
       check('game still factory', await until(() => S.live.state.setup.state === 'factory', 1000), S.live.state.setup);
+      // Zones of the rev counter: calculated for this engine, then set by hand.
+      check('zones calculated', S.live.state.revZones.length === 3 && Math.abs(S.live.state.revZones[1] - 6810) < 20, S.live.state.revZones);
+      await type(input('Пора переключать, от'), 6500); check('own zones in use', await until(() => S.live.state.revZones[1] === 6500, 1000), S.live.state.revZones); check('setups untouched by zones', d().setups[id].setups.length === 1);
+      await type(input('Опасная, от'), 100); check('wrong order refused', S.live.state.revZones[2] > 7000, S.live.state.revZones); await shot('garage-zones');
+      click('↺ Рассчитать по двигателю'); check('calculated again', await until(() => Math.abs(S.live.state.revZones[1] - 6810) < 20, 1000), S.live.state.revZones);
       // A point of the curve follows the mouse.
       const c = $('.powerchart'); check('chart has a curve', c.height > 100); await shot('garage-changed');
       click('Установить в игру'); check('installed', await until(() => d().status === 'installed', 3000), [d().status, d().error]);
@@ -127,7 +154,12 @@ async function selftest(part) {
       const w1 = m.event({ offsetX: 200, offsetY: 200 }); check('wheel zooms around the cursor', m.scale > s0 * 2 && Math.hypot(w1.x - w0.x, w1.z - w0.z) * m.scale < 1.5, [m.scale / s0, (w1.x - w0.x) * m.scale]);
       const input = $('.atlas input[type=search]'); input.value = 'Berlin'; input.dispatchEvent(new Event('input')); const found = document.querySelectorAll('.atlas .item'); check('search', found.length === 1, found.length); found[0].click(); await sleep(900);
       const berlin = CITIES.find(c => c[0] === 'Berlin'); check('flies to the city', Math.hypot(m.cx - berlin[2], m.cz - berlin[3]) < 1, [m.cx, m.cz]);
-      await v.api.saveMarkers([{ id: 'a', name: 'Сервис', x: berlin[2] + 2000, z: berlin[3] - 1500 }]); check('marker stored', (await rpc('state')).markers.length === 1);
+      await v.api.saveMarkers([{ id: 'a', name: 'Сервис', kind: 'service', x: berlin[2] + 2000, z: berlin[3] - 1500 }, { id: 'b', name: 'Пит-лейн', kind: 'pit', x: berlin[2] - 1500, z: berlin[3] - 1800 }, { id: 'c', name: 'Заправка', kind: 'fuel', x: berlin[2] - 2500, z: berlin[3] + 900 }, { id: 'd', name: 'Опасный поворот', kind: 'danger', x: berlin[2] + 2600, z: berlin[3] + 1200 }]); const kept = (await rpc('state')).markers; check('marker stored', kept.length === 4 && kept[1].kind === 'pit', kept); await sleep(300); await shot('markers');
+      // Name and colour of the driver, the azimuth agrees with the way the car really moves.
+      const name = $('input[aria-label="Имя гонщика"]'); name.value = 'Антон'; name.dispatchEvent(new Event('change')); await sleep(150); $('.swatches button[aria-label="Оранжевый"]').click(); await sleep(200);
+      const kept0 = (await rpc('state')).ui.drivers; check('driver named and coloured', kept0.length === 1 && kept0[0].name === 'Антон' && kept0[0].color === '#ff9447' && driversNow()[0].color === '#ff9447', kept0);
+      await until(() => S.live.car.speed > 15, 20000); const from = { ...S.live.car }; await until(() => Math.hypot(S.live.car.x - from.x, S.live.car.z - from.z) > 4, 3000); const to = S.live.car, way = (Math.atan2(to.x - from.x, from.z - to.z) * 180 / Math.PI + 360) % 360, off = Math.abs((azimuth(to.h) - way + 540) % 360 - 180);
+      check('compass shows the direction of travel', off < 15, [azimuth(to.h), way]); check('map overflow', !overflow().length, overflow()); await shot('compass');
       await v.api.guide({ name: 'Berlin', x: berlin[2], z: berlin[3] }); check('driver guided', await until(() => S.live.target && S.live.target.name === 'Berlin', 1000)); await shot('berlin');
       await rpc('dev.hud', { name: 'hud-target', target: [berlin[2], berlin[3], 'Berlin'] }); await sleep(200);
       v.api.setRuler(true); v.map.onpointer('click', { x: 0, z: 0 }); v.map.onpointer('click', { x: 3000, z: 4000 }); check('ruler', $('.dist').textContent === '5.00 км', $('.dist').textContent);

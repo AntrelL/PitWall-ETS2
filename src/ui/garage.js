@@ -78,6 +78,19 @@ function GarageView() {
     if (kind !== 'physics' && p && !p.readable) return h('div.card', {}, head, h('p.dim', {}, 'Автор мода закодировал этот файл, а открытой копии рядом нет. Изменить его нельзя.'));
     return h('div.card', {}, head, body());
   }
+  // Zones belong to the rev counter of PitWall, not to the mod, so they can be changed without a setup.
+  const zones = () => { const own = stored().zones, auto = (chosen('engine') || {}).zones || []; return { own: own && own.length === 3 ? own : null, auto, now: own && own.length === 3 ? own : auto }; };
+  function zonesCard() {
+    const { own, auto, now } = zones(), limit = Math.max(value('engine', 'rpm_limit') || 0, now[2] ? now[2] / .97 : 0);
+    const put = z => { const n = structuredClone(stored()); if (z) n.zones = z; else delete n.zones; return store(n).then(render); };
+    if (!now.length) return h('div.card', {}, h('h2', {}, 'Зоны оборотов'), h('p.dim', {}, 'Предел оборотов этой машины станет известен, когда гонщик сядет в неё.'));
+    const edges = [0, ...now, limit], colors = ['', TIMING.green, TIMING.yellow, TIMING.red];
+    return h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Зоны оборотов'), h('span.dim', {}, own ? 'свои' : 'рассчитаны')),
+      h('div.zones', {}, colors.map((c, i) => h('i', { style: `flex:${Math.max(0, edges[i + 1] - edges[i])};${c && 'background:' + c}` }))),
+      [['Рабочая, от', TIMING.green], ['Пора переключать, от', TIMING.yellow], ['Опасная, от', TIMING.red]].map(([name], i) => h('div.field-row', { class: own && own[i] !== auto[i] ? 'changed' : '' }, h('span', {}, name),
+        h('input.num', { type: 'number', step: 50, value: now[i], 'aria-label': name, onchange: e => { const n = [...now]; n[i] = Math.round(+e.target.value) || auto[i]; if (!(n[0] > 0 && n[0] < n[1] && n[1] < n[2] && n[2] <= 50000)) { toast('Зоны оборотов должны идти по возрастанию', { error: true }); render(); return; } put(n); } }), h('span.dim', {}, 'об/мин'), h('span'))),
+      own ? h('div', {}, h('button.quiet', { onclick: () => put(null) }, '↺ Рассчитать по двигателю')) : h('p.dim', {}, 'Рабочая зона — обороты, которые остаются после переключения вверх. Переключать пора после пика мощности, опасная зона — последние 3 % до ограничителя.'));
+  }
   function editor() {
     const c = car(), s = stored(), t = setup(), locked = !t;
     const pick = h('select', { style: 'width:230px', 'aria-label': 'Настройка', onchange: () => store({ ...stored(), active: pick.value }).then(render) }, h('option', { value: '' }, 'Заводская'), s.setups.map(x => h('option', { value: x.id, selected: x.id === s.active }, x.name)));
@@ -92,6 +105,7 @@ function GarageView() {
       !t && h('div.note', {}, 'Это заводские значения мода. Создайте настройку, чтобы их менять. Сам мод машины остаётся нетронутым.'),
       h('div.cards', {},
         section('engine', 'Двигатель', () => ['torque', 'rpm_limit', 'rpm_idle', 'rpm_limit_neutral', 'engine_brake', 'rpm_range_power', 'rpm_range_low_gear', 'rpm_range_high_gear'].map(k => row('engine', k, locked))),
+        zonesCard(),
         section('transmission', 'Коробка передач', () => [row('transmission', 'differential_ratio', locked), row('transmission', 'stall_torque_ratio', locked),
           h('div.gearlist', {}, ratios.map((r, i) => h('div.field-row', { class: own('transmission').ratios_forward && (factory('transmission').ratios_forward || [])[i] !== r ? 'changed' : '' }, h('span', {}, (i + 1) + ' передача'), number('transmission', 'ratios_forward', r, (x, o) => setGear(i, x, o), .01, locked), h('span'), h('span.num.dim.back', {}, limit ? `${exact ? '' : '≈ '}${Math.round(topSpeed(r, diff, limit))} км/ч` : '')))),
           ratios.length > 0 && h('div.row.wrap', {}, h('button', { disabled: locked || ratios.length >= 16, onclick: () => edit('transmission', 'ratios_forward', [...ratios, +(ratios[ratios.length - 1] * .85).toFixed(3)]) }, 'Добавить передачу'), h('button', { disabled: locked || ratios.length < 2, onclick: () => edit('transmission', 'ratios_forward', ratios.slice(0, -1)) }, 'Убрать последнюю'), back('transmission', 'ratios_forward'))]),
@@ -122,6 +136,7 @@ function GarageView() {
       for (let i = 0; i <= 4; i++) { const y = Math.round(Y(i / 4)) + .5; g.strokeStyle = '#232b34'; g.beginPath(); g.moveTo(L0, y); g.lineTo(w - R0, y); g.stroke(); g.fillStyle = '#eef1f4'; g.textAlign = 'right'; g.fillText(String(Math.round(topT * i / 4)), L0 - 6, y); g.fillStyle = '#5fb3ff'; g.textAlign = 'left'; g.fillText(String(Math.round(topP * i / 4)), w - R0 + 6, y); }
       const step = end > 6000 ? 2000 : end > 3000 ? 1000 : 500; g.fillStyle = '#77828f'; g.textAlign = 'center'; for (let r = 0; r <= end; r += step) g.fillText(String(r), X(r), hh - 10);
       const line = (list, f, color, dash) => { g.strokeStyle = color; g.lineWidth = dash ? 1.3 : 2; g.setLineDash(dash ? [4, 4] : []); g.beginPath(); list.forEach((p, i) => i ? g.lineTo(X(p[0]), f(p)) : g.moveTo(X(p[0]), f(p))); g.stroke(); g.setLineDash([]); };
+      const z = zones().now; if (z.length) for (const [i, c] of [TIMING.green, TIMING.yellow, TIMING.red].entries()) { g.fillStyle = c; const from = X(Math.min(z[i], end)), to = X(Math.min(i < 2 ? z[i + 1] : limit, end)); g.fillRect(from, hh - 25, Math.max(0, to - from - 1), 3); }
       const yT = p => Y(p[1] / topT), yP = p => Y(hp(p[1], p[0]) / topP);
       if (setup()) { line(stock, yT, '#77828f', 1); line(stock, yP, '#3f6d96', 1); }
       line(mine, yT, '#eef1f4'); line(mine, yP, '#5fb3ff');

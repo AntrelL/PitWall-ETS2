@@ -17,11 +17,12 @@ enum class Phase {
 };
 const char* phaseName(Phase p);
 
-// Where the vehicle stands relative to the start line.
+// Where the vehicle stands relative to its place on the grid.
 struct Staging {
-    double distance = 0;      // straight-line distance to the box, m
+    double distance = 0;      // straight-line distance to the place, m
     double along = 0;         // m along the driving direction, negative = before the line
-    double lateral = 0;       // m, positive = right of the centre
+    double forward = 0;       // m to go forward to the place, negative = too far
+    double side = 0;          // m, positive = the car is right of the place
     double headingError = 0;  // degrees, positive = nose points left of where it should
     bool inBox = false, straight = false, stopped = false;
     std::string hint;         // instruction for the driver
@@ -34,8 +35,7 @@ struct EngineEvent {
 
 class RaceEngine {
 public:
-    // The box is behind the line: from 1 cm to kBoxLength.
-    static constexpr double kBoxLength = 8, kMaxHeadingError = 10, kStopSpeed = 0.3;
+    static constexpr double kMaxHeadingError = 10, kStopSpeed = 0.3;
     static constexpr double kFalseStartMove = 0.3, kGateHeight = 7, kTraceStep = 0.05;
     // The next line also counts when it is passed beside the road, up to this far from its end.
     static constexpr double kWideMargin = 30;
@@ -52,6 +52,7 @@ public:
     void setReference(std::optional<Run> run);         // run to compute deltas against
     void setBestSectors(std::vector<double> s) { bestSectors_ = std::move(s); }
     void setVehicle(std::string v) { vehicle_ = std::move(v); }
+    void setSlot(int slot);                            // place on the grid, from 0; not during a run
     void arm();
     void stop();                                       // abort the run or disarm
     void connectionLost();
@@ -61,6 +62,8 @@ public:
     const std::optional<Track>& track() const { return track_; }
     const std::optional<Run>& reference() const { return reference_; }
     const Run& current() const { return run_; }
+    int slot() const { return track_ ? std::min(slot_, track_->grid.slots - 1) : 0; }
+    Vec2 place() const { return place_.at; }
     const Staging& staging() const { return staging_; }
     double elapsed() const { return phase_ == Phase::Running ? last_.t - t0_ : 0; }
     std::optional<double> delta() const { return delta_; }
@@ -99,6 +102,8 @@ private:
     bool haveLast_ = false;
     MotionSample last_{};
     Staging staging_;
+    int slot_ = 0;
+    Slot place_;                                       // of the current slot
 
     double stagedSince_ = 0, lightsAt_ = 0, goAt_ = 0;
     MotionSample stagedAt_{};

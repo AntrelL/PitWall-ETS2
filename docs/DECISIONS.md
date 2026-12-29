@@ -31,6 +31,15 @@ The canvas has twice the resolution of the screen, otherwise thin slanted lines 
 **Only text saves are edited.** The game can write them itself (`g_save_format 2`). This is safer than parsing the binary format.
 The experience table comes from the open project TS SE Tool.
 
+**The driver plays without the HUD.** It stays as an option. The realistic way is the voice of the engineer, so the engineer's screen
+shows exactly what to say: metres forward, metres aside, degrees.
+
+**The drawn car is about 0.1 s late.** `Glide` in `map.js` draws it between two received positions. Predicting ahead would be faster but shows
+places where the car never was. Timing and numbers are not delayed.
+
+**Calm numbers only on the screen.** Averaging recorded data would lose accuracy. Only the shown percentage is filtered, and a real move
+passes the filter at once.
+
 **World commands through the game console.** The console is a regular mechanism. Writing the memory depends on the version and may crash the game.
 
 **Undo instead of a question.** Deleted runs are in `trash`, one button brings them back.

@@ -9,12 +9,14 @@ A flying start skips `staged` and `lights`.
 
 ## Standing start
 
-- The box is 8 m before the line and as wide as the line.
-- Conditions: the reference point of the car is in the box, the heading is off by 10° at most, the speed is below 0.3 m/s.
+- The grid has 1 to 20 places. One place is in the middle of the road; more of them stand in two staggered columns, a quarter of the line
+  width from the middle. Several places follow the bends of the route.
+- By default the middle of the car stops 4 m before the line, with an accuracy of ±1.5 m in both directions. All of it is set per track.
+- Conditions: the reference point of the car is within the accuracy of its place, the heading is off by 10° at most, the speed is below 0.3 m/s.
 - After 2 s the countdown begins: five lights, one a second, then a random pause of 0.4–2.5 s, then the lights go out.
 - The clock starts when the lights go out, not when the car moves.
 - Reaction is the time until the car has moved 0.2 m.
-- False start: more than 0.3 m before the lights are out. The car must return to the box; the number of false starts is stored in the run.
+- False start: more than 0.3 m before the lights are out. The car must return to its place; the number of false starts is stored in the run.
 
 ## Flying start
 
@@ -41,7 +43,7 @@ The clock starts when the car crosses the start line in the right direction.
 
 ## Laps and finish
 
-- Circuit: the start line closes a lap. Leaving the box through it is not a lap.
+- Circuit: the start line closes a lap. Leaving the grid through it is not a lap, and lines between the grid and the start do not count.
 - 0 laps means no limit: the run ends with "Stop the run". Complete laps count.
 - A track from A to B (rally) ends at the last line.
 
@@ -52,7 +54,7 @@ A run is aborted when the engineer stops it, the connection to the game is lost,
 
 ## Reference and records
 
-- Only runs of the same track and the same revision are compared. The revision grows when the lines, the type of the track or of the start change.
-- The record is the best valid time with the same number of laps. For runs without a limit it is the best lap.
+- Only runs of the same track and the same revision are compared. The revision grows when the lines, the type of the track or of the start, or the distances of the grid change.
+- The record is the best valid time with the same number of laps from the same place on the grid. For runs without a limit it is the best lap.
 - A best sector may come from an invalid run, but not right after a missed line.
 - Live gap: the closest point of the reference is found and the time there is compared.

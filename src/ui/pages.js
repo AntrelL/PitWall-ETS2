@@ -2,9 +2,10 @@
 function PitView() {
   const map = new MapView({ follow: true, draw(m) {
     const t = trackById(S.selectedTrack), l = S.live;
-    if (t) { m.track(closedPath(t), sectorTint(t, l)); t.gates.forEach((g, i) => m.gate(g, { start: i === 0, label: gateLabel(g, i, t.circuit, t.gates.length) })); }
+    if (t) { m.track(closedPath(t), sectorTint(t, l)); t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && t, label: gateLabel(g, i, t.circuit, t.gates.length) })); }
+    m.marks();
     if (l && l.target) m.pin(l.target.x, l.target.z, l.target.name, '#5fb3ff', true);
-    if (l && l.car) m.car(l.car, l.connection === 'live' ? '#5fb3ff' : '#77828f', true);
+    m.drivers();
   } });
   map.content = () => { const t = trackById(S.selectedTrack); return t && [...t.path, ...t.gates.map(g => [g.x, g.z])]; };
   map.scale = .55; map.fitted = true;
@@ -114,7 +115,8 @@ function SettingsView() {
       linkBlock(),
       h('div.card', {}, h('h2', {}, 'Экраны'), h('p.dim', {}, 'Любой раздел можно открыть в отдельном окне кнопкой в шапке. Программа запомнит, где стояло каждое окно, и откроет их так же.'),
         screens && h('div.monitors', {}, screens.monitors.map((m, i) => h('div.monitor', { style: `aspect-ratio:${m.w}/${m.h}` }, h('b.num', {}, `${m.w} × ${m.h}`), h('span.dim', {}, i ? 'второе окно' : 'главное окно')))),
-        screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Расставить окна'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, 'Сейчас подключён один монитор.')),
+        screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Расставить окна'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, 'Сейчас подключён один монитор.'),
+        h('label.check', { title: 'Полоски, графики и записи всегда точные' }, h('input', { type: 'checkbox', checked: S.ui.calm !== false, onchange: act(async e => { S.ui.calm = e.target.checked; await rpc('ui.set', { calm: S.ui.calm }); }) }), 'Не давать дрожать процентам педалей и руля')),
       h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Язык'), h('div.row', {}, [['ru', 'Русский'], ['en', 'English']].map(([id, n]) => h('button', { 'aria-pressed': String(Lang.en === (id === 'en')), onclick: act(() => rpc('lang.set', { lang: id })) }, n))))),
       h('div.card', {}, h('h2', {}, 'Обновления'), updateBlock()),
       !S.link.remote && h('div.card', {}, h('h2', {}, 'Демо-режим'), h('p.dim', {}, 'Виртуальный гонщик ездит по встроенной трассе. Данные демо хранятся отдельно от настоящих.'), h('div', {}, h('button', { onclick: () => setDemo(!S.demo) }, S.demo ? 'Выключить демо' : 'Включить демо'))),

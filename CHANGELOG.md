@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 — 2026-12-29
+
+- Starting grid: exact places instead of one large box. One place in the middle by default, up to 20 in two columns. The distance to the
+  line, the accuracy and the spacing are set for each track. The grid follows the bends of the route.
+- Start guide: a drawing to scale with a 1 m grid, the car, its place, the line, and how far to go forward, sideways and turn.
+- The engineer chooses the place on the grid. Records are kept for each place, because the way to the line differs.
+- Rev zones for every car: white, green, yellow and red, calculated from its torque curve, gears and limiter. They can be set by hand in the garage.
+- Percentages of pedals and steering no longer flicker. Bars, charts and recordings stay exact; the calming can be turned off in the settings.
+- Close up, the map shows the car in its real size and the road in its real width.
+- Map: a compass with the azimuth of the driver, coordinates on the grid, position and heading of the car, length and record of a track.
+- Markers of the map have types: pits, fuel station, service, hazard. They are shown in the race too.
+- The car moves smoothly on the maps and in the start guide instead of jumping from one received position to the next.
+- Captions of lines, markers and drivers on the maps are small plates instead of outlined bold text.
+- The driver has a name and one of eight colours on the maps.
+
 ## 0.6.1 — 2026-12-29
 
 - The program starts in English. Russian is one click away in the settings; an existing installation keeps its language.

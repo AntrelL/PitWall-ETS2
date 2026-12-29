@@ -1,7 +1,7 @@
 // ---- track editor -------------------------------------------------------------------
 const Draft = { track: null, dirty: false, undo: [], redo: [] };
 const uid = () => 'g' + Math.random().toString(36).slice(2, 9);
-const newTrack = () => ({ id: '', name: L('Новая трасса'), notes: '', circuit: true, standingStart: true, laps: 3, gates: [], path: [] });
+const newTrack = () => ({ id: '', name: L('Новая трасса'), notes: '', circuit: true, standingStart: true, grid: { ...GRID }, laps: 3, gates: [], path: [] });
 
 function TracksView() {
   let mode = 'select', sel = -1, grab = null, ghost = null, drawing = null;
@@ -16,12 +16,12 @@ function TracksView() {
         if (!drawing) m.track(path);
         m.line(path, '#5fb3ff', drawing ? 4 : 2);
         if (drawing && ghost && t.path.length) m.line([t.path[t.path.length - 1], [ghost.x, ghost.z]], '#5fb3ff', 2, [6, 6]);
-        t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && t.standingStart, selected: i === sel, color: i === sel ? '#5fb3ff' : '#eef1f4', label: gateLabel(g, i, t.circuit, t.gates.length) }));
+        t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && t, selected: i === sel, color: i === sel ? '#5fb3ff' : '#eef1f4', label: gateLabel(g, i, t.circuit, t.gates.length) }));
         if (sel >= 0 && mode === 'select') { const [x, y] = handle(m, t.gates[sel]); m.g.beginPath(); m.g.arc(x, y, 7, 0, 7); m.g.fillStyle = '#5fb3ff'; m.g.fill(); }
         if (mode === 'gate' && ghost) m.gate(ghost, { color: 'rgba(95,179,255,.8)' });
       }
       const l = S.live;
-      if (l && l.car) m.car(l.car, '#ffcf40', false);
+      if (l && l.car) { m.moving = true; m.car(shownCar(), '#ffcf40', false); }
     },
     onpointer
   });
@@ -209,10 +209,15 @@ function TracksView() {
     const n = t.gates.length;
     fill(inspector,
       field('Название', h('input', { value: t.name, maxlength: 80, oninput: e => change(t => { t.name = e.target.value; }, { merge: 'name' }) })),
-      h('div.row', {}, field('Тип', h('select', { onchange: e => change(t => { t.circuit = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.circuit }, 'Кольцо'), h('option', { value: '0', selected: !t.circuit }, 'Из А в Б (ралли)'))),
+      h('div.row.trackrow', {}, field('Тип', h('select', { onchange: e => change(t => { t.circuit = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.circuit }, 'Кольцо'), h('option', { value: '0', selected: !t.circuit }, 'Из А в Б (ралли)'))),
         field('Старт', h('select', { onchange: e => change(t => { t.standingStart = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.standingStart }, 'С места'), h('option', { value: '0', selected: !t.standingStart }, 'С хода'))),
         t.circuit && field('Кругов', h('input', { type: 'number', min: 0, max: 999, value: t.laps, title: '0 — без ограничения', onchange: e => change(t => { t.laps = clamp(Math.round(+e.target.value || 0), 0, 999); }) }))),
       t.circuit && t.laps === 0 && h('p.dim', {}, '0 кругов: заезд идёт, пока инженер его не остановит.'),
+      t.standingStart && h('div.stack', { style: 'gap:8px' }, h('h3', {}, 'Стартовая решётка'), (() => {
+        const q = gridOf(t), num = (name, key, min, max, step, hint) => field(name, h('input', { type: 'number', min, max, step, title: hint, value: q[key], onchange: e => change(t => { const v = clamp(+e.target.value || GRID[key], min, max); t.grid = { ...gridOf(t), [key]: key === 'slots' ? Math.round(v) : v }; if (t.grid.first < t.grid.tolerance + .1) t.grid.first = +(t.grid.tolerance + .1).toFixed(1); }) }));
+        return [h('div.row', {}, num('Мест', 'slots', 1, 20, 1, 'Для одиночных заездов хватит одного, по центру дороги'), num('До линии, м', 'first', .4, 40, .5, 'От линии старта до середины машины на первом месте'), num('Точность ±, м', 'tolerance', .3, 4, .1, 'Насколько машина может отстоять от места')),
+          q.slots > 1 && h('div.row', {}, num('Шаг, м', 'spacing', 4, 30, .5, 'Расстояние вдоль дороги между соседними местами'), field('Первое место', h('select', { onchange: e => change(t => { t.grid = { ...gridOf(t), poleRight: e.target.value === '1' }; }) }, h('option', { value: '0', selected: !q.poleRight }, 'Слева'), h('option', { value: '1', selected: q.poleRight }, 'Справа'))))];
+      })()),
       h('div.dim', {}, t.path.length > 1 ? 'Длина маршрута ' + fmtDist(pathLength(t.path)) : 'Маршрут не задан. Он не обязателен, но помогает расставить линии.'),
       h('div.row.wrap', {}, h('button', { onclick: split }, 'Разделить на секторы'), n > 0 && h('button', { title: 'Те же линии в обратном направлении', onclick: reverse }, 'Развернуть трассу'), t.path.length > 0 && h('button.quiet', { onclick: () => change(t => { t.path = []; }) }, 'Стереть маршрут')),
       h('h3', {}, 'Линии по порядку проезда'),

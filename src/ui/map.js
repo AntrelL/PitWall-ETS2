@@ -64,9 +64,78 @@ const landPath = (() => { let p = null; return () => {
   return p;
 }; })();
 const countryLabels = Object.entries(COUNTRY_NAMES).filter(([k]) => k !== 'russia').map(([k, name]) => { const c = CITIES.filter(q => q[1] === k); return { name, n: c.length, x: c.reduce((s, q) => s + q[2], 0) / c.length, z: c.reduce((s, q) => s + q[3], 0) / c.length }; }).sort((a, b) => b.n - a.n);
-const MapLayers = { land: true, cities: true, modCities: true, roads: true };
+const MapLayers = { marks: true, grid: true, compass: true, land: true, cities: true, modCities: true, roads: true };
 const setLayer = act(async (k, v) => { MapLayers[k] = v; if (S.view && S.view.map) S.view.map.dirty = true; await rpc('ui.set', { layers: MapLayers }); });
 const EUROPE = [[-62000, -78000], [92000, 62000]];
+
+// Places of a standing start, the same as Track::slot() in track.cpp.
+const GRID = { slots: 1, first: 4, spacing: 8, tolerance: 1.5, poleRight: false };
+const gridOf = t => ({ ...GRID, ...(t && t.grid) });
+function gridSlot(t, i) {
+  const g = t.gates[0], q = gridOf(t), back = q.first + i * q.spacing, side = q.slots < 2 ? 0 : g.width / 4 * ((i % 2 === 0) === q.poleRight ? 1 : -1), ahead = dirOf(g.heading), right = d => [-d[1], d[0]];
+  const place = (x, z, d, s) => { const r = right(d); return { x: x + r[0] * s, z: z + r[1] * s, dir: d }; }, straight = () => place(g.x - ahead[0] * back, g.z - ahead[1] * back, ahead, side);
+  if (q.slots < 2 || t.path.length < 2) return straight();
+  const road = t.circuit && t.path.length > 2 ? [...t.path, t.path[0]] : t.path, cum = [0];
+  let best = { off: Infinity };
+  for (let k = 0; k + 1 < road.length; k++) {
+    const [ax, az] = road[k], dx = road[k + 1][0] - ax, dz = road[k + 1][1] - az, len = Math.hypot(dx, dz), f = len > 1e-9 ? clamp(((g.x - ax) * dx + (g.z - az) * dz) / (len * len), 0, 1) : 0, off = Math.hypot(g.x - ax - dx * f, g.z - az - dz * f);
+    if (off < best.off) best = { off, at: cum[k] + len * f, x: ax + dx * f, z: az + dz * f, dx, dz };
+    cum.push(cum[k] + len);
+  }
+  const total = cum[cum.length - 1], wrap = d => t.circuit ? (d % total + total) % total : d, sign = best.dx * ahead[0] + best.dz * ahead[1] < 0 ? -1 : 1, r0 = right(ahead), middle = (g.x - best.x) * r0[0] + (g.z - best.z) * r0[1], d = wrap(best.at - sign * back);
+  if (best.off > g.width || d < 0 || d > total) return straight();
+  const on = v => { v = wrap(v); for (let k = 0; k + 1 < road.length; k++) { const len = cum[k + 1] - cum[k]; if (v <= cum[k + 1] && len > 0) { const f = (v - cum[k]) / len; return [road[k][0] + (road[k + 1][0] - road[k][0]) * f, road[k][1] + (road[k + 1][1] - road[k][1]) * f]; } } return road[road.length - 1]; };
+  const a = on(d - 3), b = on(d + 3), dx = (b[0] - a[0]) * sign, dz = (b[1] - a[1]) * sign, len = Math.hypot(dx, dz), p = on(d);
+  return len < 1 ? straight() : place(p[0], p[1], [dx / len, dz / len], middle + side);
+}
+// Car seen from above, nose up, 4.5 x 1.85 m, in the line style of the slip panel. k: pixels in a metre.
+function drawCar(g, k, color) {
+  const X = v => v * k, line = clamp(.085 * k, 1.2, 2), path = (...p) => { g.beginPath(); g.moveTo(X(p[0][0]), X(p[0][1])); for (const q of p.slice(1)) q.length === 2 ? g.lineTo(...q.map(X)) : q.length === 4 ? g.quadraticCurveTo(...q.map(X)) : g.bezierCurveTo(...q.map(X)); g.closePath(); }, both = f => { f(1); f(-1); };
+  g.save(); g.lineJoin = g.lineCap = 'round';
+  both(s => { g.fillStyle = color; for (const y of [-1.42, 1.38]) { g.beginPath(); g.roundRect(X(s * .87 - .11), X(y - .33), X(.22), X(.66), X(.07)); g.fill(); } path([s * .84, -.62], [s * 1.08, -.55], [s * 1.06, -.38], [s * .84, -.44]); g.fill(); });
+  path([-.48, -2.2], [0, -2.32, .48, -2.2], [.8, -2.1, .88, -1.85, .9, -1.42], [.85, -.8, .84, .5, .9, 1.2], [.92, 1.8, .85, 2.08, .6, 2.17], [0, 2.25, -.6, 2.17], [-.85, 2.08, -.92, 1.8, -.9, 1.2], [-.84, .5, -.85, -.8, -.9, -1.42], [-.88, -1.85, -.8, -2.1, -.48, -2.2]);
+  g.fillStyle = '#2b343e'; g.fill(); g.lineWidth = line; g.strokeStyle = color; g.stroke();
+  // Glass, then the roof between the windows.
+  g.fillStyle = '#0d1116'; path([-.66, -.72], [0, -.98, .66, -.72], [.72, 0, .7, .8, .62, 1.46], [0, 1.62, -.62, 1.46], [-.7, .8, -.72, 0, -.66, -.72]); g.fill();
+  g.fillStyle = '#36414d'; path([-.52, -.12], [0, -.24, .52, -.12], [.56, .3, .55, .7, .5, 1.02], [0, 1.1, -.5, 1.02], [-.55, .7, -.56, .3, -.52, -.12]); g.fill();
+  if (k > 11) both(s => { g.lineWidth = line * .8; g.fillStyle = '#eef1f4'; path([s * .5, -2.09], [s * .74, -2.0, s * .79, -1.74], [s * .6, -1.9]); g.fill(); g.fillStyle = '#ff5449'; path([s * .46, 2.1], [s * .76, 2.04, s * .81, 1.82], [s * .62, 1.98]); g.fill(); });
+  g.restore();
+}
+
+// Positions come about twenty times a second, the screen shows sixty frames. The car is drawn a moment (some 0.1 s) in the past, exactly
+// between two known positions: smooth, and never at a place where it has not been. Numbers and timing do not pass through here.
+class Glide {
+  constructor() { this.list = []; this.off = null; this.late = .06; this.delay = .08; }
+  push(c, now = performance.now()) {
+    const p = this.list[this.list.length - 1], d = now / 1000 - c.t;
+    if (p && c.t === p.t) { this.list[this.list.length - 1] = c; return; }         // the game is paused
+    const dt = p ? c.t - p.t : 0;
+    if (p && (dt < 0 || dt > 1 || Math.hypot(c.x - p.x, c.z - p.z) > 8 + Math.abs(c.speed) * dt * 2)) this.list = [];      // moved by the game, not driven
+    if (this.off === null || !p || Math.abs(d - this.off) > .4) this.off = d;
+    else { this.late = Math.max(this.late * .985, d - this.off + dt); this.off += (d - this.off) * .05; this.delay += (clamp(this.late * 1.15, .05, .3) - this.delay) * .1; }
+    this.list.push(c); if (this.list.length > 30) this.list.shift();
+  }
+  at(now = performance.now()) {
+    const l = this.list, last = l[l.length - 1];
+    if (!last) return null;
+    const t = now / 1000 - this.off - this.delay;
+    let i = l.length - 1; while (i > 0 && l[i - 1].t > t) i--;
+    if (!i || t >= last.t) return i ? last : l[0];
+    const a = l[i - 1], b = l[i], f = clamp((t - a.t) / (b.t - a.t), 0, 1), turn = ((b.h - a.h + 1.5) % 1 + 1) % 1 - .5;
+    return { ...b, t: a.t + (b.t - a.t) * f, x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, h: a.h + turn * f };
+  }
+}
+const glide = new Glide(), shownCar = () => S.live && S.live.car ? glide.at() || S.live.car : null;
+
+// Drivers have a name and a colour on every map. The link carries one driver so far, the list is ready for more.
+const DriverColors = [['Голубой', '#5fb3ff'], ['Оранжевый', '#ff9447'], ['Зелёный', '#5bd68a'], ['Розовый', '#ff7eb6'], ['Фиолетовый', '#b48cff'], ['Жёлтый', '#f2cf4a'], ['Бирюзовый', '#4fd1c5'], ['Белый', '#eef1f4']];
+const driverStyle = i => { const d = ((S.ui && S.ui.drivers) || [])[i] || {}; return { name: d.name || '', color: DriverColors.some(c => c[1] === d.color) ? d.color : DriverColors[i % DriverColors.length][1] }; };
+const driversNow = () => { const l = S.live; return l && l.car ? [{ ...driverStyle(0), car: shownCar(), live: l.connection === 'live' }] : []; };
+// Degrees clockwise from north, as on a compass.
+const azimuth = h => Math.round(((1 - h) % 1 + 1) % 1 * 360) % 360;
+
+// Markers of the map. Without a type it is a plain pin.
+const MarkerKinds = { '': ['Метка', '#ffcf40'], pit: ['Питы', '#5fb3ff'], fuel: ['Заправка', '#a3adb9'], service: ['Сервис', '#a3adb9'], danger: ['Опасность', '#ffcf40'] };
 
 class MapView {
   constructor({ draw, onpointer, follow = false }) {
@@ -111,7 +180,8 @@ class MapView {
     const loop = now => {
       if (this.dead) return;
       this.animate(Math.min(now - before, 100)); before = now;
-      const car = S.live && S.live.car;
+      const car = shownCar(), was = this.seen;
+      if (car && this.moving && (!was || Math.hypot(car.x - was.x, car.z - was.z) * this.scale > .1 || Math.abs(car.h - was.h) > .0005)) { this.seen = car; this.dirty = true; }
       if (this.follow && car && (Math.abs(car.x - this.cx) > .01 || Math.abs(car.z - this.cz) > .01)) { this.cx = car.x; this.cz = car.z; this.dirty = true; }
       if (this.dirty) { this.dirty = false; this.render(); }
       requestAnimationFrame(loop);
@@ -192,6 +262,7 @@ class MapView {
     });
     this.names(g, w, hh);
     this.draw(this);
+    if (this.compass && MapLayers.compass) this.rose(g, w);
   }
   backdrop(g, w, hh) {
     g.fillStyle = '#141b22'; g.fillRect(0, 0, w, hh);
@@ -232,12 +303,15 @@ class MapView {
   }
   world(f) { const g = this.g; g.save(); g.translate(this.w / 2, this.h / 2); g.scale(this.scale, this.scale); g.translate(-this.cx, -this.cz); f(); g.restore(); }
   grid(g, w, hh) {
+    const named = this.coords && MapLayers.grid, label = v => String(Math.round(v)).replace('-', '−');
     const step = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].find(s => s * this.scale > 90) || 100000;
-    g.strokeStyle = 'rgba(150,170,190,.045)'; g.lineWidth = 1; g.beginPath();
+    const names = [];
+    g.strokeStyle = named ? 'rgba(150,170,190,.09)' : 'rgba(150,170,190,.045)'; g.lineWidth = 1; g.beginPath();
     const x0 = this.cx - w / 2 / this.scale, z0 = this.cz - hh / 2 / this.scale;
-    for (let x = Math.ceil(x0 / step) * step; (x - x0) * this.scale < w; x += step) { const p = Math.round((x - x0) * this.scale) + .5; g.moveTo(p, 0); g.lineTo(p, hh); }
-    for (let z = Math.ceil(z0 / step) * step; (z - z0) * this.scale < hh; z += step) { const p = Math.round((z - z0) * this.scale) + .5; g.moveTo(0, p); g.lineTo(w, p); }
+    for (let x = Math.ceil(x0 / step) * step; (x - x0) * this.scale < w; x += step) { const p = Math.round((x - x0) * this.scale) + .5; g.moveTo(p, 0); g.lineTo(p, hh); if (named) names.push([label(x), p + 4, hh - 1]); }
+    for (let z = Math.ceil(z0 / step) * step; (z - z0) * this.scale < hh; z += step) { const p = Math.round((z - z0) * this.scale) + .5; g.moveTo(0, p); g.lineTo(w, p); if (named && p > 64 && p < hh - 76) names.push([label(z), 4, p - 3]); }
     g.stroke();
+    if (named) { g.font = '11px Segoe UI Variable Text,Segoe UI'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = 'rgba(150,170,190,.6)'; for (const n of names) g.fillText(...n); }
     const len = step * this.scale, x = w - 16 - len, y = hh - 60;
     g.strokeStyle = g.fillStyle = '#77828f'; g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x, y); g.lineTo(x + len, y); g.lineTo(x + len, y - 4); g.stroke();
     g.font = '12px Segoe UI Variable Text,Segoe UI'; g.textAlign = 'right'; g.fillText(fmtDist(step), x + len, y - 8);
@@ -250,7 +324,10 @@ class MapView {
   }
   path(points) { return curve(points.map(p => this.toScreen(p[0], p[1]))); }
   // The way just driven, fading out towards its beginning.
-  trail(points, rgb, width) {
+  // The tail ends at the drawn car, not at the newest position.
+  trail(all, color, width) {
+    const car = shownCar(), points = all.filter(p => !car || p[2] <= car.t); if (car) points.push([car.x, car.z]);
+    const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
     if (points.length < 2) return;
     const g = this.g, a = this.toScreen(...points[0]), b = this.toScreen(...points[points.length - 1]), fade = g.createLinearGradient(...a, ...b);
     fade.addColorStop(0, `rgba(${rgb},0)`); fade.addColorStop(1, `rgba(${rgb},.9)`);
@@ -259,27 +336,47 @@ class MapView {
   // Racing surface: a soft shadow, solid light edges, asphalt; parts may be tinted by sector results.
   track(points, tint) {
     if (!points || points.length < 2) return;
-    const g = this.g, wide = clamp(16 * this.scale, 5, 26), edge = clamp(wide * .16, 1.5, 2.5), path = this.path(points);
+    const g = this.g, wide = Math.max(16 * this.scale, 5), edge = clamp(wide * .16, 1.5, 2.5), path = this.path(points);
     g.lineCap = g.lineJoin = 'round';
     for (const [color, width] of [['rgba(4,7,10,.28)', wide + edge * 2 + 10], ['rgba(4,7,10,.35)', wide + edge * 2 + 5], ['#8a98a8', wide + edge * 2], ['#2b3540', wide]]) { g.strokeStyle = color; g.lineWidth = width; g.stroke(path); }
     if (tint) for (const [part, color] of tint) this.line(part, color, Math.max(3, wide * .55));
+  }
+  marks() { if (MapLayers.marks) for (const q of S.markers || []) if (q.kind) this.sign(q); else this.pin(q.x, q.z, this.scale > .004 ? q.name : '', '#ffcf40'); }
+  // A square sign with a symbol: pits, fuel, service, danger.
+  sign(q) {
+    const g = this.g, [x, y] = this.toScreen(q.x, q.z), color = (MarkerKinds[q.kind] || MarkerKinds[''])[1];
+    g.save(); g.translate(Math.round(x), Math.round(y)); g.beginPath(); g.roundRect(-10, -10, 20, 20, 4); g.fillStyle = '#12171d'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = color; g.stroke(); g.fillStyle = color; g.lineJoin = 'round';
+    if (q.kind === 'fuel') { g.beginPath(); g.moveTo(0, -6.5); g.bezierCurveTo(2, -3, 4.5, -.5, 4.5, 2); g.arc(0, 2, 4.5, 0, Math.PI); g.bezierCurveTo(-4.5, -.5, -2, -3, 0, -6.5); g.fill(); }
+    else if (q.kind === 'service') { g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-4.5, 4.5); g.lineTo(1, -1); g.stroke(); g.lineWidth = 2.2; g.beginPath(); g.arc(2.8, -2.8, 3, Math.PI * .02, Math.PI * 1.48); g.stroke(); }
+    else { g.font = '700 13px Segoe UI'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(q.kind === 'pit' ? 'P' : '!', 0, .5); }
+    g.restore();
+    if (this.scale > .004) this.plate(q.name, x + 15, y);
   }
   pin(x, z, name, color = '#eef1f4', big = false) {
     const g = this.g, [a, b] = this.toScreen(x, z), r = big ? 8 : 6;
     g.save(); g.translate(a, b);
     g.beginPath(); g.moveTo(0, 0); g.lineTo(-r * .8, -r * 1.7); g.arc(0, -r * 2.2, r, Math.PI * .8, Math.PI * .2); g.closePath();
     g.lineWidth = 3; g.strokeStyle = '#0c0f12'; g.stroke(); g.fillStyle = color; g.fill();
-    if (name) { g.font = '600 13px Segoe UI'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeText(name, r + 5, -r * 2.2); g.fillText(name, r + 5, -r * 2.2); }
     g.restore();
+    if (name) this.plate(name, a + r + 6, b - r * 2.2);
   }
+  // Caption on a small plate. at: which side of the point the plate is on.
+  plate(text, x, y, { at = 'right', color = '#d3dae1', edge = 'rgba(150,170,190,.24)' } = {}) {
+    const g = this.g; g.save(); g.font = '500 12.5px Segoe UI Variable Text,Segoe UI'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    const w = Math.ceil(g.measureText(text).width) + 16, left = Math.round(at === 'right' ? x : at === 'left' ? x - w : x - w / 2), top = Math.round(y) - 11;
+    g.beginPath(); g.roundRect(left + .5, top + .5, w - 1, 21, 4); g.fillStyle = 'rgba(17,22,28,.9)'; g.fill(); g.lineWidth = 1; g.strokeStyle = edge; g.stroke();
+    g.fillStyle = color; g.fillText(text, left + 8, top + 15); g.restore();
+  }
+  captionWidth(text) { const g = this.g; g.save(); g.font = '500 12.5px Segoe UI Variable Text,Segoe UI'; const w = Math.ceil(g.measureText(text).width) + 16; g.restore(); return w; }
   gate(gt, { color = '#eef1f4', selected, label, start }) {
     const g = this.g, [x, y] = this.toScreen(gt.x, gt.z), [dx, dz] = dirOf(gt.heading), half = Math.max(gt.width / 2 * this.scale, 9);
     g.save(); g.translate(x, y);
     g.strokeStyle = color; g.lineWidth = selected ? 5 : 3; g.lineCap = 'butt';
-    if (start) {                                        // start box behind the line
-      g.save(); g.strokeStyle = 'rgba(238,241,244,.5)'; g.lineWidth = 1; const b = 8 * this.scale;
-      if (b > 6) { g.beginPath(); g.moveTo(-dz * half, dx * half); g.lineTo(-dz * half - dx * b, dx * half - dz * b); g.lineTo(dz * half - dx * b, -dx * half - dz * b); g.lineTo(dz * half, -dx * half); g.stroke(); }
-      g.restore();
+    if (start) {                                        // places behind the line; start is the track or a run
+      if (this.scale > .9 && start.standingStart) for (let i = 0; i < gridOf(start).slots; i++) {
+        const p = gridSlot(start, i), q = this.toScreen(p.x, p.z);
+        g.save(); g.translate(q[0] - x, q[1] - y); g.rotate(Math.atan2(p.dir[0], -p.dir[1])); this.place(this.scale, i === (start.slot || 0) ? color : 'rgba(238,241,244,.55)'); g.restore();
+      }
     }
     if (start && half > 6 && !selected) {               // chequered line, two rows across the road
       g.save(); g.rotate(Math.atan2(dx, -dz)); const n = Math.max(6, Math.round(half * 2 / 4)), s = half * 2 / n;
@@ -288,19 +385,44 @@ class MapView {
     } else { g.beginPath(); g.moveTo(-dz * half, dx * half); g.lineTo(dz * half, -dx * half); g.stroke(); }
     g.fillStyle = color; g.beginPath();                 // direction tick
     g.moveTo(dx * 11, dz * 11); g.lineTo(-dz * 5 + dx * 2, dx * 5 + dz * 2); g.lineTo(dz * 5 + dx * 2, -dx * 5 + dz * 2); g.fill();
-    if (label) {
-      g.font = '600 13px Segoe UI'; g.textAlign = 'left'; g.textBaseline = 'middle';
-      // The label sits on the side of the line, away from the road.
-      const side = dz < 0 || (dz === 0 && dx > 0) ? 1 : -1, lx = -dz * side * (half + 9), ly = dx * side * (half + 9);
-      const tw = g.measureText(label).width, left = lx < -4 ? x + lx - tw > 4 : x + lx + tw > this.w - 4, ox = left ? -Math.abs(lx) - tw - (Math.abs(lx) < 9 ? 14 : 0) : Math.abs(lx) + (Math.abs(lx) < 9 ? 14 : 0);
-      g.lineWidth = 4; g.strokeStyle = '#0c0f12'; g.lineJoin = 'round'; g.strokeText(label, ox, ly); g.fillStyle = color; g.fillText(label, ox, ly);
+    g.restore();
+    if (!label) return;
+    // The caption sits on the side of the line, away from the road, and changes sides at the edge of the map.
+    const side = dz < 0 || (dz === 0 && dx > 0) ? 1 : -1, out = half + 12, lx = -dz * side * out, ly = dx * side * out, tw = this.captionWidth(label);
+    if (Math.abs(lx) < 9) { this.plate(label, x + (x + 14 + tw > this.w - 4 ? -14 : 14), y + ly, { at: x + 14 + tw > this.w - 4 ? 'left' : 'right', ...this.tone(color) }); return; }
+    const left = lx < 0 ? x + lx - tw > 4 : x + lx + tw > this.w - 4;
+    this.plate(label, x + (left ? -Math.abs(lx) : Math.abs(lx)), y + ly, { at: left ? 'left' : 'right', ...this.tone(color) });
+  }
+  tone(color) { return color === '#eef1f4' ? {} : { color, edge: color + '73' }; }
+  // Painted place: a front line with short sides, as on a real grid.
+  place(k, color) { const g = this.g; g.strokeStyle = color; g.lineWidth = Math.max(1, .14 * k); g.lineCap = 'butt'; g.beginPath(); g.moveTo(-1.25 * k, -1.7 * k); g.lineTo(-1.25 * k, -2.6 * k); g.lineTo(1.25 * k, -2.6 * k); g.lineTo(1.25 * k, -1.7 * k); g.stroke(); }
+  drivers() {
+    this.moving = true;                                // redraw while the car moves
+    for (const d of driversNow()) {
+      this.car(d.car, d.live ? d.color : '#77828f', true);
+      if (!d.name) continue;
+      const [x, y] = this.toScreen(d.car.x, d.car.z);
+      this.plate(d.name, x, y + 36, { at: 'middle', ...this.tone(d.live ? d.color : '#a3adb9') });
     }
+  }
+  // Compass: a needle for every driver, the azimuth in figures below.
+  rose(g, w) {
+    const R = 40, x = w - R - 18, y = R + 18, list = driversNow();
+    g.save(); g.translate(x, y); g.fillStyle = 'rgba(18,23,29,.9)'; g.strokeStyle = '#2c353f'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = '#566273';
+    for (let a = 0; a < 360; a += 15) if (a % 90) { const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180), r = a % 45 ? R - 4 : R - 7; g.beginPath(); g.moveTo(s * r, -c * r); g.lineTo(s * (R - 1), -c * (R - 1)); g.stroke(); }
+    g.font = '600 12px Segoe UI'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    [['С', 0, -1], ['В', 1, 0], ['Ю', 0, 1], ['З', -1, 0]].forEach(([n, dx, dy], i) => { g.fillStyle = i ? '#a3adb9' : '#eef1f4'; g.fillText(L(n), dx * (R - 9), dy * (R - 9) + .5); });
+    for (const d of list) { g.save(); g.rotate(-d.car.h * 2 * Math.PI); g.fillStyle = d.live ? d.color : '#77828f'; g.beginPath(); g.moveTo(0, -23); g.lineTo(5.5, 11); g.lineTo(0, 7); g.lineTo(-5.5, 11); g.closePath(); g.fill(); g.restore(); }
+    g.textAlign = 'right'; g.font = '600 14px Segoe UI Variable Text,Segoe UI';
+    list.forEach((d, i) => { const t = (d.name && list.length > 1 ? d.name + '  ' : '') + azimuth(d.car.h) + '°', at = R + 16 + i * 18; g.textAlign = list.length > 1 ? 'right' : 'center'; const px = list.length > 1 ? R : 0; g.fillStyle = d.live ? d.color : '#a3adb9'; g.fillText(t, px, at); });
     g.restore();
   }
   car(c, color, ring) {
     const g = this.g, [x, y] = this.toScreen(c.x, c.z);
     g.save(); g.translate(x, y); g.rotate(-c.h * 2 * Math.PI);
     if (ring) { g.globalAlpha = .16; g.fillStyle = color; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill(); g.globalAlpha = 1; }
+    if (this.scale > 7) { drawCar(g, this.scale, color); g.restore(); return; }   // close enough for the real size
     g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath();
     g.lineWidth = 4; g.strokeStyle = '#0c0f12'; g.lineJoin = 'round'; g.stroke(); g.fillStyle = color; g.fill();
     g.restore();

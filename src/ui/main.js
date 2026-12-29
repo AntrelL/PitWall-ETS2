@@ -70,7 +70,7 @@ const names = { offline: 'Нет связи с игрой', waiting: 'Игра �
 on('live', l => {
   if (!S.roads) return;
   if (l.roads) S.roads.add(l.roads);
-  S.live = l;
+  S.live = l; if (l.car) glide.push(l.car);
   if (l.car && l.connection === 'live') {
     const c = l.car, a = l.state.accel || [0, 0, 0], t = performance.now() / 1000;
     S.hist.push({ t, v: Math.abs(kmh(c.speed)), rpm: c.rpm, limit: l.state.rpmLimit, thr: c.throttle, brk: c.brake, clu: c.clutch, slip: c.slip || 0, gear: c.gear, steer: c.steer, gx: -a[0] / 9.81, gz: a[2] / 9.81 * -1 });

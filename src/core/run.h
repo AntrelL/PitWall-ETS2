@@ -29,6 +29,8 @@ struct Run {
     std::string id, trackId, trackName, startedAt, vehicle, comment;
     int    trackRevision = 0;
     int    plannedLaps = 0;
+    Grid   grid;
+    int    slot = 0;                   // place on the grid, from 0
     bool   circuit = true, standingStart = true;
     bool   finished = false;      // reached the finish; otherwise DNF
     bool   valid = true;          // finished without violations

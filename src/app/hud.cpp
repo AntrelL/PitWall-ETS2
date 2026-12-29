@@ -130,13 +130,12 @@ void Hud::update(const RaceEngine& e, const MotionSample& car, bool live) {
         } else {
             const Staging& s = e.staging();
             text(wide(s.hint), 28, {18, 6, 584, 48}, phase == Phase::Staged ? green : ink, StringAlignmentCenter);
-            const Gate& st = t.gates.front();
             if (s.distance > 25) {
-                const Vec2 box = Vec2{st.x, st.z} - headingToDir(st.heading) * (RaceEngine::kBoxLength / 2);
-                arrow(310, 86, bearing(box), amber);
+                const Gate& line = t.gates.front();
+                arrow(310, 86, bearing(t.standingStart ? e.place() : Vec2{line.x, line.z}), amber);
             } else {
                 // Offsets of the car from the ideal position in the box.
-                std::swprintf(b, 96, L"вбок %+.1f м     до линии %.1f м     угол %+.0f°", s.lateral, -s.along, -s.headingError);
+                std::swprintf(b, 96, L"вбок %+.1f м     до места %+.1f м     угол %+.0f°", s.side, s.forward, -s.headingError);
                 text(b, 20, {18, 62, 584, 40}, s.inBox && s.straight ? green : amber, StringAlignmentCenter);
             }
         }

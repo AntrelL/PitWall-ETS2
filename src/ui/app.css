@@ -79,7 +79,8 @@ nav button[aria-current=page]{color:var(--ink)}
 .mapbar{position:absolute;left:12px;top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
 .mapbar>*{pointer-events:auto}
 .maphint{position:absolute;left:12px;bottom:12px;max-width:min(520px,60%);background:rgba(22,26,32,.94);border:1px solid var(--line);border-radius:5px;padding:6px 11px;color:var(--dim);pointer-events:none}
-.maphint:empty{display:none}
+.maphint{white-space:pre}.maphint:empty,.maphint div:empty{display:none}
+.swatches{display:flex;gap:8px}.swatches button{width:24px;height:24px;padding:0;border:0;border-radius:5px}.swatches button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
 
 /* race */
 .race{display:grid;height:100%;grid-template:minmax(0,1fr) auto/minmax(0,1fr) clamp(350px,23vw,460px)}
@@ -91,7 +92,8 @@ nav button[aria-current=page]{color:var(--ink)}
 .lights i{width:44px;height:44px;border-radius:50%;background:#272d35;border:1px solid var(--line2)}
 .lights i.on{background:var(--red);border-color:var(--red)}
 .hint{font-size:20px;font-weight:600;line-height:1.25;min-height:25px}
-.box{height:120px;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.startbox{background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;animation:enter .2s var(--ease)}.startbox canvas{display:block;width:100%;height:clamp(140px,17vh,200px)}
+.guide{display:grid;grid-template-columns:1fr 1fr 1.5fr;border-top:1px solid var(--line)}.guide>div{padding:6px 10px;display:flex;flex-direction:column;font-size:12px;color:var(--dim);white-space:nowrap}.guide>div+div{border-left:1px solid var(--line)}.guide b{font-size:18px;line-height:1.25}
 .log{padding:10px 16px;border-top:1px solid var(--line);height:112px;flex-shrink:0;overflow:auto;font-size:13px;color:var(--dim)}
 .log div{display:flex;gap:10px}.log .num{color:var(--faint)}
 .log div.new{animation:line .25s var(--ease)}@keyframes line{from{opacity:0;transform:translateY(-6px)}}
@@ -104,7 +106,7 @@ nav button[aria-current=page]{color:var(--ink)}
 .pedals{display:grid;grid-template-columns:auto 1fr 44px auto 1fr 44px;gap:6px 10px;align-items:center}.pedals b{text-align:right;font-size:15px}
 .revs{display:flex;gap:3px;height:30px}
 .revs i{flex:1;border-radius:2px;background:#232b34;transition:background-color .07s}
-.revs i.on{background:#dfe5ea}.revs i.y.on{background:var(--yellow)}.revs i.r.on{background:var(--red)}
+.revs i.on{background:#dfe5ea}.revs i.g.on{background:var(--green)}.revs i.y.on{background:var(--yellow)}.revs i.r.on{background:var(--red)}
 .sectors{display:flex;gap:4px}
 .sector{flex:1;min-width:0;border-radius:4px;background:var(--bg);border-top:4px solid var(--line2);padding:5px 6px 6px;display:flex;flex-direction:column;overflow:hidden;transition:background-color .25s,border-color .25s,color .25s}
 .sector span{font-size:12px;color:var(--dim)}.sector b{font:600 15px var(--text);font-variant-numeric:tabular-nums;color:var(--faint)}
@@ -162,6 +164,7 @@ code{font:15px Bahnschrift,Consolas,monospace;background:var(--bg);border:1px so
 @container (min-width:900px){.setup .cards{columns:2}}
 .field-row{display:grid;grid-template-columns:minmax(120px,1fr) 124px 50px 92px;gap:8px;align-items:center;min-height:34px}
 .field-row>span:first-child{line-height:1.25}.field-row input[type=number]{text-align:right;padding:5px 8px;font-size:15px}.field-row .pair{gap:4px}.field-row .pair input{padding:5px;font-size:14px}
+.zones{display:flex;height:10px;border-radius:3px;overflow:hidden;gap:2px}.zones i{background:#dfe5ea}
 .field-row.changed>span:first-child{color:var(--blue)}.field-row.changed input{border-color:var(--blue)}
 .back{text-align:right;font-size:13px;padding:4px 0;white-space:nowrap}.gearlist{display:flex;flex-direction:column;gap:3px}
 input::-webkit-inner-spin-button{display:none}
@@ -229,8 +232,9 @@ dialog[open]{opacity:1;transform:none}dialog[open]::backdrop{opacity:1}
   .carstatus{gap:18px;grid-template-columns:124px 160px 122px}.telemetry>div{padding:12px 14px}.t-speed .big{font-size:58px}
   .b-top{gap:18px}.board .clockbox{min-width:310px}.clock{font-size:48px}.delta{font-size:26px}
   .tracks{grid-template-columns:210px minmax(0,1fr) 310px}.garage{grid-template-columns:210px minmax(0,1fr) 360px}.caritem img{width:54px;height:34px}
-  .records>div{padding:8px 12px}.telemetry>.carstatus{gap:18px}.mapbar button{padding:6px 9px}
+  .records>div{padding:8px 12px}.telemetry>.carstatus{gap:18px}.mapbar button{padding:6px 7px}.mapbar{gap:4px}
 }
+.trackrow>label{flex:1}.trackrow>label:nth-child(2){flex:0 0 102px}.trackrow>label:nth-child(3){flex:0 0 58px}
 @media (max-width:1240px){.conn span{display:none}.brand{font-size:0;gap:0}.carstatus .kv:last-child{display:none}.carstatus{grid-template-columns:124px 160px}.b-car .kv:last-child{display:grid}#top select{width:130px}}
 @media (max-width:1060px){.masonry{columns:1}nav button{padding:0 6px;font-size:13px}.badge{display:none}.b-revs .dim{display:none}}
 .kv.facts{grid-template-columns:auto 1fr}.kv.facts b{white-space:nowrap}

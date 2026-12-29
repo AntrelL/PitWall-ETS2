@@ -275,6 +275,35 @@ std::string Garage::build(const std::map<std::string, Json>& setups, const Json&
     return makeZip(files);
 }
 
+RevZones revZones(const Json& engine, double limit, const std::vector<double>& ratios) {
+    if (limit <= 0) limit = engine.value("rpm_limit", 0.0);
+    if (limit <= 0) return {};
+    double power = 0.92 * limit, working = 0.6 * limit;                     // a usual petrol engine, when there is no curve
+    const Json curve = engine.value("torque_curve", Json::array());
+    if (curve.size() > 1) {
+        const auto torque = [&](double rpm) {
+            size_t i = 1;
+            while (i + 1 < curve.size() && curve[i][0].get<double>() < rpm) ++i;
+            const double r0 = curve[i - 1][0], t0 = curve[i - 1][1], r1 = curve[i][0], t1 = curve[i][1];
+            return r1 > r0 ? t0 + (t1 - t0) * std::clamp((rpm - r0) / (r1 - r0), 0.0, 1.0) : t1;
+        };
+        double most = 0, strongest = 0;
+        for (double r = 0; r <= limit; r += limit / 400) {
+            most = std::max(most, torque(r));
+            if (r * torque(r) > strongest) { strongest = r * torque(r); power = r; }
+        }
+        for (double r = 0; r <= limit; r += limit / 400) if (r >= curve[0][0].get<double>() && torque(r) >= 0.9 * most) { working = r; break; }
+    }
+    const auto round = [](double v) { return std::round(v / 10) * 10; };
+    const double yellow = std::clamp(power, 0.6 * limit, 0.92 * limit);     // past the power peak it is time to shift
+    // Revs after shifting up at the yellow line; the step from the first gear is unusually long and does not count.
+    double step = 0;
+    int steps = 0;
+    for (size_t i = ratios.size() > 2 ? 1 : 0; i + 1 < ratios.size(); ++i) if (ratios[i] > 0) { step += ratios[i + 1] / ratios[i]; ++steps; }
+    working = std::max(working, yellow * (steps ? step / steps : 0.8));
+    return {round(std::min(working, yellow - 0.05 * limit)), round(yellow), round(0.97 * limit)};
+}
+
 Json Garage::compare(const Fitted& f, const Json& setup) const {
     Json out{{"state", "unknown"}, {"engine", ""}, {"transmission", ""}};
     const auto it = cars_.find(f.id);

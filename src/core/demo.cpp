@@ -98,25 +98,30 @@ Vec2 DemoDriver::at(double s, double& heading) const {
     s = std::fmod(std::fmod(s, total_) + total_, total_);
     const size_t i = std::min<size_t>(std::upper_bound(cum_.begin(), cum_.end(), s) - cum_.begin(), path_.size() - 1);
     const Vec2 d = path_[i] - path_[i - 1];
-    heading = dirToHeading(d);
+    // Between the middles of two segments the direction turns evenly, as on a real road.
+    const size_t n = path_.size() - 1;
+    const double f = (s - cum_[i - 1]) / (cum_[i] - cum_[i - 1]);
+    const Vec2 other = f < 0.5 ? path_[i - 1] - path_[(i - 1 + n - 1) % n] : path_[i % n + 1] - path_[i % n];
+    const double own = dirToHeading(d);
+    heading = wrapTurn(own + wrapHalfTurn(dirToHeading(other) - own) * std::abs(f - 0.5));
     return path_[i - 1] + d * ((s - cum_[i - 1]) / (cum_[i] - cum_[i - 1]));
 }
 
-MotionSample DemoDriver::step(double dt, bool wantStart, bool go) {
+MotionSample DemoDriver::step(double dt, bool wantStart, bool go, double before, double side) {
     t_ += dt;
     const double pos = std::fmod(s_, total_);
     const size_t i = std::min<size_t>(std::upper_bound(cum_.begin(), cum_.end(), pos) - cum_.begin(), path_.size() - 1);
     double target = limit_[i] * pace_;
     if (wantStart) {
-        // Stop with the origin 4 m before the start line.
-        double left = std::fmod(cum_[40] - 4 - pos + total_, total_);
-        if (left > total_ - 3.5) left = 0;                 // a little too far is still in the box; past the line it takes another lap
+        double left = std::fmod(cum_[40] - before - pos + total_, total_);
+        if (left > total_ - 1.4) left = 0;                 // a little too far is still in the box; past the line it takes another lap
         target = std::min(target, left < 0.05 ? 0 : std::sqrt(2 * 4.5 * left));
     } else if (!go) target = 0;
-    const double before = v_;
+    side_ += std::clamp((wantStart ? side : 0) - side_, -0.12 * v_ * dt, 0.12 * v_ * dt);
+    const double was = v_;
     v_ += std::clamp(target - v_, -10 * dt, (6.5 - v_ * 0.075) * dt);
     if (v_ < 0.08 && target == 0) v_ = 0;
-    const double a = (v_ - before) / dt;
+    const double a = (v_ - was) / dt;
     throttle_ += (std::clamp(a > -0.5 ? 0.25 + a / 6 : 0.0, 0.0, 1.0) - throttle_) * std::min(1.0, dt * 10);
     brake_ += (std::clamp(-a / 10, 0.0, 1.0) - brake_) * std::min(1.0, dt * 10);
     if (v_ == 0) throttle_ = 0;
@@ -127,14 +132,14 @@ MotionSample DemoDriver::step(double dt, bool wantStart, bool go) {
     MotionSample m{};
     double h;
     const Vec2 c = at(s_, h);
-    const Vec2 p = c + rightOf(headingToDir(h)) * (wobble_ * 1.5);
+    const Vec2 p = c + rightOf(headingToDir(h)) * (wobble_ * 1.5 * std::min(1.0, v_ / 10) + side_);
     const double turn = wrapHalfTurn(h - heading_);
     heading_ = h;
     accel_ += (a - accel_) * std::min(1.0, dt * 8);
     // Turning left (counter-clockwise) pushes the acceleration to the left, i.e. to negative x.
     lateral_ += (-turn * 2 * kPi / dt * v_ - lateral_) * std::min(1.0, dt * 3);
     m.t = t_; m.x = p.x; m.y = 20; m.z = p.z;
-    m.heading = float(wrapTurn(h - (v_ > 5 ? lateral_ / 9.81 * 5 / 360 : 0)));     // the nose points into the corner
+    m.heading = float(wrapTurn(h - lateral_ / 9.81 * 5 / 360 * std::clamp((v_ - 4) / 8, 0.0, 1.0)));     // the nose points into the corner
     m.speed = float(v_);
     static constexpr double top[] = {0, 13, 22, 32, 43, 54, 70};
     int gear = v_ < 0.05 ? 0 : 1;

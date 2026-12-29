@@ -42,7 +42,8 @@ In the "Map" section the arrow keys, + and − work too.
 | Coasts and borders | Real geography in the projection of the game. It is hundreds of metres off, so the layer fades out close up |
 
 - The search on the left finds cities, countries, markers and tracks.
-- A click selects a place, the right button places a marker.
+- A click selects a place, the right button places a marker. A marker can be pits, a fuel station, service or a hazard.
+- The compass shows the azimuth of the driver. Name and colour of the driver are set below the search. Layers are switched off at the bottom.
 - "Guide the driver" shows an arrow and the straight distance on the HUD. It disappears 30 m before the point and during a run.
 - "Ruler" measures the distance along points.
 
@@ -61,6 +62,9 @@ the car really goes when it slides. A translucent wheel is off the ground.
 The cars of your mods are on the left, the one the driver is in is marked. Factory values are read-only: press "New setup".
 Changed numbers are blue, with a button next to them that brings the factory value back. The up and down keys change a number,
 with Shift ten times faster. Points of the torque curve can be dragged.
+
+"Rev zones" are the colours of the rev counter for this car: working range, time to shift, danger. They are calculated from the engine and
+the gears, can be changed without a setup and do not go into the game.
 
 "Install in the game" writes the mod "PitWall Setup". Close the game first, put this mod above the cars in the mod manager and
 start the game. The bottom line tells whether the game has confirmed the setup. Details: [GARAGE.md](GARAGE.md).
@@ -83,6 +87,9 @@ the finish is the last line.
 Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, Delete removes a line.
 Changing the lines of a saved track starts its records over: old times cannot be compared with new ones.
 
+**Starting grid.** One place is enough for solo runs. Places, distance to the line, accuracy and spacing are set for each track.
+With several places choose the driver's one in "Race" before the start.
+
 **Rally.** Choose the type "From A to B": the first line is the start, the last is the finish, the ones between are splits.
 "Reverse track" turns the stage around.
 
@@ -91,7 +98,8 @@ Changing the lines of a saved track starts its records over: old times cannot be
 ## Race
 
 1. Choose the track at the top right and press "Wait for start".
-2. The driver follows the hints to the start. **Standing** start: stop straight in the box 8 m before the line.
+2. The driver follows the hints to the start. **Standing** start: stop straight in the place on the grid. The drawing on the
+   right shows how far to go forward, sideways and turn: tell the driver.
    After 2 seconds five red lights come on one by one, then all go out: that is the start.
 3. **Flying** start: the clock starts when the car crosses the line.
 4. After the finish the run is saved and the program waits for the next start.

@@ -13,7 +13,8 @@ public:
     static Track demoTrack();
     static Track rallyTrack();                        // a stage from A to B on the same road
     // Advances the simulation. wantStart: the engine waits for a start; go: driving is allowed.
-    MotionSample step(double dt, bool wantStart, bool go);
+    // before, side: the place on the grid, metres back from the line and right of the road.
+    MotionSample step(double dt, bool wantStart, bool go, double before = 4, double side = 0);
     Snapshot snapshot() const;
     void retune();                                    // new pace, called between runs
 private:
@@ -25,7 +26,7 @@ private:
     double throttle_ = 0, brake_ = 0, heading_ = 0, accel_ = 0, lateral_ = 0;
     std::mt19937 rng_;
     int gear_ = 0;
-    double clutch_ = 0;
+    double clutch_ = 0, side_ = 0;
     MotionSample last_{};
 };
 }

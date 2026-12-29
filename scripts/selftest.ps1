@@ -10,7 +10,7 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-features=CalculateNative
 # Client sizes are those of the target station: 16:9 at 1920x1080 and a 1280x1024 screen, without taskbar and title.
 $parts = @(
     @('race', 1880, 990), @('editor', 1280, 930), @('archive', 1880, 990),
-    @('map', 1880, 990), @('garage', 1880, 990), @('link', 1880, 990), @('library', 1280, 930), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
+    @('map', 1880, 990), @('garage', 1880, 990), @('grid', 1264, 930), @('link', 1880, 990), @('library', 1280, 930), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
 $failed = 0
 # The part "link" is an engineer. Its driver is a second copy that waits on this computer only.
 $key = 'TEST-TEST-TEST'; $port = 47900

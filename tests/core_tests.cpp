@@ -161,6 +161,40 @@ static void deltaToReference() {
     if (b.e.delta()) NEAR(*b.e.delta(), 200 / 25.0 - 200 / 20.0, 0.06);
 }
 // Whenever the engineer presses the button, the demo driver gets to the start, if necessary after another lap.
+static void grid() {
+    // Two staggered columns behind the line; the car has to stand in its own place.
+    Track t = sprint(true); t.gates[0].width = 12; t.grid = {4, 5, 9, 0.5, false};
+    NEAR(t.slot(0).at.z, 5, 1e-9); NEAR(t.slot(0).at.x, -3, 1e-9); NEAR(t.slot(3).at.z, 32, 1e-9); NEAR(t.slot(3).at.x, 3, 1e-9);
+    Rig r(t); r.e.setSlot(1);
+    r.drive(0, -10, 8.6); r.drive(0, 0, 3);          // z = 14, x = 0: the row is right, the column is not
+    CHECK(r.e.phase() == Phase::Approach && r.e.staging().hint == "Возьмите правее"); NEAR(r.e.staging().side, -3, 1e-6);
+    r.drive(3, 0, 1); r.drive(0, 0, 0.1); CHECK(r.e.phase() == Phase::Staged);
+    r.drive(0, -1, 0.8); CHECK(r.e.staging().hint == "Стоп" || r.e.staging().hint == "Сдайте назад на 1 м");
+    r.drive(0, 1, 0.8); r.drive(0, 0, 3); CHECK(r.e.phase() == Phase::Lights);
+    r.e.setSlot(1); CHECK(r.e.phase() == Phase::Approach);
+    r.drive(0, 0, 3); while (r.e.phase() == Phase::Lights) r.drive(0, 0, 0.016);
+    r.e.setSlot(3); CHECK(r.e.slot() == 1);           // not during a run
+    r.drive(0, -20, 14); CHECK(r.runs.size() == 1 && r.runs[0].valid && r.runs[0].slot == 1 && r.runs[0].passes.size() == 2);
+    // The grid follows a bend, and a sector line between the grid and the start is not taken for a missed one.
+    Track c = DemoDriver::demoTrack(); c.id = "c"; c.laps = 1; c.grid = {20, 6, 10, 1.5, true};
+    c.gates.push_back(c.gates[0]); Gate& near = c.gates.back(); near.id = "near"; near.name = "near";
+    const Slot s = c.slot(8), last = c.slot(19); near.x = s.at.x; near.z = s.at.z; near.heading = s.heading; near.width = 30;
+    const auto road = nearestOnPath(c.path, last.at); NEAR(road.offset, 4, 0.6); CHECK(std::abs(wrapHalfTurn(last.heading - c.gates[0].heading)) * 360 > 8);
+    RaceEngine e{3}; DemoDriver d{5}; std::vector<Run> runs; e.onRun = [&](Run&& q) { runs.push_back(std::move(q)); };
+    e.setTrack(c); e.setSlot(19); e.arm();
+    for (int i = 0; i < 60 * 400 && runs.empty(); ++i) e.feed(d.step(1 / 60.0, e.phase() != Phase::Running, true, 6 + 19 * 10, -4));
+    CHECK(runs.size() == 1 && runs[0].valid && runs[0].notes.empty() && runs[0].passes.size() == 5);
+    const Track back = Json(c).get<Track>(); CHECK(back.grid.slots == 20 && back.grid.poleRight && back.sameTiming(c));
+    Track moved = c; moved.grid.first = 7; CHECK(!moved.sameTiming(c)); moved = c; moved.grid.tolerance = 1; CHECK(moved.sameTiming(c));
+}
+static void zones() {
+    // Petrol: the power peak is close to the limiter. Diesel: it is far below.
+    const Json petrol{{"rpm_limit", 7400}, {"torque_curve", {{800, .55}, {4000, .9}, {6000, 1}, {7000, .95}, {7400, .9}}}}, diesel{{"rpm_limit", 2400}, {"torque_curve", {{800, .8}, {1000, 1}, {1400, 1}, {1900, .62}, {2400, .3}}}};
+    const RevZones p = revZones(petrol, 0, {3.15, 2.1, 1.56, 1.24, 1.03, .88}), d = revZones(diesel), none = revZones(Json::object());
+    NEAR(p.green, 5480, 20); NEAR(p.yellow, 6810, 1); NEAR(p.red, 7180, 1);
+    NEAR(d.green, d.yellow * .8, 10); CHECK(d.yellow >= 1400 && d.yellow < 1700); NEAR(d.red, 2330, 1);
+    CHECK(none.red == 0); const RevZones plain = revZones(Json::object(), 8000); CHECK(plain.green < plain.yellow && plain.yellow < plain.red && plain.red < 8000);
+}
 static void demoStartsAnytime() {
     Track t = DemoDriver::demoTrack(); t.id = "d";
     for (int wait = 0; wait < 60 * 9; wait += 6) {
@@ -336,7 +370,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
-    teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
+    teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
     archives(dir / "c"); definitions(); garage(dir / "d"); accuracy();
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);

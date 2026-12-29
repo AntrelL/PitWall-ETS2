@@ -18,6 +18,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `record.start` / `record.stop` | — | `true` / points `[[x,z],...]` |
 | `race.arm` / `race.stop` | — | `true` |
 | `race.autoRearm` | `on` | `true` |
+| `race.slot` | `slot`, from 0 | `tracks`. Place on the grid, not during a run |
 | `race.reference` | `id`, empty = the best | `true` |
 | `runs.get` | `id` | The whole run with its trace |
 | `runs.delete` / `runs.restore` | `ids` | `runs`, `tracks`, and `failed` after deleting |
@@ -36,10 +37,10 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `saves.apply` | `path`, `money`, `level` | profiles |
 | `garage.state` / `garage.scan` | — | Cars, limits of fields, folders, setups, state of the mod. `scan` reads the files again |
 | `garage.addFolder` / `garage.removeFolder` | — / `path` | the same |
-| `garage.save` | `car`, `active`, `setups` | the same. All setups of one car |
+| `garage.save` | `car`, `active`, `setups`, `zones` (three numbers or nothing) | the same. All setups of one car |
 | `garage.install` | `car` | the same. Builds `pitwall_setup.scs` |
-| `markers.save` | `markers`: `id, name, x, z` | `true` |
-| `ui.set` | `layers`, `phrases`, `wheels` | `true`. Added to the stored fields |
+| `markers.save` | `markers`: `id, name, kind, x, z`; kind is empty, `pit`, `fuel`, `service` or `danger` | `true` |
+| `ui.set` | `layers`, `phrases`, `wheels`, `calm`, `drivers` (`name, color`) | `true`. Added to the stored fields |
 | `lang.set` | `lang`: `en` or `ru` | `true`, event `lang` to every window |
 | `link.listen` | `mode`: `off`, `pc`, `net`; `newKey` | `remote`, `listen`, `invites`, `engineers`, `error`. Disconnects from a driver |
 | `link.connect` | `invite` | `remote`, `ready`, `delay`, `invite`, `error` |
@@ -59,6 +60,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 ## Events
 
 - `live`, 20 times a second: `connection`, `car`, `state`, `race`, new points `roads`, the flag `recording`.
+  `state.revZones` is where green, yellow and red begin; `race.staging` has `forward`, `side`, `headingError` relative to the place `x`, `z`.
 - `race`: `type` (`phase`, `gate`, `lap`, `finish`, `warning`, `info`, `pit`) and `text`.
 - `runs`: the full list after a new run, `added` is its id.
 - `sync`: what another window has changed, `from` is its id. `reload`, `roadsCleared`: another library, erased map.

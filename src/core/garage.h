@@ -52,6 +52,11 @@ private:
     std::vector<std::string> unreadable_;
 };
 
+// Where the zones of the rev counter begin: working range, time to shift, danger. From the torque curve, the limiter
+// and the gears: green is where the revs stay when shifting up in time. All zeros when the limit is unknown.
+struct RevZones { double green = 0, yellow = 0, red = 0; };
+RevZones revZones(const Json& engine, double limit = 0, const std::vector<double>& ratios = {});
+
 // Id used in folders: the game reports "vehicle.bte39" or "bte39".
 std::string carId(std::string reported);
 }

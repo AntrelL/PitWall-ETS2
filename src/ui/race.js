@@ -6,17 +6,19 @@ function RaceView() {
       const t = trackById(S.selectedTrack), l = S.live, race = l && l.race;
       if (t) {
         m.track(closedPath(t), sectorTint(t, l));
-        t.gates.forEach((g, i) => m.gate(g, { start: i === 0, label: gateLabel(g, i, t.circuit, t.gates.length), color: race && race.run && race.run.nextGate === i ? '#ffcf40' : '#eef1f4' }));
+        t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && { ...t, slot: race && race.slot }, label: gateLabel(g, i, t.circuit, t.gates.length), color: race && race.run && race.run.nextGate === i ? '#ffcf40' : '#eef1f4' }));
       }
-      m.trail(trail, '95,179,255', 4);
-      if (l && l.car) m.car(l.car, l.connection === 'live' ? '#5fb3ff' : '#77828f', true);
+      m.marks();
+      m.trail(trail, driverStyle(0).color, 4);
+      m.drivers();
     }
   });
   map.content = () => { const t = trackById(S.selectedTrack); return t && [...t.path, ...t.gates.map(g => [g.x, g.z])]; };
 
   const clock = Clock(), sectors = SectorBar(), records = Records(), revs = RevBar(), car = CarStatus(), hint = h('div.hint');
   const lights = h('div.lights.hidden', {}, [0, 1, 2, 3, 4].map(() => h('i')));
-  const box = h('canvas.box.hidden');
+  const guide = { fn: h('span'), f: h('b.num'), sn: h('span'), s: h('b.num'), an: h('span'), a: h('b.num') }, canvas = h('canvas'), boxEl = h('div.startbox.hidden', {}, canvas, h('div.guide', {}, h('div', {}, guide.fn, guide.f), h('div', {}, guide.sn, guide.s), h('div', {}, guide.an, guide.a))), box = canvas;
+  const slotPick = h('select', { style: 'width:auto', 'aria-label': 'Место на решётке', onchange: act(async () => { Object.assign(S, await rpc('race.slot', { slot: +slotPick.value })); fillReference(); }) }), slotRow = h('label.row.hidden', {}, h('span.dim', {}, 'Место на решётке'), slotPick);
   const buttons = h('div.row.wrap'), rows = h('tbody'), log = h('div.log', { 'aria-label': 'Журнал' });
   const reference = h('select', { 'aria-label': 'Сравнивать с', onchange: act(() => rpc('race.reference', { id: reference.value })) });
   const rearm = h('label.check.dim', {}, h('input', { type: 'checkbox', checked: true, onchange: act(e => rpc('race.autoRearm', { on: e.target.checked })) }), 'После финиша сразу ждать новый старт');
@@ -31,7 +33,7 @@ function RaceView() {
     car.el);
 
   const el = h('div.race', {}, map.el, h('div.side.panel', {},
-    h('div.control', {}, clock.el, sectors.el, lights, hint, box, buttons), records.el,
+    h('div.control', {}, clock.el, sectors.el, lights, hint, boxEl, h('div.row.wrap', {}, buttons, slotRow)), records.el,
     h('div.grow.scroll', {}, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Точка'), h('th.num', {}, 'Время'), h('th.num', {}, 'Сектор'), h('th.num', {}, 'К эталону'))), rows)),
     options, log), telemetry);
 
@@ -77,29 +79,51 @@ function RaceView() {
       : h('button', { class: race.phase === 'running' ? 'danger' : '', onclick: act(() => rpc('race.stop')) }, race.phase === 'running' ? 'Остановить заезд' : 'Отменить старт'));
   }
   function drawBox(st, t) {
-    const show = st && t && t.standingStart && st.distance < 45;
-    box.classList.toggle('hidden', !show);
+    const show = st && t && t.standingStart && st.distance < 60;
+    boxEl.classList.toggle('hidden', !show);
     options.classList.toggle('hidden', !!show);          // leaves room for the timing table
+    stage = show ? { st, t } : null;
     if (!show) return;
-    const dpr = devicePixelRatio, w = box.clientWidth, hh = box.clientHeight;
-    box.width = w * dpr; box.height = hh * dpr;
-    const g = box.getContext('2d'); g.scale(dpr, dpr);
-    // Driving direction is to the right; the line stands at 80 % of the width.
-    const k = (w * .8 - 14) / 36, X = a => w * .8 + a * k, Y = b => hh / 2 + b * k, half = t.gates[0].width / 2;
-    const ok = st.inBox && st.straight;
-    g.fillStyle = ok ? 'rgba(61,220,132,.16)' : 'rgba(255,207,64,.1)'; g.strokeStyle = ok ? '#3ddc84' : '#ffcf40';
-    g.fillRect(X(-8), Y(-half), 8 * k, half * 2 * k); g.strokeRect(X(-8), Y(-half), 8 * k, half * 2 * k);
-    g.fillStyle = '#eef1f4'; g.fillRect(X(0), Y(-half), 3, half * 2 * k);
-    g.save(); g.translate(X(st.along), Y(st.lateral)); g.rotate(-st.headingError * Math.PI / 180);
-    g.fillStyle = ok ? '#3ddc84' : '#5fb3ff'; g.fillRect(-2.2 * k, -.95 * k, 4.4 * k, 1.9 * k); g.fillStyle = '#0c0f12'; g.fillRect(.6 * k, -.7 * k, .7 * k, 1.4 * k); g.restore();
+    const grid = gridOf(t);
+    const far = Math.abs(st.forward) < 10 ? 1 : 0, value = (e, v, ok, text) => { setNum(e, text); e.className = 'num ' + (ok ? 'green' : 'yellow'); };
+    value(guide.f, st.forward, Math.abs(st.forward) <= grid.tolerance, Math.abs(st.forward).toFixed(far) + ' м'); setText(guide.fn, st.forward >= 0 ? 'Вперёд' : 'Назад');
+    value(guide.s, st.side, Math.abs(st.side) <= grid.tolerance, Math.abs(st.side).toFixed(1) + ' м'); setText(guide.sn, st.side > 0 ? 'Влево' : 'Вправо');
+    value(guide.a, 0, st.straight, Math.abs(Math.round(st.headingError)) + '°'); setText(guide.an, st.headingError > 0 ? 'Довернуть вправо' : 'Довернуть влево');
   }
+  function paintBox({ st, t }) {
+    // A drawing to one constant scale, driving to the right: cells of 1 m, the place always at the same spot.
+    const [g, w, hh] = sizeCanvas(box, 2), grid = gridOf(t), half = t.gates[0].width / 2, k = hh / 9.5, cx = Math.round(w * .62), cy = Math.round(hh / 2), ok = st.inBox && st.straight, mark = ok ? '#3ddc84' : '#ffcf40', slot = S.live.race.slot || 0, mine = gridSlot(t, slot);
+    const local = p => { const x = p.x - mine.x, z = p.z - mine.z, [dx, dz] = mine.dir; return [x * dx + z * dz, -x * dz + z * dx]; }, line = local(t.gates[0]), stroke = (color, width, ...p) => { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); for (const [x0, y0, x1, y1] of p) { g.moveTo(x0, y0); g.lineTo(x1, y1); } g.stroke(); };
+    g.save(); g.translate(cx + .5, cy + .5);
+    for (let i = -Math.ceil(cx / k); i * k < w - cx; i++) stroke(i % 5 ? '#171d24' : '#242d37', 1, [Math.round(i * k), -cy, Math.round(i * k), cy]);
+    for (let i = -6; i <= 6; i++) stroke(i % 5 ? '#171d24' : '#242d37', 1, [-cx, Math.round(i * k), w, Math.round(i * k)]);
+    stroke('#566273', 1.5, [-cx, (line[1] - half) * k, w, (line[1] - half) * k], [-cx, (line[1] + half) * k, w, (line[1] + half) * k]);
+    stroke('#eef1f4', 3, [line[0] * k, Math.max(-cy, (line[1] - half) * k), line[0] * k, Math.min(cy, (line[1] + half) * k)]);
+    const place = (x, y, color, width) => stroke(color, width, [(x + 1.7) * k, (y - 1.25) * k, (x + 2.6) * k + width / 2, (y - 1.25) * k], [(x + 2.6) * k, (y - 1.25) * k, (x + 2.6) * k, (y + 1.25) * k], [(x + 1.7) * k, (y + 1.25) * k, (x + 2.6) * k + width / 2, (y + 1.25) * k]);
+    for (let i = 0; i < grid.slots; i++) if (i !== slot) place(...local(gridSlot(t, i)), '#566273', 1.5);
+    place(0, 0, mark, 2);
+    const car = shownCar(), [ahead, aside] = local(car), x = ahead * k, y = aside * k, tol = grid.tolerance * k;
+    if (x > -cx - 2 * k) { g.save(); g.translate(x, y); g.rotate(Math.PI / 2 - car.h * 2 * Math.PI - Math.atan2(mine.dir[0], -mine.dir[1])); drawCar(g, k, '#eef1f4'); g.restore(); }
+    else { const at = clamp(y, 10 - cy, cy - 10); stroke('#eef1f4', 2, [12 - cx, at - 6, 18 - cx, at], [18 - cx, at, 12 - cx, at + 6]); }        // still beyond the drawing
+    // The middle of the car has to get inside this square.
+    g.setLineDash([4, 3]); g.strokeStyle = mark; g.lineWidth = 1; g.strokeRect(-tol, -tol, tol * 2, tol * 2); g.setLineDash([]);
+    stroke(mark, 1.5, [-5, 0, 5, 0], [0, -5, 0, 5]); if (x > -cx) { g.fillStyle = mark; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+    g.restore();
+  }
+  let stage = null, dead = false, painted = '';
+  const frame = () => {
+    if (dead) return;
+    if (stage && S.live && S.live.car) { const c = shownCar(), key = [c.x.toFixed(3), c.z.toFixed(3), c.h.toFixed(5), stage.st.inBox && stage.st.straight, S.live.race.slot, box.clientWidth, box.clientHeight].join(); if (key !== painted) { painted = key; paintBox(stage); } } else painted = '';
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 
   const offline = { offline: 'Игра не запущена', waiting: 'Игра загружается', wrongVersion: 'Плагин в игре устарел: обновите его в настройках', paused: 'Игра на паузе' };
   function live(l) {
     const race = l.race, t = trackById(S.selectedTrack);
     if (l.car) {
       const p = trail[trail.length - 1];
-      if (!p || Math.hypot(p[0] - l.car.x, p[1] - l.car.z) > 2) { if (p && Math.hypot(p[0] - l.car.x, p[1] - l.car.z) > 300) trail.length = 0; trail.push([l.car.x, l.car.z]); if (trail.length > 60) trail.shift(); }
+      if (!p || Math.hypot(p[0] - l.car.x, p[1] - l.car.z) > 2) { if (p && Math.hypot(p[0] - l.car.x, p[1] - l.car.z) > 300) trail.length = 0; trail.push([l.car.x, l.car.z, l.car.t]); if (trail.length > 60) trail.shift(); }
       if (!map.fitted) map.fit();
     }
     map.dirty = true;
@@ -111,6 +135,9 @@ function RaceView() {
     setText(hint, state || ''); hint.classList.toggle('hidden', !state);
     drawBox(race.phase !== 'running' && race.phase !== 'idle' && l.car ? race.staging : null, t);
     rearm.firstChild.checked = race.autoRearm;
+    const slots = t && t.standingStart ? gridOf(t).slots : 1; slotRow.classList.toggle('hidden', slots < 2 || race.phase === 'running');
+    if (slotPick.options.length !== slots) fill(slotPick, Array.from({ length: slots }, (_, i) => h('option', { value: i }, String(i + 1))));
+    if (document.activeElement !== slotPick) slotPick.value = race.slot || 0;
     drawButtons(race); drawRows(l);
     if (!l.car) return;
     const c = l.car, s = l.state;
@@ -119,11 +146,11 @@ function RaceView() {
     setText(T.gear, c.gear < 0 ? 'R' : c.gear ? String(c.gear) : 'N');
     setText(T.rpmText, Math.round(c.rpm) + ' об/мин'); setText(T.vehicle, s.vehicle.trim());
     T.thr.style.transform = `scaleX(${clamp(c.throttle, 0, 1)})`; T.brk.style.transform = `scaleX(${clamp(c.brake, 0, 1)})`;
-    for (const [k, v] of [['thr', c.throttle], ['brk', c.brake], ['clu', c.clutch], ['steer', -c.steer]]) setNum(T[k + 'N'], Math.round(v * 100) + '%');
+    for (const [k, v] of [['thr', c.throttle], ['brk', c.brake], ['clu', c.clutch], ['steer', -c.steer]]) setNum(T[k + 'N'], percent(k, v) + '%');
     T.clu.style.transform = `scaleX(${clamp(c.clutch, 0, 1)})`;
     T.steer.style.left = `calc(${50 - c.steer * 50}% - 4px)`;
   }
   function refreshLog() { fill(log, S.log.map(logRow)); }
   fillReference(); refreshLog();
-  return { el, live, refresh() { rowsKey = ''; fillReference(); map.dirty = true; }, trackChanged() { trail.length = 0; map.fitted = false; map.fit(); this.refresh(); }, log: refreshLog, destroy: () => map.destroy(), map };
+  return { el, live, refresh() { rowsKey = ''; fillReference(); map.dirty = true; }, trackChanged() { trail.length = 0; map.fitted = false; map.fit(); this.refresh(); }, log: refreshLog, destroy: () => { dead = true; map.destroy(); }, map };
 }

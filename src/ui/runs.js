@@ -45,7 +45,7 @@ function Progress() {
 function RunsView() {
   const head = h('div.filters.panel'), body = h('div.grow.scroll.panel'), progress = Progress();
   const st = RunsState;
-  const bestOf = r => { let b = Infinity; for (const q of S.runs) if (q.trackId === r.trackId && q.trackRevision === r.trackRevision && q.plannedLaps === r.plannedLaps && q.valid) b = Math.min(b, q.total); return b; };
+  const bestOf = r => { let b = Infinity; for (const q of S.runs) if (q.trackId === r.trackId && q.trackRevision === r.trackRevision && q.plannedLaps === r.plannedLaps && (q.slot || 0) === (r.slot || 0) && q.valid) b = Math.min(b, q.total); return b; };
   const columns = [
     ['startedAt', 'Дата', r => fmtDate(r.startedAt)], ['trackName', 'Трасса', r => r.trackName], ['vehicle', 'Машина', r => r.vehicle || '—'],
     ['total', 'Время', r => r.finished ? fmtTime(r.total) : 'сход', 1], ['gap', 'К рекорду', r => { const b = bestOf(r); return r.finished && r.plannedLaps && isFinite(b) ? (r.total - b < 5e-4 ? 'рекорд' : fmtGap(r.total - b)) : ''; }, 1],
@@ -110,7 +110,7 @@ function ReplayView({ id, other }) {
       m.track(run.path);
       if (ref) m.line(ref.pts, 'rgba(255,207,64,.45)', 2);
       m.speedTrace(run.trace, run.trace.t.length);
-      run.gates.forEach((g, i) => m.gate(g, { start: i === 0 && run.standingStart, label: gateLabel(g, i, run.circuit, run.gates.length) }));
+      run.gates.forEach((g, i) => m.gate(g, { start: i === 0 && run, label: gateLabel(g, i, run.circuit, run.gates.length) }));
       if (ref) m.car(sample(ref, time), B);
       m.car(sample(run, time), A, true);
     }

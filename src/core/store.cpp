@@ -112,12 +112,12 @@ static bool comparable(const Json& r, const Track& t) {
     return r.value("trackId", "") == t.id && r.value("trackRevision", 0) == t.revision;
 }
 
-std::optional<std::string> Store::bestRunId(const Track& t) const {
+std::optional<std::string> Store::bestRunId(const Track& t, int slot) const {
     std::optional<std::string> best;
     double time = 0;
     const int laps = t.circuit ? t.laps : 1;
     for (const auto& [id, r] : runs_) {
-        if (!comparable(r, t) || !r.value("valid", false) || r.value("plannedLaps", 0) != laps) continue;
+        if (!comparable(r, t) || !r.value("valid", false) || r.value("plannedLaps", 0) != laps || r.value("slot", 0) != slot) continue;
         // Open-ended sessions have no common length: the best lap decides.
         const double v = t.circuit && laps == 0 ? r.value("bestLap", 0.0) : r.value("total", 0.0);
         if (v > 0 && (!best || v < time)) { best = id; time = v; }

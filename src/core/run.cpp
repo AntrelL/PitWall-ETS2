@@ -12,7 +12,7 @@ Json runSummary(const Run& r) {
     for (const Lap& l : r.laps) laps.push_back({{"time", r3(l.time)}, {"valid", l.valid}});
     return {{"id", r.id}, {"trackId", r.trackId}, {"trackName", r.trackName}, {"trackRevision", r.trackRevision},
             {"startedAt", r.startedAt}, {"vehicle", r.vehicle}, {"comment", r.comment}, {"plannedLaps", r.plannedLaps},
-            {"circuit", r.circuit}, {"standingStart", r.standingStart}, {"finished", r.finished}, {"valid", r.valid},
+            {"circuit", r.circuit}, {"standingStart", r.standingStart}, {"slot", r.slot}, {"finished", r.finished}, {"valid", r.valid},
             {"notes", r.notes}, {"total", r3(r.total)}, {"reaction", r3(r.reaction)}, {"falseStarts", r.falseStarts},
             {"distance", r3(r.distance)}, {"topSpeed", r3(r.topSpeed)}, {"fuelUsed", r3(r.fuelUsed)},
             {"damage", std::round(r.damage * 1e5) / 1e5}, {"bestLap", r3(r.bestLap())},
@@ -22,6 +22,7 @@ Json runSummary(const Run& r) {
 Json runToJson(const Run& r) {
     Json j = runSummary(r);
     j["gates"] = r.gates;
+    j["grid"] = r.grid;
     Json path = Json::array();
     for (const Vec2& p : r.path) path.push_back({r3(p.x), r3(p.z)});
     j["path"] = std::move(path);
@@ -55,7 +56,7 @@ Run runFromJson(const Json& j) {
     r.id = j.at("id"); r.trackId = j.value("trackId", ""); r.trackName = j.value("trackName", "");
     r.trackRevision = j.value("trackRevision", 0); r.startedAt = j.value("startedAt", "");
     r.vehicle = j.value("vehicle", ""); r.comment = j.value("comment", ""); r.plannedLaps = j.value("plannedLaps", 0);
-    r.circuit = j.value("circuit", true); r.standingStart = j.value("standingStart", true);
+    r.circuit = j.value("circuit", true); r.standingStart = j.value("standingStart", true); r.slot = j.value("slot", 0); r.grid = j.value("grid", Grid{});
     r.finished = j.value("finished", false); r.valid = j.value("valid", false);
     r.notes = j.value("notes", std::vector<std::string>{});
     r.total = j.value("total", 0.0); r.reaction = j.value("reaction", -1.0); r.falseStarts = j.value("falseStarts", 0);

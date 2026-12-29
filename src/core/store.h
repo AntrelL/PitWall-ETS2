@@ -30,7 +30,7 @@ public:
     // A copy from another computer; an empty text updates only the summary.
     bool putRun(const std::string& id, const std::string& text, const Json& summary);
 
-    std::optional<std::string> bestRunId(const Track& t) const;
+    std::optional<std::string> bestRunId(const Track& t, int slot = 0) const;   // among runs from the same place on the grid
     std::vector<double> bestSectors(const Track& t) const;   // 0 = no data yet
 
 private:

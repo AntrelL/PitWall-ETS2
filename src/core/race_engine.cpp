@@ -34,6 +34,7 @@ void RaceEngine::setTrack(std::optional<Track> track) {
     reference_.reset();
     bestSectors_.clear();
     falseStarts_ = 0;
+    if (track_ && !track_->gates.empty()) place_ = track_->slot(slot());
     setPhase(track_ && track_->problem().empty() ? Phase::Idle : Phase::NoTrack);
 }
 
@@ -41,6 +42,13 @@ void RaceEngine::setReference(std::optional<Run> run) {
     if (run && run->trace.size() < 2) run.reset();
     reference_ = std::move(run);
     refIndex_ = 0;
+}
+
+void RaceEngine::setSlot(int slot) {
+    if (phase_ == Phase::Running) return;
+    slot_ = std::max(0, slot);
+    if (track_ && !track_->gates.empty()) place_ = track_->slot(this->slot());
+    if (phase_ == Phase::Staged || phase_ == Phase::Lights) setPhase(Phase::Approach);
 }
 
 void RaceEngine::arm() {
@@ -95,11 +103,20 @@ void RaceEngine::feedStart(const MotionSample& s, bool continuous) {
     const Vec2 dir = headingToDir(g.heading), rel = Vec2{s.x, s.z} - Vec2{g.x, g.z};
     Staging st;
     st.along = dot(rel, dir);
-    st.lateral = dot(rel, rightOf(dir));
-    st.headingError = wrapHalfTurn(s.heading - g.heading) * 360;
-    st.distance = length(rel + dir * (kBoxLength / 2));
+    if (track_->standingStart) {
+        const Vec2 ahead = headingToDir(place_.heading), to = Vec2{s.x, s.z} - place_.at;
+        st.forward = -dot(to, ahead);
+        st.side = dot(to, rightOf(ahead));
+        st.headingError = wrapHalfTurn(s.heading - place_.heading) * 360;
+        st.distance = length(to);
+    } else {
+        st.forward = -st.along; st.side = dot(rel, rightOf(dir));
+        st.headingError = wrapHalfTurn(s.heading - g.heading) * 360;
+        st.distance = length(rel);
+    }
+    const double tolerance = track_->grid.tolerance;
     const bool level = !g.hasHeight || std::abs(s.y - g.y) < kGateHeight;
-    st.inBox = level && st.along < 0 && st.along > -kBoxLength && std::abs(st.lateral) < g.width / 2;
+    st.inBox = level && std::abs(st.forward) <= tolerance && std::abs(st.side) <= tolerance;
     st.straight = std::abs(st.headingError) <= kMaxHeadingError;
     st.stopped = std::abs(s.speed) < kStopSpeed;
 
@@ -112,8 +129,9 @@ void RaceEngine::feedStart(const MotionSample& s, bool continuous) {
         std::snprintf(buf, sizeof buf, "До старта %.0f м", st.distance); st.hint = buf;
     } else if (!st.straight && st.inBox) st.hint = st.headingError > 0 ? "Выровняйте машину правее" : "Выровняйте машину левее";
     else if (st.along >= 0) st.hint = "Сдайте назад за линию";
-    else if (std::abs(st.lateral) >= g.width / 2) st.hint = st.lateral > 0 ? "Возьмите левее" : "Возьмите правее";
-    else if (st.along <= -kBoxLength) { std::snprintf(buf, sizeof buf, "Вперёд ещё %.0f м", -st.along - kBoxLength / 2); st.hint = buf; }
+    else if (std::abs(st.side) > tolerance) st.hint = st.side > 0 ? "Возьмите левее" : "Возьмите правее";
+    else if (st.forward > tolerance) { std::snprintf(buf, sizeof buf, "Вперёд ещё %.0f м", st.forward); st.hint = buf; }
+    else if (st.forward < -tolerance) { std::snprintf(buf, sizeof buf, "Сдайте назад на %.0f м", -st.forward); st.hint = buf; }
     else if (!st.stopped) st.hint = "Стоп";
     else st.hint = "Держите машину на месте";
     staging_ = st;
@@ -172,6 +190,8 @@ void RaceEngine::begin(double t, const MotionSample& s) {
     run_.gates = track_->gates;
     run_.path = track_->path;
     run_.vehicle = vehicle_;
+    run_.grid = track_->grid;
+    run_.slot = track_->standingStart ? slot() : 0;
     run_.falseStarts = falseStarts_;
     falseStarts_ = 0;
     t0_ = lapStart_ = lastPass_ = t;
@@ -206,7 +226,6 @@ void RaceEngine::feedRunning(const MotionSample& s) {
     if (!moved_ && length(Vec2{s.x - stagedAt_.x, s.z - stagedAt_.z}) > 0.2) { moved_ = true; run_.reaction = t; }
     run_.distance += length(Vec2{s.x - last_.x, s.z - last_.z});
     run_.topSpeed = std::max(run_.topSpeed, static_cast<double>(s.speed));
-    if (!leftBox_ && length(Vec2{s.x - stagedAt_.x, s.z - stagedAt_.z}) > 50) leftBox_ = true;  // left past the line's edge
     record(s, t);
     updateDelta();
 
@@ -231,7 +250,7 @@ void RaceEngine::feedRunning(const MotionSample& s) {
             if (leftBox_) emit("warning", "Линия «" + track_->gates[h.gate].name + "» пройдена в обратную сторону");
             continue;
         }
-        if (h.gate == 0 && !leftBox_) { leftBox_ = true; continue; }   // driving out of the box
+        if (!leftBox_) { leftBox_ = h.gate == 0; continue; }           // still on the way from the grid to the line
         const double v = last_.speed + (s.speed - last_.speed) * h.f;
         if (h.wide) {                                  // off the road or in the oncoming lane: the clock goes on
             const std::string text = "Линия «" + track_->gates[h.gate].name + "» пройдена в стороне от дороги, время засчитано";
@@ -239,6 +258,11 @@ void RaceEngine::feedRunning(const MotionSample& s) {
             emit("warning", text);
         }
         passGate(h.gate, last_.t + (s.t - last_.t) * h.f, v);
+    }
+    if (!leftBox_) {                                    // went past the end of the line
+        const Gate& g = track_->gates.front();
+        const double along = dot(Vec2{s.x - g.x, s.z - g.z}, headingToDir(g.heading));
+        leftBox_ = along > 1 && along < 100;
     }
 }
 
@@ -360,9 +384,9 @@ void RaceEngine::updateDelta() {
 
 Json RaceEngine::status() const {
     Json j{{"phase", phaseName(phase_)}, {"trackId", track_ ? Json(track_->id) : Json()},
-           {"problem", track_ ? track_->problem() : ""}, {"autoRearm", autoRearm}, {"falseStarts", falseStarts_}};
+           {"problem", track_ ? track_->problem() : ""}, {"autoRearm", autoRearm}, {"falseStarts", falseStarts_}, {"slot", slot()}};
     if (track_ && phase_ != Phase::NoTrack && phase_ != Phase::Running)
-        j["staging"] = {{"distance", staging_.distance}, {"along", staging_.along}, {"lateral", staging_.lateral},
+        j["staging"] = {{"distance", staging_.distance}, {"along", staging_.along}, {"forward", staging_.forward}, {"side", staging_.side}, {"x", place_.at.x}, {"z", place_.at.z},
                         {"headingError", staging_.headingError}, {"inBox", staging_.inBox},
                         {"straight", staging_.straight}, {"stopped", staging_.stopped}, {"hint", staging_.hint}};
     if (phase_ == Phase::Lights) j["lights"] = std::clamp(static_cast<int>(last_.t - lightsAt_) + 1, 1, 5);

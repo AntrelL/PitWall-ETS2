@@ -59,6 +59,7 @@ private:
     Json garageState() const;
     std::string setupPackage() const;                                   // what the installed mod must contain
     void vehicleChanged();
+    Json zonesNow() const;
     void demoLoadsMods();
     void setTarget(std::optional<Vec2> at, const std::string& name);
     void applyTrack(const Track& t);                                    // a saved track reaches race control
@@ -101,6 +102,7 @@ private:
     Json comparison_ = Json::object();
     double drift_ = 0;                                                  // degrees between the nose and the movement, positive = nose to the left
     std::string pinnedReference_;                                       // chosen by the engineer
+    Json revZones_ = Json::array();                        // of the car the driver is in: [green, yellow, red]
     bool viewed_ = false;                                  // a window has asked for the state
     double demoDebt_ = 0, sincePush_ = 0, sinceFlush_ = 0;
     bool recording_ = false;

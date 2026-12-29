@@ -24,6 +24,17 @@ Often there is an open copy next to it: the parts of the Porsche 992 are open in
 The plugin reports the rev limit, gear ratios and final drive of the car the driver is in. From them the program tells what is
 really fitted: the setup, factory values or another mod. Torque, weight and physics are not visible in telemetry.
 
+## Rev zones
+
+`revZones()` in `src/core/garage.cpp` calculates them for the engine the game reports, with the values of the setup if it is really fitted:
+
+- green begins at the revs that remain after shifting up at the yellow line (average step of the gears, without the first one),
+  but not before the engine reaches 90 % of its peak torque;
+- yellow begins at the power peak, but between 60 % and 92 % of the limiter;
+- red is the last 3 % before the limiter.
+
+A car without a known torque curve gets 60, 92 and 97 % of the limiter. Own values are stored in `garage.json` and never go into the mod.
+
 ## Physics
 
 `def/vehicle/physics2.sii` (brakes, dampers, anti-roll bars, tyre slip) is one file for all cars.

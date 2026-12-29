@@ -59,18 +59,38 @@ function SectorBar() {
   } };
 }
 
-// Rev counter made of lamps, the last ones ask for the next gear.
+// Numbers of pedals and steering for the eye. A steady hand gives a steady number, a real move shows at once.
+// Only the shown number is calmed: bars, charts and recordings keep every measured value.
+const calmed = new Map();
+function percent(key, v, t = performance.now() / 1000) {
+  const now = Math.round(v * 100);
+  if (S.ui && S.ui.calm === false) return now;
+  let m = calmed.get(key);
+  if (!m || t - m.t > 1 || t < m.t) calmed.set(key, m = { v, t, shown: now });
+  const far = Math.abs(v - m.v) / .04, k = 1 - Math.exp(-(t - m.t) * (1 + far * far) / .5);
+  m.v += (v - m.v) * k; m.t = t;
+  if (now === 0 && Math.abs(m.v) < .012 || Math.abs(now) === 100) { m.v = v; m.shown = now; }     // the ends are always exact
+  else if (Math.abs(m.v * 100 - m.shown) > .8) m.shown = Math.round(m.v * 100);
+  return m.shown;
+}
+
+// Rev counter made of lamps: white, then the working range, time to shift, danger. Every car has its own zones.
+const zoneOf = (rpm, z) => rpm >= z[2] ? 'red' : rpm >= z[1] ? 'yellow' : rpm >= z[0] ? 'green' : '';
+const zonesOf = s => s.revZones && s.revZones.length === 3 ? s.revZones : [.6, .92, .97].map(k => k * s.rpmLimit);
 function RevBar(n = 28) {
-  const lamps = Array.from({ length: n }, (_, i) => h('i', { class: i >= n * .93 ? 'r' : i >= n * .82 ? 'y' : '' })), el = h('div.revs', {}, lamps);
-  let was = -1;
+  const lamps = Array.from({ length: n }, (_, i) => h('i')), el = h('div.revs', {}, lamps);
+  let was = -1, painted = '';
   return { el, update(l) {
-    const limit = l.state.rpmLimit, on = limit ? Math.round(clamp(l.car.rpm / limit, 0, 1) * n) : 0;
+    const limit = l.state.rpmLimit, z = zonesOf(l.state), key = limit + ':' + z;
+    if (key !== painted) { painted = key; was = -1; lamps.forEach((e, i) => { e.className = (zoneOf((i + .5) / n * limit, z) || ' ')[0].trim(); }); }
+    const on = limit ? Math.round(clamp(l.car.rpm / limit, 0, 1) * n) : 0;
     if (on !== was) { was = on; lamps.forEach((e, i) => e.classList.toggle('on', i < on)); }
   } };
 }
 
-function sizeCanvas(c) {
-  const d = devicePixelRatio, w = c.clientWidth, hh = c.clientHeight, g = c.getContext('2d');
+// fine: at least this many dots per pixel, for drawings with slanted thin lines
+function sizeCanvas(c, fine = 1) {
+  const d = Math.max(devicePixelRatio, fine), w = c.clientWidth, hh = c.clientHeight, g = c.getContext('2d');
   if (c.width !== Math.round(w * d) || c.height !== Math.round(hh * d)) { c.width = Math.round(w * d); c.height = Math.round(hh * d); }
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, hh);
   return [g, w, hh];
@@ -107,11 +127,11 @@ function RollChart() {
     const last = H[H.length - 1], gear = last ? (last.gear < 0 ? 'R' : last.gear || 'N') : '', top = Math.max(6, ...H.map(p => p.gear));
     const lanes = [
       ['Скорость', 'км/ч', .29, [['v', '#5fb3ff', 0, v]], last && Math.round(last.v), v],
-      ['Обороты', 'об/мин', .17, [['rpm', '#eef1f4', 0, last && last.limit || 1]], last && Math.round(last.rpm)],
-      ['Педали', '%', .18, [['clu', '#77828f', 0, 1], ['thr', '#3ddc84', 0, 1], ['brk', '#ff5449', 0, 1]], last && [['clu', '#a3adb9'], ['thr', '#3ddc84'], ['brk', '#ff5449']].map(([k, color]) => [Math.round(last[k] * 100) + '%', color])],
-      ['Скольжение', '%', .14, [['slip', '#ffcf40', -1, 1]], last && Math.round(last.slip * 100) + '%'],
+      ['Обороты', 'об/мин', .17, [['rpm', '#eef1f4', 0, last && last.limit || 1]], last && [[String(Math.round(last.rpm)), TIMING[S.live && S.live.state ? zoneOf(last.rpm, zonesOf(S.live.state)) : ''] || '#eef1f4']]],
+      ['Педали', '%', .18, [['clu', '#77828f', 0, 1], ['thr', '#3ddc84', 0, 1], ['brk', '#ff5449', 0, 1]], last && [['clu', '#a3adb9'], ['thr', '#3ddc84'], ['brk', '#ff5449']].map(([k, color]) => [percent('chart-' + k, last[k]) + '%', color])],
+      ['Скольжение', '%', .14, [['slip', '#ffcf40', -1, 1]], last && percent('chart-slip', last.slip) + '%'],
       ['Передача', '', .11, [['gear', '#eef1f4', 0, top]], gear],
-      ['Руль', '', .11, [['steer', '#ffcf40', 1, -1]], last && Math.round(-last.steer * 100) + '%']];
+      ['Руль', '', .11, [['steer', '#ffcf40', 1, -1]], last && percent('chart-steer', -last.steer) + '%']];
     let y = 12; const bottom = 26, sum = hh - y - bottom;
     g.lineWidth = 1; g.strokeStyle = '#232b34'; g.fillStyle = '#77828f'; g.font = '12px Segoe UI Variable Text,Segoe UI'; g.textBaseline = 'alphabetic';
     for (let s = 0; s <= HISTORY; s += 10) { const x = Math.round(X(end - s)) + .5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, hh - bottom); g.stroke(); g.textAlign = 'center'; g.fillText(s ? `−${s} с` : 'сейчас', x, hh - 8); }

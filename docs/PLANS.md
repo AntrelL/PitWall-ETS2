@@ -19,11 +19,31 @@ Portable already: `src/core`, the interface, `channel.cpp`, `link.cpp`. Tied to 
 
 To find out: does the driver have the native Linux game or the Windows version through Proton/Wine?
 
+## Radio
+
+The next version. The driver plays without the HUD, so the voice of the engineer is the main channel.
+
+- Push to talk, one speaker at a time: while one side talks the other hears "busy". The driver's button must work while the game has the
+  keyboard: a key read in the background, and later a button of the wheel.
+- Its own section: frequency, volume, squelch, microphone, test. Both sides hear each other only on the same frequency.
+- Sound of a real set: 300–3000 Hz, compression, a little overdrive and hiss, a click when the button is pressed and a noise tail when
+  it is released. Start lights as beeps in the same sound.
+- Voice goes through `Link` in the priority stream, in small frames. Everything is done in the browser part (Web Audio), so it is the same
+  on Windows and Linux.
+
+## Several drivers
+
+- The grid already has places. Names, colours and the compass go through `driversNow()` in `map.js`, which returns a list. Needed: `Link` with several drivers, a race engine for each of them, common lights, positions and gaps.
+- The clocks of the computers must be matched for the common start: the lights go out at an agreed moment, not when a message arrives.
+
 ## Pit stop
+
+The pit box is entered with the same drawing as the place on the grid: `drawBox()` in `race.js` needs only a place and a heading.
 
 - A pit stop is placed on the map and has a radius. The car is in the pit when it stands inside the circle.
 - Repair, refuelling and installing a setup are allowed only there. For a setup the last position of the car counts, because the game
   is closed while installing.
+- The pit box is entered with the same view from above as the start place: `drawBox()` in `race.js` needs only a place and a heading.
 - "Recovery" brings the car back to the pit at any moment. The run then ends as not finished and the log keeps the event.
 - Without a pit stop on the map there are no limits.
 - The SDK only reads, so repair and moving the car need another way. Try in the game, in this order: the developer console (`goto` and
@@ -31,6 +51,8 @@ To find out: does the driver have the native Linux game or the Windows version t
 - The time in the pit and the list of work go into the run.
 
 ## Weather
+
+On the map it becomes one more layer next to the compass and the markers: rain by intensity, with a slider for the time ahead.
 
 - The SDK reports neither weather nor a forecast. A truthful forecast is possible only if PitWall controls the weather itself.
 - Idea: the program creates rain cells that move over the map. They give a rain map and the probability of rain on the track over time;

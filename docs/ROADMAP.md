@@ -2,17 +2,18 @@
 
 ## Next
 
-1. Linux: the driver will use it — [plan](PLANS.md#linux).
-2. Pit stop: repair and setups only there, recovery — [plan](PLANS.md#pit-stop).
-3. Weather forecast and rain map — [plan](PLANS.md#weather).
-4. Video recorded together with telemetry — [plan](PLANS.md#video-recorded-together-with-telemetry).
-5. Everything in the list "To check in the real game" below.
-6. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
-7. Connection over Steam — [STEAM.md](STEAM.md).
-8. Archives with a `.scs` inside: add a mod straight from them.
-9. Tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
-10. Texts in the code: English instead of Russian, with Russian in the dictionary.
-11. If wanted: stints, several drivers.
+1. Radio with push to talk and frequencies — [plan](PLANS.md#radio).
+2. Linux: the driver will use it — [plan](PLANS.md#linux).
+3. Pit stop: repair and setups only there, recovery — [plan](PLANS.md#pit-stop).
+4. Weather forecast and rain map — [plan](PLANS.md#weather).
+5. Video recorded together with telemetry — [plan](PLANS.md#video-recorded-together-with-telemetry).
+6. Everything in the list "To check in the real game" below.
+7. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
+8. Connection over Steam — [STEAM.md](STEAM.md).
+9. Archives with a `.scs` inside: add a mod straight from them.
+10. Tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
+11. Texts in the code: English instead of Russian, with Russian in the dictionary.
+12. Several drivers at once — [plan](PLANS.md#several-drivers).
 
 ## To check in the real game 1.50.4.1
 
@@ -30,10 +31,12 @@ The game is not on the development computer yet, so this was only simulated:
 - [ ] Car names from mods, the car id equals the folder in the mod
 - [ ] "PitWall Setup" is visible in the mod manager and its values work
 - [ ] The car mods work in 1.50.4.1
+- [ ] Start guide: which point of the car the game reports; the drawing assumes the middle
 - [ ] Driver and engineer on two real computers
 
 ## Done
 
+- **0.7.0** Starting grid with a guide, rev zones for every car, calm numbers, compass, marker types, name and colour of the driver
 - **0.6.0** Driver and engineer on different computers by IP, public repository under MIT, percentages of pedals and steering
 - **0.5.0** Garage: cars from mods, setups, confirmation by telemetry. English and Russian, icon, window titles, smooth map
 - **0.4.0** Full map, telemetry board, several windows, one-click updates, wheel slip, excursions, rally
