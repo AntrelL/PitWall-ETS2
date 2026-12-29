@@ -32,6 +32,25 @@ The parts are independent and run side by side: `race`, `editor`, `archive`, `ma
 `--demo` demo mode, `--data <folder>` another data folder, `--size <w> <h>` size of the window contents,
 `--connect "<invitation>"` connect to a driver, `--selftest <part>` automated check, `--wait <pid>` used by the updater.
 
+## Terms
+
+Use the same word for the same thing in the interface, messages and documents.
+
+| Meaning | English | Russian |
+|---|---|---|
+| Driven wheel turns faster than the car moves | Wheelspin | Пробуксовка |
+| Braked wheel turns slower or stands | Lock-up | Блокировка |
+| Angle between the nose of the car and its movement | Slide | Скольжение |
+| None of the three | No slip | Без скольжения |
+| Pedal and its position | Clutch | Сцепление. Never for tyre grip |
+| One timed drive | Run | Заезд |
+| Aborted run | DNF | Сход |
+| Part of a lap between two lines | Sector | Сектор, plural секторы |
+| Intermediate line of a rally stage | Split | Отсечка |
+| Run used for comparison | Reference | Эталон |
+| Gear on the output of the gearbox | Final drive | Главная передача |
+| Share of braking on the front axle | Front brake bias | Баланс тормозов вперёд |
+
 ## Rules
 
 - Race logic belongs to `src/core`, without the Windows API, with a test for every rule.

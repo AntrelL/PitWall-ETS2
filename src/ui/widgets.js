@@ -167,9 +167,9 @@ function SlipView() {
     const a = l.car.drift || 0;
     if (Math.abs(a) > 3) { g.save(); g.translate(x, hh / 2); g.rotate(a * Math.PI / 180); g.strokeStyle = '#5fb3ff'; g.lineWidth = 2.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(0, H * .1); g.lineTo(0, -H * .46); g.stroke(); g.restore(); }
     // Short events stay readable for a moment.
-    const s = l.car.slip || 0, now = performance.now(), text = Math.abs(a) > 9 ? `Занос ${Math.round(Math.abs(a))}°` : s > .15 ? `Пробуксовка ${Math.round(s * 100)}%` : s < -.15 ? `Блокировка ${Math.round(-s * 100)}%` : '';
+    const s = l.car.slip || 0, now = performance.now(), text = Math.abs(a) > 9 ? `Скольжение ${Math.round(Math.abs(a))}°` : s > .15 ? `Пробуксовка ${Math.round(s * 100)}%` : s < -.15 ? `Блокировка ${Math.round(-s * 100)}%` : '';
     if (text) { held = text; until = now + 600; }
-    setText(label, now < until ? held : 'Сцепление есть');
+    setText(label, now < until ? held : 'Без скольжения');
     label.className = 'sliptext ' + (now >= until ? 'dim' : held.startsWith('Блок') ? 'red' : 'yellow');
   } };
 }

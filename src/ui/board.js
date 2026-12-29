@@ -30,7 +30,7 @@ function BoardView() {
       const passes = race.reference.passes, a = passes.filter(p => p.lap === i);
       if (cells.some(g => a.find(p => p.gate === g))) out.push(line(t.circuit ? `Эталон, ${i + 1}` : 'Эталон', passes, i, a.reduce((s, p) => s + p.segment, 0), true, null, false));
     }
-    if (race.bestSectors && race.bestSectors.some(s => s > 0)) out.push(h('tr.lap', {}, h('td', {}, 'Лучшие сектора'), cells.map((g, i) => h('td.num.purple', {}, race.bestSectors[i] > 0 ? race.bestSectors[i].toFixed(3) : '')), h('td.num.purple', {}, race.bestSectors.length === cells.length && race.bestSectors.every(s => s > 0) ? fmtTime(race.bestSectors.reduce((a, b) => a + b, 0)) : ''), h('td')));
+    if (race.bestSectors && race.bestSectors.some(s => s > 0)) out.push(h('tr.lap', {}, h('td', {}, 'Лучшие секторы'), cells.map((g, i) => h('td.num.purple', {}, race.bestSectors[i] > 0 ? race.bestSectors[i].toFixed(3) : '')), h('td.num.purple', {}, race.bestSectors.length === cells.length && race.bestSectors.every(s => s > 0) ? fmtTime(race.bestSectors.reduce((a, b) => a + b, 0)) : ''), h('td')));
     fill(rows, out);
   }
   return { el, live(l) {

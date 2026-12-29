@@ -223,3 +223,4 @@ dialog::backdrop{background:rgba(5,7,9,.7)}
 }
 @media (max-width:1240px){.conn span{display:none}.brand{font-size:0;gap:0}.carstatus .kv:last-child{display:none}.carstatus{grid-template-columns:124px 160px}.b-car .kv:last-child{display:grid}#top select{width:130px}}
 @media (max-width:1060px){.masonry{columns:1}nav button{padding:0 6px;font-size:13px}.badge{display:none}.b-revs .dim{display:none}}
+.kv.facts{grid-template-columns:auto 1fr}.kv.facts b{white-space:nowrap}

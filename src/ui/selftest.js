@@ -53,9 +53,9 @@ async function selftest(part) {
       check('nothing installed', d().status === 'none' && S.live.state.setup.state === 'unknown', [d().status, S.live.state.setup]);
       await v.store({ active: 'a', setups: [{ id: 'a', name: 'Дождь', values: {} }] }); v.render();
       const input = name => document.querySelector(`.garage input[aria-label="${name}"]`), type = async (e, x) => { e.value = x; e.dispatchEvent(new Event('change')); await sleep(300); };
-      await type(input('Главная пара'), 4.4); check('value stored', d().setups[id].setups[0].values[file].differential_ratio === 4.4 && d().status === 'changed', d().setups);
+      await type(input('Главная передача'), 4.4); check('value stored', d().setups[id].setups[0].values[file].differential_ratio === 4.4 && d().status === 'changed', d().setups);
       await type(input('Крутящий момент'), 1e9); check('limited to the allowed range', d().setups[id].setups[0].values['engine/flat6.sii'].torque === 20000, d().setups[id]); await type(input('Крутящий момент'), 3100);
-      await type(input('Перевес тормозов вперёд'), 1.3);
+      await type(input('Баланс тормозов вперёд'), 1.3);
       let refused = false; try { await rpc('garage.save', { car: id, active: 'a', setups: [{ id: 'a', name: 'x', values: { [file]: { differential_ratio: 'a }' } } }] }); } catch { refused = true; } check('bad value refused', refused);
       check('game still factory', await until(() => S.live.state.setup.state === 'factory', 1000), S.live.state.setup);
       // A point of the curve follows the mouse.

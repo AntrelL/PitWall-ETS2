@@ -1,18 +1,18 @@
 // ---- cars and their setups ---------------------------------------------------------------------
 const FieldInfo = {
-  torque: ['Крутящий момент', 'Н·м', 10], rpm_limit: ['Предел оборотов', 'об/мин', 100], rpm_idle: ['Холостой ход', 'об/мин', 50], rpm_limit_neutral: ['Предел на нейтрали', 'об/мин', 100],
+  torque: ['Крутящий момент', 'Н·м', 10], rpm_limit: ['Предел оборотов', 'об/мин', 100], rpm_idle: ['Холостые обороты', 'об/мин', 50], rpm_limit_neutral: ['Предел на нейтрали', 'об/мин', 100],
   rpm_range_power: ['Автомат: переключения под нагрузкой', 'об/мин', 100], rpm_range_low_gear: ['Автомат: низкие передачи', 'об/мин', 100], rpm_range_high_gear: ['Автомат: высокие передачи', 'об/мин', 100],
-  engine_brake: ['Торможение двигателем', '×', .1], differential_ratio: ['Главная пара', '', .05], stall_torque_ratio: ['Усиление гидротрансформатора', '×', .05], tank_size: ['Бак', 'л', 5],
-  brake_torque_factor: ['Сила тормозов', '×', .1], brake_balance: ['Перевес тормозов вперёд', '×', .05], damping_scaling_front_factor: ['Амортизаторы спереди', '×', .1], damping_scaling_rear_factor: ['Амортизаторы сзади', '×', .1],
-  sway_bar_stiffness_factor: ['Жёсткость стабилизаторов', '×', .1], air_resistance: ['Сопротивление воздуха', '', .1], slip_longitudinal_factor: ['Проскальзывание шин вдоль', '', .01], slip_lateral_factor: ['Проскальзывание шин вбок', '', .01],
-  rain_braking_difficulty: ['Потеря тормозов в дождь', '', .05]
+  engine_brake: ['Торможение двигателем', '×', .1], differential_ratio: ['Главная передача', '', .05], stall_torque_ratio: ['Усиление гидротрансформатора', '×', .05], tank_size: ['Бак', 'л', 5],
+  brake_torque_factor: ['Тормозное усилие', '×', .1], brake_balance: ['Баланс тормозов вперёд', '×', .05], damping_scaling_front_factor: ['Амортизаторы спереди', '×', .1], damping_scaling_rear_factor: ['Амортизаторы сзади', '×', .1],
+  sway_bar_stiffness_factor: ['Жёсткость стабилизаторов', '×', .1], air_resistance: ['Сопротивление воздуха', '', .1], slip_longitudinal_factor: ['Продольное скольжение шин', '', .01], slip_lateral_factor: ['Боковое скольжение шин', '', .01],
+  rain_braking_difficulty: ['Снижение торможения в дождь', '', .05]
 };
 const GarageState = { data: null, car: '', part: {} };          // kept while the user walks between the pages
 
 function GarageView() {
   const st = GarageState, list = h('div.list.grow.scroll'), foot = h('div.pad.stack', { style: 'border-top:1px solid var(--line)' });
   const main = h('div.setup.scroll'), side = h('div.sidecharts.scroll'), status = h('div.setupbar.panel');
-  const power = h('canvas.powerchart', { 'aria-label': 'Момент и мощность' }), gears = h('canvas.gearchart', { 'aria-label': 'Скорость по передачам' }), facts = h('div.kv'), gearNote = h('p.dim'), curveNote = h('p.dim', {}, 'Точки кривой можно двигать мышью вверх и вниз.');
+  const power = h('canvas.powerchart', { 'aria-label': 'Момент и мощность' }), gears = h('canvas.gearchart', { 'aria-label': 'Скорость по передачам' }), facts = h('div.kv.facts'), gearNote = h('p.dim'), curveNote = h('p.dim', {}, 'Точки кривой можно двигать мышью вверх и вниз.');
   let grab = -1, saving = 0, liveKey = '';
 
   const car = () => st.data && st.data.cars.find(c => c.id === st.car);
@@ -128,7 +128,7 @@ function GarageView() {
       if (setup()) for (const [i, p] of pts.entries()) { g.fillStyle = i === grab ? '#5fb3ff' : '#eef1f4'; g.beginPath(); g.arc(X(p[0]), Y(p[1] * T / topT), i === grab ? 6 : 4, 0, 7); g.fill(); }
       plot = { X, Y, T, topT, pts };
       const best = mine.reduce((a, b) => b[1] > a[1] ? b : a), strong = mine.reduce((a, b) => hp(b[1], b[0]) > hp(a[1], a[0]) ? b : a), mass = (value('chassis', 'kerb_weight') || []).reduce((a, b) => a + b, 0);
-      fill(facts, h('span', {}, 'Момент'), h('b', {}, `${Math.round(best[1])} Н·м`), h('span', {}, 'при'), h('b', {}, `${Math.round(best[0])} об/мин`), h('span', {}, 'Мощность'), h('b', {}, `${Math.round(hp(strong[1], strong[0]))} л.с.`), h('span', {}, 'при'), h('b', {}, `${Math.round(strong[0])} об/мин`), mass > 0 && [h('span', {}, 'Масса'), h('b', {}, `${Math.round(mass)} кг`), h('span', {}, 'На тонну'), h('b', {}, `${Math.round(hp(strong[1], strong[0]) / mass * 1000)} л.с.`)]);
+      fill(facts, h('span', {}, 'Момент'), h('b', {}, `${Math.round(best[1])} Н·м при ${Math.round(best[0])} об/мин`), h('span', {}, 'Мощность'), h('b', {}, `${Math.round(hp(strong[1], strong[0]))} л.с. при ${Math.round(strong[0])} об/мин`), mass > 0 && [h('span', {}, 'Масса'), h('b', {}, `${Math.round(mass)} кг`), h('span', {}, 'Удельная мощность'), h('b', {}, `${Math.round(hp(strong[1], strong[0]) / mass * 1000)} л.с./т`)]);
     } else fill(facts, h('span', {}, 'Кривая момента в моде не указана: игра берёт стандартную.'), h('span'));
 
     const [q, gw, gh] = sizeCanvas(gears), ratios = value('transmission', 'ratios_forward') || [], diff = value('transmission', 'differential_ratio');

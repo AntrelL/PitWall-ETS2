@@ -110,7 +110,7 @@ MotionSample DemoDriver::step(double dt, bool wantStart, bool go) {
     if (wantStart) {
         // Stop with the origin 4 m before the start line.
         double left = std::fmod(cum_[40] - 4 - pos + total_, total_);
-        if (left > total_ - 6) left = 0;
+        if (left > total_ - 3.5) left = 0;                 // a little too far is still in the box; past the line it takes another lap
         target = std::min(target, left < 0.05 ? 0 : std::sqrt(2 * 4.5 * left));
     } else if (!go) target = 0;
     const double before = v_;

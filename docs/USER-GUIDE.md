@@ -25,7 +25,7 @@ The driver opens access in the settings and sends the invitation, the engineer p
 
 ## Windows and monitors
 
-Settings → "Set up the station" arranges the windows at once: the race on the wide monitor, telemetry on the second one.
+Settings → "Arrange windows" arranges the windows at once: the race on the wide monitor, telemetry on the second one.
 The arrow button at the top opens the current section in a new window, F11 is full screen, Alt+1…8 switch the sections.
 Windows are linked: a track chosen in one changes in all. Closing the main window, the one opened first, closes all of them;
 they come back in their places next time.
@@ -51,7 +51,7 @@ In the "Map" section the arrow keys, + and − work too.
 Charts of the last minute, G-force, wheel slip, temperatures, wear and laps by sector.
 The dot in the G-force circle shows where the driver is pushed: up is braking, right is a left turn.
 
-"Ideal" is the sum of the best sectors. "Fuel for" uses the average consumption and the length of the track.
+"Ideal" is the sum of the best sectors. "Fuel left" uses the average consumption and the length of the track.
 
 In the car diagram yellow filling from the top is wheelspin, red from the bottom is a locked wheel, the blue dashes show where
 the car really goes when it slides. A translucent wheel is off the ground.
@@ -125,7 +125,7 @@ These cards are in "Settings".
 1. Close the game and press "Enable text format".
 2. Start the game, load the profile and save.
 3. Leave to the main menu or close the game, then press "Refresh list" in PitWall.
-4. Set money and level, press "Write" and load this save in the game.
+4. Set money and level, press "Apply" and load this save in the game.
 
 A copy `game.sii.pitwall-<date>.bak` stays next to it. To go back, rename it to `game.sii`.
 For profiles in Steam Cloud turn the cloud off, otherwise Steam may bring the old file back.

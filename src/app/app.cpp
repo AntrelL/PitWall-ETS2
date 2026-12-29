@@ -334,7 +334,8 @@ void App::tick(double seconds) {
     if (link_.takeChange()) send("link", link_.state());
     if (libraryIn_ > 0 && (libraryIn_ -= seconds) <= 0) { libraryIn_ = -1; if (link_.ready()) askDriver("library", "library", Json::object()); }
     std::vector<MotionSample> samples;
-    if (driver_) {
+    if (driver_ && !viewed_) {}                             // the demo begins when there is somebody to watch, however long loading takes
+    else if (driver_) {
         demoDebt_ = std::min(demoDebt_ + seconds, 0.5);
         for (; demoDebt_ >= 1 / 60.0; demoDebt_ -= 1 / 60.0) {
             const Phase p = engine_.phase();
@@ -520,7 +521,7 @@ void App::applyTrack(const Track& t) {
 }
 
 Json App::call(const std::string& method, const Json& p) {
-    if (method == "state") return state();
+    if (method == "state") { viewed_ = true; return state(); }
 
     if (method == "library") return {{"demo", demo_}, {"tracks", trackList()}, {"runs", runList()}, {"markers", markers()}, {"selectedTrack", engine_.track() ? engine_.track()->id : ""}};
 

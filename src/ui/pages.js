@@ -9,7 +9,7 @@ function PitView() {
   map.content = () => { const t = trackById(S.selectedTrack); return t && [...t.path, ...t.gates.map(g => [g.x, g.z])]; };
   map.scale = .55; map.fitted = true;
   const clock = Clock(), sectors = SectorBar(), records = Records(), log = h('div.log.grow', { 'aria-label': 'Журнал' });
-  const standard = ['Бокс, бокс', 'Темп хороший', 'Прибавь', 'Береги машину', 'Последний круг', 'Береги топливо', 'Жёлтые флаги', 'Стоп, заезд окончен'].map(L);
+  const standard = ['Бокс, бокс', 'Темп хороший', 'Прибавь', 'Береги машину', 'Последний круг', 'Береги топливо', 'Жёлтый флаг', 'Стоп, заезд окончен'].map(L);
   const phrases = h('div.stack');
   let editing = false;
   function renderPhrases() {
@@ -114,7 +114,7 @@ function SettingsView() {
       linkBlock(),
       h('div.card', {}, h('h2', {}, 'Экраны'), h('p.dim', {}, 'Любой раздел можно открыть в отдельном окне кнопкой в шапке. Программа запомнит, где стояло каждое окно, и откроет их так же.'),
         screens && h('div.monitors', {}, screens.monitors.map((m, i) => h('div.monitor', { style: `aspect-ratio:${m.w}/${m.h}` }, h('b.num', {}, `${m.w} × ${m.h}`), h('span.dim', {}, i ? 'второе окно' : 'главное окно')))),
-        screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Развернуть станцию'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, 'Сейчас подключён один монитор.')),
+        screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Расставить окна'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, 'Сейчас подключён один монитор.')),
       h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Язык'), h('div.row', {}, [['ru', 'Русский'], ['en', 'English']].map(([id, n]) => h('button', { 'aria-pressed': String(Lang.en === (id === 'en')), onclick: act(() => rpc('lang.set', { lang: id })) }, n))))),
       h('div.card', {}, h('h2', {}, 'Обновления'), updateBlock()),
       !S.link.remote && h('div.card', {}, h('h2', {}, 'Демо-режим'), h('p.dim', {}, 'Виртуальный гонщик ездит по встроенной трассе. Данные демо хранятся отдельно от настоящих.'), h('div', {}, h('button', { onclick: () => setDemo(!S.demo) }, S.demo ? 'Выключить демо' : 'Включить демо'))),

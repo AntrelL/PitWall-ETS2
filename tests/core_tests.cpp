@@ -160,6 +160,18 @@ static void deltaToReference() {
     CHECK(b.e.delta().has_value());
     if (b.e.delta()) NEAR(*b.e.delta(), 200 / 25.0 - 200 / 20.0, 0.06);
 }
+// Whenever the engineer presses the button, the demo driver gets to the start, if necessary after another lap.
+static void demoStartsAnytime() {
+    Track t = DemoDriver::demoTrack(); t.id = "d";
+    for (int wait = 0; wait < 60 * 9; wait += 6) {
+        RaceEngine e{3}; DemoDriver d{5}; e.setTrack(t);
+        for (int i = 0; i < wait; ++i) e.feed(d.step(1 / 60.0, false, true));
+        e.arm();
+        for (int i = 0; i < 60 * 150 && e.phase() != Phase::Running; ++i) e.feed(d.step(1 / 60.0, true, false));
+        if (e.phase() != Phase::Running) std::printf("  armed after %.1f s: no start\n", wait / 60.0);
+        CHECK(e.phase() == Phase::Running);
+    }
+}
 static void demoAndStore(const fs::path& dir) {
     Store store(dir);
     Track t = store.saveTrack(DemoDriver::demoTrack());
@@ -324,7 +336,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
-    teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
+    teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
     archives(dir / "c"); definitions(); garage(dir / "d"); accuracy();
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);

@@ -156,7 +156,7 @@ private:
         std::string plain;
         while (state_ == State::Ready && in_.size() - at >= 4) {
             uint32_t size; std::memcpy(&size, in_.data() + at, 4);          // both systems are little-endian
-            if (size <= kTag || size > kChunk + 1 + kTag) return close(server_ ? "" : "Связь повреждена");
+            if (size <= kTag || size > kChunk + 1 + kTag) return close(server_ ? "" : "Данные связи повреждены");
             if (in_.size() - at - 4 < size) break;
             if (!open_->open(in_.data() + at + 4, size, plain)) return close("Ключ не подошёл");
             at += 4 + size;
@@ -164,7 +164,7 @@ private:
             const uint8_t flags = uint8_t(plain[0]);
             std::string& whole = parts_[flags & 1];
             whole.append(plain, 1);
-            if (whole.size() > kLimit) return close("Связь повреждена");
+            if (whole.size() > kLimit) return close("Данные связи повреждены");
             if (!(flags & 2)) { in.push_back(std::move(whole)); whole.clear(); }
         }
         in_.erase(0, at);

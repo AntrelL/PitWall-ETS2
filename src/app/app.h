@@ -101,6 +101,7 @@ private:
     Json comparison_ = Json::object();
     double drift_ = 0;                                                  // degrees between the nose and the movement, positive = nose to the left
     std::string pinnedReference_;                                       // chosen by the engineer
+    bool viewed_ = false;                                  // a window has asked for the state
     double demoDebt_ = 0, sincePush_ = 0, sinceFlush_ = 0;
     bool recording_ = false;
     std::vector<Vec2> recorded_;

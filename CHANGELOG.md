@@ -4,6 +4,8 @@
 
 - The program starts in English. Russian is one click away in the settings; an existing installation keeps its language.
 - Documentation and release notes are in English, the readme and the user guide also in Russian.
+- Professional terms in both languages: slip panel, garage, runs and messages. The glossary is in `docs/DEVELOPMENT.md`.
+- Demo: the car no longer gets stuck just past the start line, and it waits until the window has loaded.
 
 ## 0.6.0 — 2026-12-29
 
