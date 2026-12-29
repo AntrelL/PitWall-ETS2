@@ -10,123 +10,32 @@
 :root{color-scheme:dark;--dim:#a3adb9;--green:#3ddc84;--yellow:#ffcf40;--red:#ff5449;--blue:#5fb3ff}
 *{box-sizing:border-box}html,body{height:100%;margin:0;background:#000;color:#eef1f4;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 body{font:500 4vmin/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#app{height:100%;display:flex;flex-direction:column;padding:2vmin;gap:2vmin;position:relative}
-.rev{height:13vmin;display:flex;gap:.8vmin;flex-shrink:0;padding:0 1.6vmin;transform:skewX(-14deg)}.rev i{flex:1;border-radius:.5vmin;background:#a9b8c8;opacity:.17}.rev .z1{background:var(--green)}.rev .z2{background:var(--yellow)}.rev .z3{background:var(--red)}.rev .first{margin-left:.9vmin}
-.grid{flex:1;min-height:0;display:grid;gap:2vmin;grid-auto-flow:row;grid-auto-rows:1fr}
-.cell{background:#11151a;border-radius:2vmin;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;white-space:nowrap;container-type:size}
-.cell b{font-weight:700;line-height:1;font-size:min(66cqh,calc(150cqw / var(--n)))}.cell span{color:var(--dim);font-size:min(16cqh,9cqw);margin-top:3cqh}
-.cell.shift{background:var(--red);color:#fff}
-.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}
-#app.dials .rev{display:none}.dials .cell{background:none}.dial{width:100%;height:100%}.dial text{fill:#eef1f4;text-anchor:middle;dominant-baseline:central;font-weight:700}.dial .needle{stroke:var(--red);stroke-width:4;stroke-linecap:round}.dial .dim{fill:var(--dim);font-weight:500}
-.wide .grid.dials{grid-template:"rpm delta speed" 1fr "rpm fuel speed" 1.5fr "rpm water speed" 1.5fr / 1fr .5fr 1fr}.tall .grid.dials{grid-template:"rpm rpm" 1.5fr "speed speed" 1.5fr "fuel water" 1fr "delta delta" .5fr / 1fr 1fr}
+#app{height:100%;padding:1vmin;position:relative}
 #note{position:absolute;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;text-align:center;font-size:7vmin;padding:6vmin}
 #say{position:absolute;left:2vmin;right:2vmin;bottom:2vmin;background:var(--blue);color:#04101c;border-radius:2vmin;padding:4vmin;font-size:9vmin;font-weight:700;text-align:center;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<div id="app"><div class="rev"></div><div class="grid"></div><div id="say" hidden></div><div id="note">PitWall</div></div>
+<div id="app"><div id="say" hidden></div><div id="note">PitWall</div></div>
 <script>
 'use strict';
+/*PANEL*/
 const $ = s => document.querySelector(s), key = new URLSearchParams(location.search).get('k') || '';
 const Words = {
-  ru: { kmh: 'км/ч', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', rpm: 'об/мин', lost: 'Нет связи с PitWall', old: 'Адрес устарел. Отсканируйте код ещё раз', offline: 'Игра не запущена', waiting: 'Игра загружается', paused: 'Пауза', wrongVersion: 'Обновите плагин' },
-  en: { kmh: 'km/h', gear: 'gear', time: 'time', delta: 'to reference', lap: 'lap', left: 'to finish, km', sector: 'sector', fuel: 'fuel, l', water: 'water, °C', oil: 'oil, °C', brakes: 'brakes, °C', damage: 'damage, %', rpm: 'rpm', lost: 'No connection to PitWall', old: 'This address is out of date. Scan the code again', offline: 'The game is not running', waiting: 'The game is loading', paused: 'Paused', wrongVersion: 'Update the plugin' }
-};
-// Every layout: columns for a wide and a tall screen, then name and characters to leave room for.
-const Layouts = {
-  race: { wide: 3, tall: 2, cells: [['speed', 3], ['gear', 2], ['delta', 6], ['time', 8], ['sector', 7], ['lap', 5]] },
-  revs: { wide: 2, tall: 1, cells: [['gear', 2], ['speed', 3]] },
-  times: { wide: 2, tall: 1, cells: [['delta', 6], ['time', 8], ['sector', 7], ['left', 5]] },
-  dials: { cells: [['rpm', 0], ['speed', 0], ['fuel', 0], ['water', 0], ['delta', 6]] },
-  car: { wide: 3, tall: 2, cells: [['fuel', 5], ['water', 3], ['oil', 3], ['brakes', 3], ['damage', 4], ['speed', 3]] }
+  ru: { lost: 'Нет связи с PitWall', old: 'Адрес устарел. Отсканируйте код ещё раз', offline: 'Игра не запущена', waiting: 'Игра загружается', paused: 'Пауза', wrongVersion: 'Обновите плагин' },
+  en: { lost: 'No connection to PitWall', old: 'This address is out of date. Scan the code again', offline: 'The game is not running', waiting: 'The game is loading', paused: 'Paused', wrongVersion: 'Update the plugin' }
 };
 let id = ''; try { id = localStorage.id || ''; } catch { }
 if (!/^[a-z0-9]{8,32}$/.test(id)) { id = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join(''); try { localStorage.id = id; } catch { } }
 const ua = navigator.userAgent, model = /Android [\d.]+; ([^;)]+)/.exec(ua), name = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : model && model[1].length > 1 ? model[1].trim() : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Screen';
 
-let words = Words.en, layout = '', cells = {}, last = null, at = 0, zones = '', parts = [], lit = -1, shownTime = 0, frameAt = performance.now(), sayTimer = 0;
-// ---- round instruments: a needle over 270 degrees
-const svg = (t, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
-const turn = (v, d) => (Math.max(d.min, Math.min(d.max, v)) - d.min) / (d.max - d.min) * 270 - 135;
-const spot = (deg, r) => { const a = deg * Math.PI / 180; return [100 + r * Math.sin(a), 100 - r * Math.cos(a)].map(v => v.toFixed(1)); };
-const dials = {};
-// d: min, max, step (numbers), minor (lines), name(v), bands [[from, to, colour]], label, small
-function drawDial(cell, d, k) {
-  const s = svg('svg', { viewBox: '0 0 200 200', class: 'dial' }), arc = (a, b, colour) => { const [x, y] = spot(turn(a, d), 94), [u, w] = spot(turn(b, d), 94); s.append(svg('path', { d: `M${x} ${y}A94 94 0 ${turn(b, d) - turn(a, d) > 180 ? 1 : 0} 1 ${u} ${w}`, stroke: colour, 'stroke-width': 6, fill: 'none' })); };
-  arc(d.min, d.max, '#2a323c'); for (const [a, b, colour] of d.bands || []) if (b > a) arc(a, b, colour);
-  const line = (v, len, w) => { const [x, y] = spot(turn(v, d), 89), [u, q] = spot(turn(v, d), 89 - len); s.append(svg('line', { x1: x, y1: y, x2: u, y2: q, stroke: '#eef1f4', 'stroke-width': w })); };
-  for (let v = d.min; v <= d.max + 1e-6; v += d.minor) line(v, 6, 1.5);
-  for (let v = d.min; v <= d.max + 1e-6; v += d.step) { line(v, 12, 3); const [x, y] = spot(turn(v, d), d.small ? 60 : 64); s.append(svg('text', { x, y, 'font-size': d.small ? 24 : 17 }, d.name(v))); }
-  const needle = svg('line', { x1: 100, y1: 100 + (d.small ? 12 : 0), x2: 100, y2: 20, class: 'needle' }), value = svg('text', { x: 100, y: d.small ? 142 : 100, 'font-size': d.small ? 26 : k === 'rpm' ? 44 : 32 }), back = svg('circle', { cx: 100, cy: 100, r: d.small ? 8 : 34, fill: d.small ? '#a3adb9' : '#11151a' });
-  s.append(needle, back, value, svg('text', { x: 100, y: d.small ? 172 : 172, class: 'dim', 'font-size': d.small ? 20 : 14 }, d.label));
-  cell.replaceChildren(s);
-  return { d, needle, value, shown: d.min, to: d.min };
-}
-function dial(k, key, make, v, text) {
-  if (!cells[k]) return;
-  if (!dials[k] || dials[k].key !== key) dials[k] = { ...drawDial(cells[k], make(), k), key };
-  dials[k].to = v; if (dials[k].value.textContent !== text) dials[k].value.textContent = text;
-}
-let topSpeed = 240;
-function paintDials(l) {
-  const c = l.car, limit = l.rpmLimit || 3000, z = l.zones || [], v = Math.abs(c.speed * 3.6), end = Math.ceil(limit / 500) * 500, many = end > 4000;
-  while (v > topSpeed) topSpeed += 80;
-  dial('rpm', limit + ':' + z, () => ({ min: 0, max: end, step: many ? 1000 : 500, minor: many ? 250 : 100, name: v => String(v / 1000), label: '×1000 ' + words.rpm, bands: z.length === 3 ? [[z[0], z[1], '#3ddc84'], [z[1], z[2], '#ffcf40'], [z[2], end, '#ff5449']] : [] }), c.rpm, c.gear > 0 ? String(c.gear) : c.gear < 0 ? 'R' : 'N');
-  dial('speed', topSpeed, () => ({ min: 0, max: topSpeed, step: 40, minor: 10, name: String, label: words.kmh }), v, String(Math.round(v)));
-  const full = Math.max(1, l.capacity || 0);
-  dial('fuel', full, () => ({ min: 0, max: full, step: full / 2, minor: full / 8, small: true, name: v => v ? v < full ? '½' : 'F' : 'E', label: words.fuel, bands: [[0, full / 8, '#ff5449']] }), c.fuel, c.fuel.toFixed(0));
-  dial('water', 1, () => ({ min: 40, max: 130, step: 30, minor: 15, small: true, name: String, label: words.water, bands: [[110, 130, '#ff5449']] }), l.water, String(Math.round(l.water)));
-}
-function build() {
-  const l = Layouts[layout]; if (!l) return;
-  const grid = $('.grid'); grid.replaceChildren(); cells = {}; for (const k in dials) delete dials[k];
-  const wide = innerWidth > innerHeight, round = layout === 'dials'; $('#app').className = (wide ? 'wide' : 'tall') + (round ? ' dials' : ''); grid.className = 'grid' + (round ? ' dials' : '');
-  grid.style.gridTemplateColumns = round ? '' : `repeat(${wide ? l.wide : l.tall},1fr)`;
-  for (const [k, n] of l.cells) {
-    const c = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
-    c.className = 'cell'; c.style.setProperty('--n', n); s.textContent = words[k === 'speed' ? 'kmh' : k]; c.append(b, s); if (round) c.style.gridArea = k; grid.append(c); cells[k] = c;
-  }
-  zones = ''; if (last) paint(last);
-}
-function put(k, text, colour = '') { const c = cells[k]; if (!c) return; const b = c.firstChild; if (b.textContent !== text) b.textContent = text; if (b.className !== colour) b.className = colour; }
-const clock = t => { t = Math.max(0, t); const m = Math.floor(t / 60); return m + ':' + (t % 60).toFixed(1).padStart(4, '0'); };
-const signed = d => (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(2);
-function paint(l) {
-  const c = l.car;
-  note(l.connection === 'live' ? '' : words[l.connection] || '');
-  if (!c) return;
-  if (layout === 'dials') { paintDials(l); put('delta', l.delta == null ? '–' : signed(l.delta), l.delta == null ? '' : l.delta > 0 ? 'yellow' : 'green'); return; }
-  put('speed', String(Math.abs(Math.round(c.speed * 3.6))));
-  put('gear', c.gear > 0 ? String(c.gear) : c.gear < 0 ? 'R' : 'N');
-  const z = l.zones || [], rpm = c.rpm, limit = l.rpmLimit, k = limit + ':' + z, bar = $('.rev');
-  if (k !== zones) {                                               // the same scale as revScale() of the program
-    zones = k; lit = -1; parts = []; let n = 0; bar.replaceChildren();
-    const ends = [0, ...z.map(v => Math.min(v, limit)), limit];
-    [14, 14, 6, 6].forEach((room, i) => { if (!(ends[i + 1] > ends[i])) return; parts.push({ from: ends[i], to: ends[i + 1], at: n, room }); n += room; for (let j = 0; j < room; j++) { const e = document.createElement('i'); e.className = 'z' + i + (n > room && !j ? ' first' : ''); bar.append(e); } });
-  }
-  const v = Math.max(0, Math.min(rpm, limit)), p = parts.find(p => v <= p.to), on = p ? Math.round((p.at + (v - p.from) / (p.to - p.from) * p.room) * 10) / 10 : 0;
-  if (on !== lit) { lit = on; [...bar.children].forEach((e, i) => { e.style.opacity = .17 + .83 * Math.max(0, Math.min(1, on - i)); }); }
-  if (cells.gear) cells.gear.classList.toggle('shift', z.length === 3 && rpm >= z[2]);
-  put('delta', l.delta == null ? '–' : signed(l.delta), l.delta == null ? '' : l.delta > 0 ? 'yellow' : 'green');
-  put('lap', l.lap ? l.laps ? l.lap + '/' + l.laps : String(l.lap) : '–');
-  put('left', l.left == null ? '–' : (l.left / 1000).toFixed(1));
-  put('sector', l.sector == null ? '–' : l.sector.toFixed(2));
-  put('fuel', c.fuel.toFixed(1), l.fuelWarning ? 'yellow' : '');
-  put('water', String(Math.round(l.water)), l.waterWarning ? 'red' : ''); put('oil', String(Math.round(l.oil)), l.oilWarning ? 'red' : '');
-  put('brakes', String(Math.round(l.brakes))); put('damage', (l.wear * 100).toFixed(1), l.wear > .1 ? 'yellow' : '');
-}
+let words = Words.en, shown = null, sayTimer = 0;
+const view = Panels.View(); $('#app').prepend(view.el);
+// A ready template has two variants, a panel made in the editor fills any screen.
+function build() { if (shown) view.show(shown.panel || { items: (Panels.Ready[shown.layout] || Panels.Ready.race)[innerWidth > innerHeight ? 'wide' : 'tall'] }, shown.lang); }
 function note(t) { $('#note').hidden = !t; if ($('#note').textContent !== t) $('#note').textContent = t; }
 function say(t) { clearTimeout(sayTimer); $('#say').textContent = t; $('#say').hidden = !t; if (t) sayTimer = setTimeout(() => say(''), 8000); }
-// The clock runs by itself between two messages, everything else shows the newest value at once.
-(function run() {
-  if (last && last.elapsed != null) shownTime = last.elapsed + (last.connection === 'live' ? Math.min(.3, (performance.now() - at) / 1000) : 0);
-  put('time', clock(shownTime));
-  const now = performance.now(), k = 1 - Math.exp((frameAt - now) / 45); frameAt = now;       // needles have a little weight
-  for (const d of Object.values(dials)) { d.shown += (d.to - d.shown) * k; d.needle.setAttribute('transform', `rotate(${turn(d.shown, d.d).toFixed(2)} 100 100)`); }
-  requestAnimationFrame(run);
-})();
-
 let stream = null, size = '', timer = 0, heard = 0;
 function open() {
   if (stream) stream.close();
@@ -135,9 +44,9 @@ function open() {
   stream = new EventSource(`/events?k=${encodeURIComponent(key)}&id=${id}&name=${encodeURIComponent(name)}&w=${Math.round(innerWidth * d)}&h=${Math.round(innerHeight * d)}`);
   stream.onmessage = e => {
     const m = JSON.parse(e.data); heard = performance.now();
-    if (m.layout) { words = Words[m.lang] || Words.en; layout = m.layout; document.documentElement.lang = m.lang; build(); }
+    if (m.layout) { words = Words[m.lang] || Words.en; shown = m; document.documentElement.lang = m.lang; build(); }
     if (m.say != null) say(m.say);
-    if (m.live) { last = m.live; at = heard; paint(last); }
+    if (m.live) { note(m.live.connection === 'live' ? '' : words[m.live.connection] || ''); view.live(m.live); }
   };
   stream.onerror = () => { const refused = stream.readyState === 2; note(refused ? words.old : words.lost); if (refused) setTimeout(open, 5000); };
 }

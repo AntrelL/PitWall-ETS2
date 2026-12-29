@@ -27,7 +27,8 @@ const wire = window.chrome && chrome.webview ? { send: t => chrome.webview.postM
 })();
 // What a browser does itself instead of the program.
 const pageMethods = window.chrome && chrome.webview ? {} : {
-  'window.open': p => { window.open(`/?k=${BOOT.key}&page=${p.page}`, '_blank', 'popup,width=1280,height=800'); return 0; },
+  'window.open': p => { window.open(`/?k=${BOOT.key}&page=${p.page}`, '_blank', `popup,width=${(p.params || {}).w || 1280},height=${(p.params || {}).h || 800}`); return 0; },
+  'window.close': () => { window.close(); return true; },
   'window.fullscreen': () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); return true; }
 };
 

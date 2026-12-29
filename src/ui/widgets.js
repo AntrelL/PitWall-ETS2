@@ -74,40 +74,9 @@ function percent(key, v, t = performance.now() / 1000) {
   return m.shown;
 }
 
-// Rev counter made of divisions, each of one colour. The zones that matter get more room than their share of the revs, so low revs are
-// squeezed together; the numbers under it follow the same scale. Every car has its own zones.
+// The rev counter is shared with panels and phones, see panel.js.
 const zoneOf = (rpm, z) => rpm >= z[2] ? 'red' : rpm >= z[1] ? 'yellow' : rpm >= z[0] ? 'green' : '';
-const zonesOf = s => s.revZones && s.revZones.length === 3 ? s.revZones : [.6, .92, .97].map(k => k * s.rpmLimit);
-const RevRoom = [14, 14, 6, 6];                                    // divisions: low, working, time to shift, danger
-function revScale(limit, z) {
-  const ends = [0, ...z.map(v => clamp(v, 0, limit)), limit], parts = [];
-  let n = 0;
-  RevRoom.forEach((room, i) => { if (ends[i + 1] > ends[i]) { parts.push({ from: ends[i], to: ends[i + 1], at: n, room, zone: i }); n += room; } });
-  return { n, parts, at(v) { v = clamp(v, 0, limit); const p = parts.find(p => v <= p.to); return p ? p.at + (v - p.from) / (p.to - p.from) * p.room : 0; } };
-}
-function RevBar() {
-  const el = h('div.revs');
-  let was = -1, painted = '', r = null, lamps = [];
-  return { el, update(l) {
-    const limit = l.state.rpmLimit, z = zonesOf(l.state), key = limit + ':' + z;
-    if (key !== painted) {
-      painted = key; was = -1; r = limit ? revScale(limit, z) : null;
-      const step = [250, 500, 1000, 2000, 5000].find(s => limit / s <= 10) || 10000; let last = -9;
-      fill(el, (r ? r.parts : [{ zone: 0, room: 40, at: 0, to: 0 }]).map(p => {
-        const marks = [];
-        for (let v = Math.ceil(p.from / step) * step; r && (v < p.to || v === limit && p.to === limit); v += step) {
-          const at = r.at(v); if ((at - last) / r.n < .045) continue;
-          last = at; marks.push(h('span', { style: `left:${(at - p.at) / p.room * 100}%` }, String(v / 1000)));
-        }
-        return h('div.z' + p.zone, { style: `flex:${p.room}` }, h('div.revbar', {}, Array.from({ length: p.room }, () => h('i'))), marks);
-      }));
-      lamps = [...el.querySelectorAll('i')];
-    }
-    // The division at the edge lights up gradually, so the bar moves smoothly.
-    const on = r ? Math.round(r.at(l.car.rpm) * 10) / 10 : 0;
-    if (on !== was) { was = on; lamps.forEach((e, i) => { const o = String(.17 + .83 * clamp(on - i, 0, 1)); if (e.style.opacity !== o) e.style.opacity = o; }); }
-  } };
-}
+const { zonesOf, RevBar } = Panels;
 
 // fine: at least this many dots per pixel, for drawings with slanted thin lines
 function sizeCanvas(c, fine = 1) {

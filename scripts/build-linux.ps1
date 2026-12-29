@@ -7,7 +7,7 @@ Set-Location $root
 $version = [regex]::Match((Get-Content -Raw CMakeLists.txt), 'VERSION (\d+\.\d+\.\d+) LANGUAGES').Groups[1].Value
 $out = 'build/linux'
 New-Item -ItemType Directory -Force "$out/res" | Out-Null
-Copy-Item src/ui/index.html, src/ui/phone.html, src/ui/app.css, build/app.bundle.js, build/ets2-pitwall.dll, thirdparty/opensans/*.woff2 "$out/res"
+Copy-Item src/ui/index.html, src/ui/phone.html, src/ui/panel.js, src/ui/app.css, build/app.bundle.js, build/ets2-pitwall.dll, thirdparty/opensans/*.woff2 "$out/res"
 [IO.File]::WriteAllText("$root\build\linux\res\version.h", "#define PITWALL_VERSION `"$version`"`n")
 $common = @('-target', 'x86_64-linux-musl', '-O2', '-std=c++20', '-s', '-Wall', '-include', "$out/res/version.h", '-Isrc/core', '-Isrc/app', '-Isrc/shared', '-Isrc/linux', '-Ithirdparty/nlohmann', '-Ithirdparty/monocypher')
 $core = (Get-ChildItem src/core/*.cpp | ForEach-Object { "src/core/$($_.Name)" })

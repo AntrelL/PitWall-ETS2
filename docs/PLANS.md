@@ -73,11 +73,12 @@ Used by: [extra screens](#extra-screens-phones-tablets-small-displays), [several
 
 **Panels** (idea of the owner, 2026-12-29). A panel is a template: a size and widgets placed freely, each a number, a bar or a round dial. It is made once
 in the editor and shown anywhere: as a window of any size on this computer, or on a phone or tablet. One code draws it everywhere (`src/ui/panel.js`).
+Done in 0.10.0: editor, windows, phones. Left: more instruments (map, flags, start guide, radio, G-force, wheels), colours and themes, a window always on top or without a frame.
 
 The driver puts a phone behind the wheel and sees a dashboard; the engineer may use any spare screen the same way.
 
 Done in 0.10.0: page in the browser, QR code or typed address, list of devices with their size, five ready layouts, one with round dials, read-only (`src/app/screens.cpp`, `src/ui/phone.html`).
-It sends the values about 20 times a second as server-sent events. Left: the layout editor, every frame of the game, measuring the delay, the Android app.
+It sends the values about 20 times a second as server-sent events. Left: every frame of the game, measuring the delay, the Android app.
 
 - A screen is one of the roles of a [device](#devices-one-way-to-connect-everything) and is added like any other.
 - A device opens an address of the driver's (or engineer's) program in its browser, nothing is installed. A QR code with the address and

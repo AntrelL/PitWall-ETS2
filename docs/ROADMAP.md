@@ -11,7 +11,7 @@
 7. Pit stop: repair, fuel and setups only there, money, recovery, bases — [plan](PLANS.md#pit-stop).
 8. Weather forecast and rain map — [plan](PLANS.md#weather).
 9. Devices: one way to connect drivers, pits, other teams and screens, with roles that change on the fly. The base for the next points — [plan](PLANS.md#devices-one-way-to-connect-everything).
-10. Extra screens: layout editor for phones, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
+10. More instruments for panels, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
 11. Team accounting: list of drivers with their cars, entries made by the game — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
 12. Several drivers at once, in one team or in rival ones, settings of a team shared with its pits — [plan](PLANS.md#several-drivers).
 13. Race events: solo or several drivers, laps, places and gaps, replay with the data and camera of every driver — [plan](PLANS.md#race-events).

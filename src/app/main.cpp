@@ -270,7 +270,10 @@ LRESULT CALLBACK windowProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     case WM_EXITSIZEMOVE: saveLayout(); return 0;
     case WM_GETMINMAXINFO: {
         const UINT dpi = GetDpiForWindow(h);
-        reinterpret_cast<MINMAXINFO*>(lp)->ptMinTrackSize = {MulDiv(960, dpi, 96), MulDiv(640, dpi, 96)};
+        // While a window is being created it has no handle in the list yet; it is the last one.
+        const Window* self = w ? w : g_windows.empty() ? nullptr : g_windows.back().get();
+        const bool panel = self && self->page.starts_with("panel:");
+        reinterpret_cast<MINMAXINFO*>(lp)->ptMinTrackSize = {MulDiv(panel ? 180 : 960, dpi, 96), MulDiv(panel ? 120 : 640, dpi, 96)};
         return 0;
     }
     case WM_DPICHANGED: {
@@ -318,7 +321,19 @@ Json windowCall(int id, const std::string& method, const Json& p) {
         // Cascade from the caller, or straight to a free monitor when there is one.
         const auto all = monitors();
         const HMONITOR mine = MonitorFromWindow(w->hwnd, MONITOR_DEFAULTTONEAREST);
-        Window& created = openWindow(p.at("page"), p.value("params", Json()), nullptr);
+        const std::string page = p.at("page");
+        if (page.starts_with("panel:")) {                          // exactly the size of the panel, next to the caller
+            for (const auto& each : g_windows) if (each->page == page) { SetForegroundWindow(each->hwnd); return each->id; }
+            const Json size = p.value("params", Json::object());
+            const UINT dpi = GetDpiForWindow(w->hwnd);
+            RECT r{0, 0, size.value("w", 960), size.value("h", 480)}, from;
+            AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
+            GetWindowRect(w->hwnd, &from);
+            Window& created = openWindow(page, nullptr, {{"x", from.left + 60}, {"y", from.top + 60}, {"w", r.right - r.left}, {"h", r.bottom - r.top}});
+            saveLayout();
+            return created.id;
+        }
+        Window& created = openWindow(page, p.value("params", Json()), nullptr);
         if (g_options.selftest.empty())
             for (const MONITORINFO& m : all) {
                 const HMONITOR other = MonitorFromRect(&m.rcMonitor, MONITOR_DEFAULTTONEAREST);
@@ -430,7 +445,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
         for (auto& w : g_windows) if (w->view && (!id || w->id == id)) w->view->PostWebMessageAsJson(text.c_str());
     };
     host.window = windowCall;
-    host.phonePage = resource(RES_PHONE);
+    host.phonePage = [&] { std::string page = resource(RES_PHONE); page.replace(page.find("/*PANEL*/"), 9, resource(RES_PANEL)); return page; }();
     host.pickFolder = [] { return fileDialog(false, true, ""); };
     host.pickFile = [](const std::string& name, bool save) { return fileDialog(save, false, name); };
     host.capture = [](int id, const std::string& name, std::function<void(bool)> done) { const Window* w = find(id); capture(w ? w->view : nullptr, g_options.data / "shots" / (name + ".png"), std::move(done)); };

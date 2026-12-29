@@ -74,6 +74,7 @@ private:
     void startLink(const std::string& invite);
     void startScreens();                                                // throws when the port is busy
     Json screens() const;
+    Json panels() const;                                                // templates made in the editor
     void showLayout(const std::string& device);                         // empty = all devices
     void toScreens(const std::string& event, const Json& data);
     std::unique_ptr<Screens> screens_;

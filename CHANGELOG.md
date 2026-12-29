@@ -7,8 +7,9 @@
 - Garage: presets carry a setup to other cars, whole or in parts. Every change of a setup is kept with its author and can be taken back.
 - Garage: cars inside a downloaded zip are found too.
 - Team: a journal of money with totals by driver, car and kind, export to CSV.
-- Rev counter: divisions of one colour each with a scale in thousands. The zones of the car are always visible and the upper ones get more room, low revs no longer shine white.
-- A phone or tablet as a dashboard: scan the QR code in the settings, or type the address. Five layouts, one of them with needles like in a real car, chosen for every device. Nothing is installed.
+- Rev counter: divisions of one colour each with a scale in thousands. The zones of the car are always visible and the upper ones get more room, low revs no longer shine white, and the scale ends with the limiter of the car. The demo car revs to 8000.
+- Your own panels: an editor for windows of any size with numbers, bars, dials and warning lamps. Shown as a window on this computer or on a phone.
+- A phone or tablet as a dashboard: scan the QR code in the settings, or type the address. Ready layouts, one of them with needles like in a real car, or your own panel, chosen for every device. Nothing is installed.
 - Russian: "пилот" instead of "гонщик" everywhere.
 - Map: coordinates can be typed into the search and copied from any place.
 

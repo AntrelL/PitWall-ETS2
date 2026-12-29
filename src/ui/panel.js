@@ -1,0 +1,167 @@
+// ---- panels: widgets on a grid ------------------------------------------------------------------
+// Drawn here for the editor, for windows of the program and for phones. The page of a phone holds nothing but this file and phone.html,
+// so there are no helpers from the rest of the interface and the texts exist here in both languages.
+// A panel is { id, name, w, h, items: [{ t: what, s: 'num' | 'bar' | 'dial' | 'lamps', x, y, w, h }] }, places in cells of a 24 x 24 grid.
+const Panels = (() => {
+  const Words = {
+    ru: { speed: 'км/ч', rpm: 'об/мин', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', throttle: 'газ, %', brake: 'тормоз, %', lamps: 'лампы' },
+    en: { speed: 'km/h', rpm: 'rpm', gear: 'gear', time: 'time', delta: 'to reference', lap: 'lap', left: 'to finish, km', sector: 'sector', fuel: 'fuel, l', water: 'water, °C', oil: 'oil, °C', brakes: 'brakes, °C', damage: 'damage, %', throttle: 'throttle, %', brake: 'brake, %', lamps: 'lamps' }
+  };
+  const GRID = 24, Green = '#3ddc84', Yellow = '#ffcf40', Red = '#ff5449', Low = '#a9b8c8';
+  const limitTo = (v, a, b) => Math.max(a, Math.min(b, v));
+  const make = (cls, ...children) => { const e = document.createElement('div'); e.className = cls; e.append(...children); return e; };
+  const svg = (t, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
+  const write = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  const css = document.createElement('style');
+  css.textContent = `.pw{position:relative;width:100%;height:100%;font-variant-numeric:tabular-nums;font-family:system-ui,'Segoe UI',sans-serif;color:#eef1f4}
+.pw>div{position:absolute;padding:.6vmin}.pw .cell{width:100%;height:100%;container-type:size;overflow:hidden;white-space:nowrap;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center}.pw .num,.pw .bar{background:#11151a}
+.pw .cell>b{font-weight:700;line-height:1;font-size:min(62cqh,calc(150cqw / var(--n)))}.pw .cell>span{color:#a3adb9;font-size:min(16cqh,10cqw);margin-top:3cqh}.pw .cell.shift{background:${Red}}
+.pw .bar .line{width:90%;height:26cqh;background:#232b34;border-radius:4px;overflow:hidden}.pw .bar .line i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0)}.pw .bar>b{font-size:min(36cqh,16cqw);margin-bottom:5cqh}
+.pw .revcell{padding:2cqh 0}.pw .revcell .revs{width:100%;--rh:62cqh;--rf:min(26cqh,5cqw)}
+.pw svg{width:100%;height:100%}.pw text{fill:#eef1f4;text-anchor:middle;dominant-baseline:central;font-weight:700}.pw .soft{fill:#a3adb9;font-weight:500}.pw .needle{stroke:${Red};stroke-width:4;stroke-linecap:round}
+.pw .lamps{flex-direction:row;flex-wrap:wrap;gap:1.4cqw;align-content:center}.pw .lamps svg{width:min(10cqw,80cqh);height:min(10cqw,80cqh);color:#2a323c;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.revs{--rh:24px;--rf:18px;display:flex;gap:max(4px,1.4%);padding:0 1%}.revs>div{position:relative;min-width:0;padding-bottom:calc(var(--rf) + 5px);overflow:clip;overflow-clip-margin:12px;--c:${Low}}.revs>.z1{--c:${Green}}.revs>.z2{--c:${Yellow}}.revs>.z3{--c:${Red}}
+.revbar{display:flex;gap:max(2px,.12em);height:var(--rh);transform:skewX(-14deg)}.revbar i{flex:1;border-radius:2px;background:var(--c);opacity:.17}
+.revs span{position:absolute;bottom:0;transform:translateX(-50%);font:700 var(--rf)/1 Bahnschrift,'DIN Alternate',system-ui,sans-serif;color:var(--c)}.revs span.start{transform:none}.revs span.end{transform:none;right:0}`;
+  document.head.append(css);
+
+  // ---- rev counter made of divisions, each of one colour. The zones that matter get more room than their share of the revs, so low revs
+  // are squeezed together; the numbers under it follow the same scale and end with the limiter. Every car has its own zones.
+  const zonesOf = s => s.revZones && s.revZones.length === 3 ? s.revZones : [.6, .92, .97].map(k => k * s.rpmLimit);
+  const RevRoom = [14, 14, 6, 6];                                  // divisions: low, working, time to shift, danger
+  function revScale(limit, z) {
+    const ends = [0, ...z.map(v => limitTo(v, 0, limit)), limit], parts = [];
+    let n = 0;
+    RevRoom.forEach((room, i) => { if (ends[i + 1] > ends[i]) { parts.push({ from: ends[i], to: ends[i + 1], at: n, room, zone: i }); n += room; } });
+    return { n, parts, at(v) { v = limitTo(v, 0, limit); const p = parts.find(p => v <= p.to); return p ? p.at + (v - p.from) / (p.to - p.from) * p.room : 0; } };
+  }
+  function RevBar() {
+    const el = make('revs');
+    let was = -1, painted = '', r = null, lamps = [];
+    return { el, update(l) {
+      const limit = l.state.rpmLimit, z = zonesOf(l.state), key = limit + ':' + z;
+      if (key !== painted) {
+        painted = key; was = -1; r = limit ? revScale(limit, z) : null;
+        const step = [250, 500, 1000, 2000, 5000].find(s => limit / s <= 10) || 10000; let last = -9;
+        el.replaceChildren(...(r ? r.parts : [{ zone: 0, room: 40, at: 0, to: 0 }]).map(p => {
+          const bar = make('revbar'), part = make('z' + p.zone, bar);
+          part.style.flex = p.room; bar.append(...Array.from({ length: p.room }, () => document.createElement('i')));
+          const mark = (v, cls, at) => { const s = document.createElement('span'); s.className = cls; if (at != null) s.style.left = at + '%'; s.textContent = String(Math.round(v / 10) / 100); part.append(s); };
+          for (let v = Math.ceil(p.from / step) * step; r && v < p.to; v += step) {
+            const at = r.at(v); if ((at - last) / r.n < .045 || (r.n - at) / r.n < .075) continue;
+            last = at; mark(v, v ? '' : 'start', (at - p.at) / p.room * 100);
+          }
+          if (r && p.to === limit) mark(limit, 'end');
+          return part;
+        }));
+        lamps = [...el.querySelectorAll('i')];
+      }
+      // The division at the edge lights up gradually, so the bar moves smoothly.
+      const on = r ? Math.round(r.at(l.car.rpm) * 10) / 10 : 0;
+      if (on !== was) { was = on; lamps.forEach((e, i) => { const o = String(.17 + .83 * limitTo(on - i, 0, 1)); if (e.style.opacity !== o) e.style.opacity = o; }); }
+    } };
+  }
+
+  // ---- what can be shown: v = value, text, n = characters to leave room for, scale for bars and dials, tone = colour of the number
+  const run = l => l.race && l.race.run, hot = (v, a) => v >= a ? Red : '';
+  const heat = (name, from, to, step, red) => ({ styles: ['num', 'bar', 'dial'], n: 4, v: l => l.state[name], text: v => String(Math.round(v)), tone: v => hot(v, red), scale: () => ({ min: from, max: to, step, minor: step / 2, small: true, name: String, bands: [[red, to, Red]] }) });
+  const share = name => ({ styles: ['bar', 'num'], n: 3, v: l => l.car[name] * 100, text: v => String(Math.round(v)), scale: () => ({ min: 0, max: 100, colour: name === 'brake' ? Red : Green }) });
+  let topSpeed = 240;
+  const clock = t => { t = Math.max(0, t); return Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0'); };
+  const Kinds = {
+    rpm: { styles: ['bar', 'dial', 'num'], n: 5, v: l => l.car.rpm, text: v => String(Math.round(v)), scale(l) {
+      const limit = l.state.rpmLimit || 3000, z = zonesOf({ ...l.state, rpmLimit: limit }), max = Math.ceil(limit / 500) * 500, many = max > 4000;
+      return { min: 0, max, step: many ? 1000 : 500, minor: many ? 250 : 100, name: v => String(v / 1000), top: '×1000', bands: [[z[0], z[1], Green], [z[1], z[2], Yellow], [z[2], max, Red]] };
+    }, middle: l => Kinds.gear.text(l.car.gear) },
+    speed: { styles: ['num', 'dial', 'bar'], n: 3, v: l => Math.abs(l.car.speed * 3.6), text: v => String(Math.round(v)), scale(l) { while (Math.abs(l.car.speed * 3.6) > topSpeed) topSpeed += 80; return { min: 0, max: topSpeed, step: 40, minor: 10, name: String }; } },
+    gear: { styles: ['num'], n: 2, v: l => l.car.gear, text: v => v > 0 ? String(v) : v < 0 ? 'R' : 'N', shift: l => l.state.rpmLimit > 0 && l.car.rpm >= zonesOf(l.state)[2] },
+    time: { styles: ['num'], n: 7, v: l => run(l) ? run(l).elapsed : null, text: clock },
+    delta: { styles: ['num'], n: 6, v: l => run(l) ? l.race.delta : null, text: v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2), tone: v => v > 0 ? Yellow : Green },
+    sector: { styles: ['num'], n: 7, v: l => { const p = run(l) && run(l).passes.at(-1); return p && !p.missed ? p.segment : null; }, text: v => v.toFixed(2) },
+    lap: { styles: ['num'], n: 5, v: l => run(l) ? run(l).lap : null, text: (v, l) => run(l).plannedLaps ? v + '/' + run(l).plannedLaps : String(v) },
+    left: { styles: ['num'], n: 5, v: l => run(l) && run(l).left != null ? run(l).left / 1000 : null, text: v => v.toFixed(1) },
+    fuel: { styles: ['num', 'dial', 'bar'], n: 4, v: l => l.car.fuel, text: v => v.toFixed(0), tone: (v, l) => l.state.fuelWarning ? Yellow : '', scale(l) { const max = Math.max(1, l.state.fuelCapacity || 0); return { min: 0, max, step: max / 2, minor: max / 8, small: true, name: v => v ? v < max ? '½' : 'F' : 'E', bands: [[0, max / 8, Red]] }; } },
+    water: heat('waterTemp', 40, 130, 30, 110), oil: heat('oilTemp', 40, 160, 40, 135), brakes: heat('brakeTemp', 0, 800, 400, 600),
+    throttle: share('throttle'), brake: share('brake'),
+    damage: { styles: ['num', 'bar'], n: 4, v: l => Math.max(...l.state.wear) * 100, text: v => v.toFixed(1), tone: v => v > 10 ? Yellow : '', scale: () => ({ min: 0, max: 100, colour: Yellow }) },
+    lamps: { styles: ['lamps'] }
+  };
+  const Lamps = [
+    ['lowBeam', Green, 'M10 5c6 0 9 3 9 7s-3 7-9 7zM7 7 3 9M7 12l-4 2M7 17l-4 2'], ['highBeam', '#5fb3ff', 'M10 5c6 0 9 3 9 7s-3 7-9 7zM7 7H3M7 12H3M7 17H3'], ['hazard', Red, 'M12 4 21 20H3zM12 10l4 7H8z'],
+    ['parkingBrake', Red, 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M4 6a11 11 0 0 0 0 12M20 6a11 11 0 0 1 0 12M10.5 15.500V9H13a2 2 0 0 1 0 4h-2.500'], ['fuelWarning', Yellow, 'M5 20V5h8v15zM5 11h8M13 12h3v5a1.500 1.500 0 0 0 3 0V9l-3-3'],
+    ['oilWarning', Red, 'M3 10h4l2 2h5l6-3-5 8H7v-5M10 12V8M8 8h4M21 13v1'], ['waterWarning', Red, 'M12 4v9M12 6h3M12 9h3M12 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4M3 19c2-2 4 2 6 0s4 2 6 0 4 2 6 0'], ['batteryWarning', Red, 'M3 8h18v11H3zM6 8V5h3v3M15 8V5h3v3M6 13h4M14 13h4M16 11v4']
+  ];
+
+  // ---- a round instrument: a needle over 270 degrees
+  const turn = (v, d) => (limitTo(v, d.min, d.max) - d.min) / (d.max - d.min) * 270 - 135;
+  const spot = (deg, r) => { const a = deg * Math.PI / 180; return [100 + r * Math.sin(a), 100 - r * Math.cos(a)].map(v => +v.toFixed(1)); };
+  function dial(d, label, big) {
+    const s = svg('svg', { viewBox: '0 0 200 184' }), arc = (a, b, colour) => { const p = spot(turn(a, d), 94), q = spot(turn(b, d), 94); s.append(svg('path', { d: `M${p}A94 94 0 ${turn(b, d) - turn(a, d) > 180 ? 1 : 0} 1 ${q}`, stroke: colour, 'stroke-width': 6, fill: 'none' })); };
+    arc(d.min, d.max, '#2a323c'); for (const [a, b, colour] of d.bands || []) if (b > a) arc(a, b, colour);
+    const line = (v, len, w) => { const p = spot(turn(v, d), 89), q = spot(turn(v, d), 89 - len); s.append(svg('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#eef1f4', 'stroke-width': w })); };
+    for (let v = d.min; v <= d.max + 1e-6; v += d.minor) line(v, 6, 1.5);
+    for (let v = d.min; v <= d.max + 1e-6; v += d.step) { line(v, 12, 3); const [x, y] = spot(turn(v, d), d.small ? 60 : 62); s.append(svg('text', { x, y, 'font-size': d.small ? 24 : 17 }, d.name(v))); }
+    const needle = svg('line', { x1: 100, y1: d.small ? 112 : 100, x2: 100, y2: 20, class: 'needle' }), value = svg('text', { x: 100, y: d.small ? 142 : 100, 'font-size': d.small ? 26 : big ? 46 : 32 });
+    if (d.top) s.append(svg('text', { x: 100, y: 150, class: 'soft', 'font-size': 12 }, d.top));
+    s.append(needle, svg('circle', { cx: 100, cy: 100, r: d.small ? 8 : 34, fill: d.small ? '#a3adb9' : '#11151a' }), value, svg('text', { x: 100, y: 172, class: 'soft', 'font-size': d.small ? 18 : 14 }, label));
+    return { el: s, d, needle, value, shown: null, to: d.min };
+  }
+
+  function widget(it, words) {
+    const k = Kinds[it.t], cell = make('cell ' + it.s), label = words[it.t], number = document.createElement('b'), under = document.createElement('span');
+    under.textContent = label; cell.style.setProperty('--n', k.n || 1);
+    const say = l => { const v = k.v(l); if (v == null) { if (it.t !== 'time') { write(number, '–'); number.style.color = ''; } else if (!number.textContent) write(number, clock(0)); return null; } if (it.t !== 'time') write(number, k.text(v, l)); number.style.color = k.tone ? k.tone(v, l) : ''; return v; };
+    if (it.s === 'lamps') {
+      const all = Lamps.map(([, , d]) => { const s = svg('svg', { viewBox: '0 0 24 24' }); s.append(svg('path', { d })); return s; });
+      cell.append(...all);
+      return { cell, live(l) { Lamps.forEach(([name, colour], i) => { all[i].style.color = l.state[name] ? colour : ''; }); } };
+    }
+    if (it.s === 'bar' && it.t === 'rpm') { const r = RevBar(); cell.className = 'cell revcell'; cell.append(r.el); return { cell, live: l => r.update(l) }; }
+    if (it.s === 'bar') {
+      const fill = document.createElement('i'); cell.append(number, make('line', fill), under);
+      return { cell, live(l) { const v = say(l), d = k.scale(l); if (v == null) return; const band = (d.bands || []).find(b => v >= b[0] && v <= b[1]); fill.style.transform = `scaleX(${limitTo((v - d.min) / (d.max - d.min), 0, 1).toFixed(3)})`; fill.style.background = band ? band[2] : d.colour || Low; } };
+    }
+    if (it.s === 'dial') {
+      let now = null, key = '';
+      return { cell, live(l) {
+        const d = k.scale(l), id = JSON.stringify([d.max, d.bands]), v = k.v(l);
+        if (id !== key) { key = id; const old = now && now.shown; now = dial(d, label, !!k.middle); now.shown = old; cell.replaceChildren(now.el); }
+        now.to = v; write(now.value, k.middle ? k.middle(l) : k.text(v, l));
+      }, frame(ms) {
+        if (!now) return;
+        now.shown = now.shown == null ? now.to : now.shown + (now.to - now.shown) * (1 - Math.exp(-ms / 45));          // needles have a little weight
+        now.needle.setAttribute('transform', `rotate(${turn(now.shown, now.d).toFixed(2)} 100 100)`);
+      } };
+    }
+    let base = null, at = 0, moving = false;                      // the clock runs by itself between two messages
+    cell.append(number, under);
+    return { cell, live(l) { const v = say(l); if (k.shift) cell.classList.toggle('shift', k.shift(l)); if (it.t === 'time') { if (v == null) { base = null; return; } base = v; at = performance.now(); moving = l.connection === 'live'; } },
+      frame: it.t === 'time' ? () => { if (base != null) write(number, clock(base + (moving ? Math.min(.3, (performance.now() - at) / 1000) : 0))); } : null };
+  }
+
+  // One panel on a page. show() draws the template, live() takes the live event of the program.
+  function View() {
+    const el = make('pw');
+    let parts = [], last = null, before = performance.now(), going = true;
+    (function frame() { if (!going) return; const now = performance.now(); for (const p of parts) if (p.frame) p.frame(now - before); before = now; requestAnimationFrame(frame); })();
+    const live = l => { last = l; if (l.car && l.state) for (const p of parts) p.live(l); };
+    return { el, live, show(panel, lang) {
+      parts = panel.items.filter(i => Kinds[i.t] && Kinds[i.t].styles.includes(i.s)).map(i => widget(i, Words[lang] || Words.en));
+      el.replaceChildren(...panel.items.filter(i => Kinds[i.t] && Kinds[i.t].styles.includes(i.s)).map((i, n) => { const box = make('', parts[n].cell); box.style.cssText = `left:${i.x / GRID * 100}%;top:${i.y / GRID * 100}%;width:${i.w / GRID * 100}%;height:${i.h / GRID * 100}%`; return box; }));
+      if (last) live(last);
+    }, destroy() { going = false; } };
+  }
+
+  // ---- ready templates for a wide and a tall screen
+  const items = list => list.map(([t, s, x, y, w, h]) => ({ t, s, x, y, w, h }));
+  const grid = (cols, list, top = 5) => items([['rpm', 'bar', 0, 0, 24, top], ...list.map((t, i) => { const rows = Math.ceil(list.length / cols), w = 24 / cols, y = r => top + Math.round((24 - top) * r / rows), r = Math.floor(i / cols); return [t, 'num', i % cols * w, y(r), w, y(r + 1) - y(r)]; })]);
+  const Ready = {
+    race: { wide: grid(3, ['speed', 'gear', 'delta', 'time', 'sector', 'lap']), tall: grid(2, ['speed', 'gear', 'delta', 'time', 'sector', 'lap'], 3) },
+    dials: { wide: items([['rpm', 'dial', 0, 0, 9, 21], ['speed', 'dial', 15, 0, 9, 21], ['delta', 'num', 9, 0, 6, 5], ['fuel', 'dial', 9, 5, 6, 8], ['water', 'dial', 9, 13, 6, 8], ['lamps', 'lamps', 4, 21, 16, 3]]),
+      tall: items([['rpm', 'dial', 0, 0, 24, 8], ['speed', 'dial', 0, 8, 24, 8], ['fuel', 'dial', 0, 16, 12, 4], ['water', 'dial', 12, 16, 12, 4], ['delta', 'num', 0, 20, 24, 2], ['lamps', 'lamps', 0, 22, 24, 2]]) },
+    revs: { wide: grid(2, ['gear', 'speed'], 6), tall: grid(1, ['gear', 'speed'], 3) },
+    times: { wide: grid(2, ['delta', 'time', 'sector', 'left']), tall: grid(1, ['delta', 'time', 'sector', 'left'], 3) },
+    car: { wide: grid(3, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed']), tall: grid(2, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed'], 3) }
+  };
+  return { View, RevBar, zonesOf, Kinds, Words, Ready, GRID };
+})();

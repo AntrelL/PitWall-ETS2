@@ -63,7 +63,7 @@ function screensBlock() {
       h('code', {}, address), h('div.row.wrap', {}, h('button', { onclick: () => copyText(address, 'Адрес скопирован') }, 'Скопировать'), h('button', { title: 'Старые коды перестанут работать', onclick: save({ newKey: true }) }, 'Сменить код')))) : h('p.yellow', {}, 'Этот компьютер не подключён к сети.')),
     s.on && BOOT.os !== 'linux' && h('p.dim', {}, 'Если телефон не открывает адрес, разрешите PitWall доступ к сети в брандмауэре Windows.'),
     s.on && s.devices.map(d => h('div.phone', {}, h('i', { class: d.online ? 'on' : '', style: `aspect-ratio:${d.w}/${d.h}` }), h('div', {}, h('b.ell', {}, document.createTextNode(d.name)), h('span.dim', {}, document.createTextNode(`${d.w} × ${d.h}`))),
-      h('select', { 'aria-label': 'Что показывать', onchange: act(async e => { S.screens = await rpc('screens.layout', { id: d.id, layout: e.target.value }); }) }, ScreenLayouts.map(([k, n]) => h('option', { value: k, selected: k === d.layout }, n))),
+      h('select', { 'aria-label': 'Что показывать', onchange: act(async e => { S.screens = await rpc('screens.layout', { id: d.id, layout: e.target.value }); }) }, ScreenLayouts.map(([k, n]) => h('option', { value: k, selected: k === d.layout }, n)), S.panels.map(p => h('option', { value: p.id, selected: p.id === d.layout }, document.createTextNode(p.name)))),
       h('button.quiet', { 'aria-label': 'Убрать устройство', title: 'Убрать устройство', onclick: act(async () => { S.screens = await rpc('screens.forget', { id: d.id }); S.view.refresh(); }) }, '×'))),
     s.on && s.devices.length > 0 && h('p.dim', {}, 'Коснитесь экрана телефона, чтобы развернуть приборы. Отключите на нём автоматическую блокировку.'));
 }

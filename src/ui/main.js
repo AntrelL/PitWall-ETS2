@@ -1,7 +1,7 @@
 // ---- shell -------------------------------------------------------------------------------------
-const Views = { driver: ['Пилот', DriverView], race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], team: ['Команда', TeamView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], radio: ['Рация', RadioView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
+const Views = { driver: ['Пилот', DriverView], race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], team: ['Команда', TeamView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], radio: ['Рация', RadioView], settings: ['Настройки', SettingsView], panels: ['Панели', PanelsView], panel: [, PanelWindow], replay: [null, ReplayView] };
 // The driver sees only what is useful at the wheel, the engineer everything else.
-const shownViews = () => Object.keys(Views).filter(k => Views[k][0] && (S.ui && S.ui.role === 'driver' ? ['driver', 'race', 'map', 'radio', 'settings'].includes(k) : k !== 'driver'));
+const shownViews = () => Object.keys(Views).filter(k => Views[k][0] && k !== 'panels' && (S.ui && S.ui.role === 'driver' ? ['driver', 'race', 'map', 'radio', 'settings'].includes(k) : k !== 'driver'));
 S.log = [];
 const connEl = h('div.conn', {}, h('i'), h('span', {}, 'Нет связи'));
 const trackSelect = h('select', { 'aria-label': 'Трасса', onchange: act(() => selectTrack(trackSelect.value)) });
@@ -32,7 +32,8 @@ function showLink(l) {
   if ((S.viewName === 'settings' || S.viewName === 'driver') && !quick) S.view.refresh();
 }
 on('link', showLink);
-on('screens', s => { S.screens = s; if (S.viewName === 'settings') S.view.refresh(); });
+on('screens', s => { S.screens = s; if (S.viewName === 'settings' || S.viewName === 'panels') S.view.refresh(); });
+on('panels', d => { if (d.from === BOOT.id) return; S.panels = d.panels; if (['settings', 'panels', 'panel'].includes(S.viewName)) S.view.refresh(); });
 
 function go(name, params) {
   if (S.view) S.view.destroy();
@@ -43,9 +44,9 @@ function go(name, params) {
   S.view = Views[name][1](params);
   fill($('#view'), S.view.el);
   if (S.live) S.view.live(S.live);
-  const page = name === 'replay' ? 'runs' : name;
-  rpc('window.page', { page, title: L(Views[page][0]) }).catch(() => {});
-  document.querySelectorAll('nav button').forEach(b => b.dataset.view === (name === 'replay' ? 'runs' : name) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const page = name === 'replay' ? 'runs' : name, own = name === 'panel' && S.panels.find(p => p.id === S.panelId);
+  if (name !== 'panel' || own) rpc('window.page', own ? { page: 'panel:' + own.id, title: own.name } : { page, title: L(Views[page][0]) }).catch(() => {});
+  document.querySelectorAll('nav button').forEach(b => b.dataset.view === (name === 'replay' ? 'runs' : name === 'panels' ? 'settings' : name) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   moveMark();
 }
 // The line under the current section slides from button to button.
@@ -135,10 +136,13 @@ async function boot() {
   buildTop();
   document.addEventListener('keydown', e => {
     if (e.key === 'F11') { e.preventDefault(); rpc('window.fullscreen'); }
-    if (e.altKey && /^Digit\d$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); const k = shownViews()[(+e.code[5] || 10) - 1]; if (k) go(k); }
+    if (e.altKey && /^Digit\d$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); const k = S.viewName !== 'panel' && shownViews()[(+e.code[5] || 10) - 1]; if (k) go(k); }
   });
   apply(await rpc('state')); buildTop(); updateTop(); showUpdate(S.update); showLink(S.link);
-  go(Views[BOOT.page] ? BOOT.page : 'race');
+  // A window with one panel: "panel:<id>"
+  const alone = /^panel:([a-z0-9]+)$/.exec(BOOT.page);
+  if (alone && !BOOT.main) { S.panelId = alone[1]; document.body.classList.add('alone'); go('panel'); return; }
+  go(Views[BOOT.page] && BOOT.page !== 'panel' ? BOOT.page : 'race');
   if (BOOT.main && !S.demo && !S.link.remote && S.game.plugin !== 'installed' && !S.runs.length)
     toast('Плагин ещё не установлен в игру', { action: 'Настроить', onaction: () => go('settings') });
   Radio.apply().catch(e => toast(e.message, { error: true }));

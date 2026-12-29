@@ -205,7 +205,7 @@ static bool allowedRemotely(const std::string& m) {
            m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team."});
 }
 // Requests about this computer itself are never sent to the driver.
-static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo.", "screens."}); }
+static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo.", "screens.", "panels."}); }
 // Without the driver the engineer still has the copied library.
 static bool worksOffline(const std::string& m) { return m == "state" || m == "game.state" || m == "race.reference" || starts(m, {"tracks.", "runs."}); }
 
@@ -224,6 +224,22 @@ void App::startLink(const std::string& invite) {
 
 // ---- phones ------------------------------------------------------------------
 static bool knownLayout(const std::string& l) { return l == "race" || l == "revs" || l == "times" || l == "car" || l == "dials"; }
+static Json checkedPanels(const Json& all) {
+    if (!all.is_array() || all.size() > 60) throw std::runtime_error("Неверная панель");
+    Json out = Json::array();
+    for (const Json& p : all) {
+        const std::string id = p.at("id"), name = p.at("name");
+        const Json& items = p.at("items");
+        if (id.empty() || id.size() > 32 || id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789") != std::string::npos || knownLayout(id) || name.empty() || name.size() > 240 || !items.is_array() || items.size() > 80) throw std::runtime_error("Неверная панель");
+        Json q{{"id", id}, {"name", name}, {"w", std::clamp(p.at("w").get<int>(), 160, 7680)}, {"h", std::clamp(p.at("h").get<int>(), 160, 7680)}, {"items", Json::array()}};
+        for (const Json& i : items) {
+            const int w = std::clamp(i.at("w").get<int>(), 1, 24), h = std::clamp(i.at("h").get<int>(), 1, 24);
+            q["items"].push_back({{"t", i.at("t").get<std::string>().substr(0, 20)}, {"s", i.at("s").get<std::string>().substr(0, 20)}, {"x", std::clamp(i.at("x").get<int>(), 0, 24 - w)}, {"y", std::clamp(i.at("y").get<int>(), 0, 24 - h)}, {"w", w}, {"h", h}});
+        }
+        out.push_back(std::move(q));
+    }
+    return out;
+}
 
 void App::startScreens() {
     Json& c = config_["screens"];
@@ -259,34 +275,39 @@ Json App::screens() const {
     return out;
 }
 
-void App::showLayout(const std::string& device) {
-    if (!screens_) return;
-    for (const auto& [id, d] : config_["screens"]["devices"].items())
-        if (device.empty() || device == id) screens_->send(id, dump({{"layout", d.value("layout", "race")}, {"lang", english() ? "en" : "ru"}}));
+Json App::panels() const {
+    const Json j = Json::parse(readFile(dataDir_ / "panels.json").value_or("[]"), nullptr, false);
+    try { return checkedPanels(j); } catch (const std::exception&) { return Json::array(); }
 }
 
-// Only what the dashboards draw: a phone gets a short message instead of the whole live event.
+void App::showLayout(const std::string& device) {
+    if (!screens_) return;
+    const Json own = panels();
+    for (const auto& [id, d] : config_["screens"]["devices"].items()) {
+        if (!device.empty() && device != id) continue;
+        const std::string layout = d.value("layout", "race");
+        Json m{{"layout", knownLayout(layout) ? layout : "race"}, {"lang", english() ? "en" : "ru"}};
+        for (const Json& p : own) if (p["id"] == layout) m["panel"] = p;
+        screens_->send(id, dump(m));
+    }
+}
+
+// Only what panels draw: a phone gets a shorter message with the same names as the live event.
 void App::toScreens(const std::string& event, const Json& d) {
     if (!screens_ || !screens_->active()) return;
     if (event == "race" && d.value("type", "") == "pit" && d.contains("say")) { screens_->send("", dump({{"say", d["say"]}})); return; }
     if (event != "live") return;
     Json l{{"connection", d.at("connection")}};
     if (d.contains("car")) {
-        const Json &c = d["car"], &s = d["state"], &race = d["race"];
-        l["car"] = {{"speed", c["speed"]}, {"rpm", c["rpm"]}, {"gear", c["gear"]}, {"fuel", c["fuel"]}};
-        l["capacity"] = s["fuelCapacity"];
-        const double limit = s["rpmLimit"];
-        l["rpmLimit"] = limit;
-        l["zones"] = s["revZones"].size() == 3 ? s["revZones"] : Json{limit * .6, limit * .92, limit * .97};
-        l["water"] = s["waterTemp"]; l["oil"] = s["oilTemp"]; l["brakes"] = s["brakeTemp"];
-        for (const char* k : {"fuelWarning", "waterWarning", "oilWarning"}) l[k] = s[k];
-        double wear = 0; for (const Json& w : s["wear"]) wear = std::max(wear, w.get<double>());
-        l["wear"] = wear;
+        l["car"] = d["car"];
+        l["state"] = d["state"];
+        for (const char* k : {"wheels", "setup", "accel"}) l["state"].erase(k);
+        const Json& race = d["race"];
+        l["race"] = {{"delta", race.value("delta", Json())}};
         if (race.contains("run")) {
-            const Json& r = race["run"];
-            l["elapsed"] = r["elapsed"]; l["lap"] = r["lap"]; l["laps"] = r["plannedLaps"]; l["delta"] = race.value("delta", Json());
-            if (r.contains("left")) l["left"] = r["left"];
-            if (!r["passes"].empty() && !r["passes"].back()["missed"].get<bool>()) l["sector"] = r["passes"].back()["segment"];
+            Json& r = l["race"]["run"] = race["run"];
+            r.erase("laps");
+            if (r["passes"].size() > 1) r["passes"] = Json::array({r["passes"].back()});
         }
     }
     screens_->live(dump({{"live", l}}));
@@ -596,7 +617,7 @@ Json App::gameState() const {
 // What belongs to this copy of the program even when the rest comes from the driver.
 Json App::ownState() const {
     return {{"version", PITWALL_VERSION}, {"dataDir", pathUtf8(dataDir_)}, {"selftest", selftest_}, {"lang", config_.value("lang", "ru")},
-            {"ui", config_.value("ui", Json::object())}, {"update", updateState()}, {"link", link_.state()}, {"screens", screens()}};
+            {"ui", config_.value("ui", Json::object())}, {"update", updateState()}, {"link", link_.state()}, {"screens", screens()}, {"panels", panels()}};
 }
 
 Json App::state() const {
@@ -655,6 +676,7 @@ void App::onMessage(int window, const std::string& text) {
 // Every window keeps its own copy of the state, so changes made in one must reach the others.
 void App::sync(int from, const std::string& method) {
     const auto group = [&](const char* prefix) { return method.starts_with(prefix); };
+    if (method == "panels.save") { host_.post(0, dump({{"event", "panels"}, {"data", {{"from", from}, {"panels", panels()}}}})); return; }
     if (method == "demo.set") { send("reload", {{"from", from}}); return; }
     if (method == "roads.clear") { send("roadsCleared", {{"from", from}}); return; }
     Json d{{"from", from}};
@@ -736,9 +758,16 @@ Json App::call(const std::string& method, const Json& p) {
     if (method == "screens.layout") {
         const std::string id = p.at("id"), layout = p.at("layout");
         Json& all = config_["screens"]["devices"];
-        if (!all.contains(id) || !knownLayout(layout)) throw std::runtime_error("Такого устройства нет");
+        const Json own = panels();
+        if (!all.contains(id) || !(knownLayout(layout) || std::any_of(own.begin(), own.end(), [&](const Json& q) { return q["id"] == layout; }))) throw std::runtime_error("Такого устройства нет");
         all[id]["layout"] = layout; saveConfig(); showLayout(id); send("screens", screens());
         return screens();
+    }
+    if (method == "panels.save") {
+        const Json all = checkedPanels(p.at("panels"));
+        if (!writeFileAtomic(dataDir_ / "panels.json", dump(all))) throw std::runtime_error("Не удалось сохранить панели");
+        showLayout("");
+        return true;
     }
     if (method == "screens.forget") {                           // comes back when it connects again; a new code keeps it out
         config_["screens"]["devices"].erase(p.at("id").get<std::string>()); saveConfig(); send("screens", screens());

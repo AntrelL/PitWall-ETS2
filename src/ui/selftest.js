@@ -6,7 +6,7 @@ async function selftest(part) {
   const check = (name, ok, extra) => report.push({ name, ok: !!ok, extra: extra === undefined ? null : extra, at: Math.round(performance.now() - begin) });
   const shot = async name => { await sleep(350); await rpc('dev.capture', { name }); };
   const click = source => { const text = L(source), b = [...document.querySelectorAll('button')].find(b => (b.textContent.trim() === text || b.getAttribute('aria-label') === text) && !b.disabled); if (!b) throw new Error('Нет кнопки ' + text); b.click(); };
-  const overflow = () => [...document.querySelectorAll('#top *,#view *')].filter(e => !e.closest('.ell') && !/SELECT|OPTION|INPUT|TEXTAREA|CANVAS/.test(e.tagName) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth > 0 && getComputedStyle(e).display !== 'inline').slice(0, 5).map(e => e.tagName + '.' + e.className);
+  const overflow = () => [...document.querySelectorAll('#top *,#view *')].filter(e => !(e instanceof SVGElement) && !e.closest('.ell') && !/SELECT|OPTION|INPUT|TEXTAREA|CANVAS/.test(e.tagName) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth > 0 && getComputedStyle(e).display !== 'inline').slice(0, 5).map(e => e.tagName + '.' + e.className);
   window.addEventListener('error', e => check('js error', false, e.message));
   window.addEventListener('unhandledrejection', e => check('rejection', false, String(e.reason)));
   const finish = () => rpc('dev.quit', { ok: report.every(r => r.ok), report });
@@ -123,10 +123,10 @@ async function selftest(part) {
       let refused = false; try { await rpc('garage.save', { car: id, active: 'a', setups: [{ id: 'a', name: 'x', values: { [file]: { differential_ratio: 'a }' } } }] }); } catch { refused = true; } check('bad value refused', refused);
       check('game still factory', await until(() => S.live.state.setup.state === 'factory', 1000), S.live.state.setup);
       // Zones of the rev counter: calculated for this engine, then set by hand.
-      check('zones calculated', S.live.state.revZones.length === 3 && Math.abs(S.live.state.revZones[1] - 6810) < 20, S.live.state.revZones);
+      check('zones calculated', S.live.state.revZones.length === 3 && Math.abs(S.live.state.revZones[1] - 7360) < 20, S.live.state.revZones);
       await type(input('Переключение, от'), 6500); check('own zones in use', await until(() => S.live.state.revZones[1] === 6500, 1000), S.live.state.revZones); check('setups untouched by zones', d().setups[id].setups.length === 1);
       await type(input('Опасная, от'), 100); check('wrong order refused', S.live.state.revZones[2] > 7000, S.live.state.revZones); await shot('garage-zones');
-      click('↺ Рассчитать по двигателю'); check('calculated again', await until(() => Math.abs(S.live.state.revZones[1] - 6810) < 20, 1000), S.live.state.revZones);
+      click('↺ Рассчитать по двигателю'); check('calculated again', await until(() => Math.abs(S.live.state.revZones[1] - 7360) < 20, 1000), S.live.state.revZones);
       // A point of the curve follows the mouse.
       const c = $('.powerchart'); check('chart has a curve', c.height > 100); await shot('garage-changed');
       click('Установить в игру'); check('installed', await until(() => d().status === 'installed', 3000), [d().status, d().error]);
@@ -173,6 +173,12 @@ async function selftest(part) {
       const t = await rpc('tracks.save', { track: { ...structuredClone(ring), id: '', name: 'От инженера' } }); check('track saved at the driver', t.tracks.some(x => x.name === 'От инженера')); await rpc('tracks.delete', { id: t.id });
       go('settings'); await sleep(400); check('settings overflow', !overflow().length, overflow()); await shot('settings');
       click('Включить', $('.phones')); check('phone code', await until(() => $('.phones canvas.qr') && S.screens.on, 2000), S.screens); check('phone card overflow', !overflow().length, overflow()); await shot('phone-card');
+      go('panels'); const fresh = $('.p-list select'); fresh.value = 'dials.wide'; fresh.dispatchEvent(new Event('change')); await sleep(400); check('panel from a template', S.panels.length === 1 && $('.p-paper svg') && document.querySelectorAll('.p-box').length === 6, S.panels);
+      click('Газ'); await sleep(100); check('instrument added', S.panels[0].items.length === 7 && S.panels[0].items[6].t === 'throttle' && $('.p-sel'), S.panels[0].items); check('panels overflow', !overflow().length, overflow()); await sleep(500); await shot('panels');
+      const panelWindow = async want => { for (let i = 0; i < 40; i++) { const w = (await rpc('window.list')).windows.find(w => w.page.startsWith('panel:')); if (!!w === want) return w || true; await sleep(100); } return null; };
+      click('Открыть окном'); const own = await panelWindow(true); check('panel window', own, own); await sleep(5000);
+      if (own) { const at = own.rect; check('panel window size', at[2] - at[0] < 1100 && at[3] - at[1] < 640, at); await rpc('dev.capture', { name: 'panel-window', window: own.id }); }
+      click('Удалить панель'); await sleep(200); click('Удалить'); check('panel deleted with its window', await panelWindow(false) && !S.panels.length, S.panels.length);
       const invite = S.link.invite; await rpc('link.connect', { invite: invite.replace('TEST-TEST-TEST', 'TEST-TEST-TESS') });
       check('wrong key', await until(() => S.link.error === 'Неверный ключ', 6000) && !S.link.ready, S.link); check('shown as offline', await until(() => S.live && S.live.connection === 'offline', 1000));
       let e = ''; try { await rpc('race.arm'); } catch (x) { e = x.message; } check('no driver, no start', e === 'Нет связи с пилотом', e);

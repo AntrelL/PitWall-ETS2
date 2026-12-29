@@ -43,7 +43,7 @@ std::string DemoDriver::demoMod() {
     return makeZip({
         {"manifest.sii", unit("mod_package : .package_name", "\tpackage_version: \"1.0\"\n\tdisplay_name: \"PitWall Demo GT\"\n\tauthor: \"PitWall\"\n\tcategory[]: \"Car\"\n")},
         {root + "data.sii", unit("accessory_truck_data : vehicle.demo.gt", "\tinfo[]: \"PitWall\"\n\tinfo[]: \"Demo GT\"\n")},
-        {root + "engine/flat6.sii", unit("accessory_engine_data : flat6.demo.gt.engine", "\tname: \"4.0 flat-6\"\n\ttorque: 2850\n\ttorque_curve[]: (800, 0.55)\n\ttorque_curve[]: (2000, 0.72)\n\ttorque_curve[]: (3000, 0.83)\n\ttorque_curve[]: (4000, 0.9)\n\ttorque_curve[]: (5000, 0.97)\n\ttorque_curve[]: (6000, 1)\n\ttorque_curve[]: (7000, 0.95)\n\ttorque_curve[]: (7400, 0.9)\n\trpm_idle: 800\n\trpm_limit: 7400\n\trpm_limit_neutral: 7000\n\trpm_range_power: (4600, 7200)\n\tengine_brake: 1.5\n")},
+        {root + "engine/flat6.sii", unit("accessory_engine_data : flat6.demo.gt.engine", "\tname: \"4.0 flat-6\"\n\ttorque: 2850\n\ttorque_curve[]: (800, 0.55)\n\ttorque_curve[]: (2000, 0.72)\n\ttorque_curve[]: (3000, 0.83)\n\ttorque_curve[]: (4000, 0.9)\n\ttorque_curve[]: (5000, 0.97)\n\ttorque_curve[]: (6000, 1)\n\ttorque_curve[]: (7000, 0.95)\n\ttorque_curve[]: (8000, 0.9)\n\trpm_idle: 800\n\trpm_limit: 8000\n\trpm_limit_neutral: 7000\n\trpm_range_power: (4600, 7200)\n\tengine_brake: 1.5\n")},
         {root + "transmission/seq6.sii", unit("accessory_transmission_data : seq6.demo.gt.transmission", "\tname: \"6-speed sequential\"\n\tdifferential_ratio: 3.9\n\tratios_reverse[0]: -3.2\n\tratios_forward[0]: 3.15\n\tratios_forward[1]: 2.1\n\tratios_forward[2]: 1.56\n\tratios_forward[3]: 1.24\n\tratios_forward[4]: 1.03\n\tratios_forward[5]: 0.88\n")},
         {root + "chassis/coupe.sii", unit("accessory_chassis_data : coupe.demo.gt.chassis", "\tname: \"Coupe\"\n\ttank_size: 70\n\tpowered_axle[0]: false\n\tpowered_axle[1]: true\n\tkerb_weight[0]: 5300\n\tkerb_weight[1]: 6000\n")},
         {"def/vehicle/physics2.sii", unit("physics_data : .phdata", "\tversion: 2\n\train_braking_difficulty: 0.2\n\tbrake_torque_factor: 2.5\n\tbrake_balance: 1.1\n\tdamping_scaling_front_factor: 2.0\n\tdamping_scaling_rear_factor: 2.0\n\tsway_bar_stiffness_factor: 2.0\n\tair_resistance: 3.0\n\tslip_longitudinal_factor: 0.03\n\tslip_lateral_factor: 0.03\n")},
@@ -145,7 +145,7 @@ MotionSample DemoDriver::step(double dt, bool wantStart, bool go, double before,
     int gear = v_ < 0.05 ? 0 : 1;
     while (gear && gear < 6 && v_ > top[gear]) ++gear;
     m.gear = gear;
-    m.rpm = float(gear ? 1100 + 6100 * std::min(1.0, v_ / top[gear]) : 900);
+    m.rpm = float(gear ? 1100 + 6700 * std::min(1.0, v_ / top[gear]) : 900);
     m.throttle = float(throttle_); m.brake = float(brake_);
     m.steer = float(std::clamp(-lateral_ / std::max(v_ * v_, 25.0) * 40, -1.0, 1.0));
     m.fuel = float(fuel_); m.damage = float(damage_);
@@ -162,7 +162,7 @@ Snapshot DemoDriver::snapshot() const {
     Snapshot s{};
     s.hasPlacement = 1;
     s.motion = last_;
-    s.rpmLimit = 7400; s.fuelCapacity = 70;
+    s.rpmLimit = 8000; s.fuelCapacity = 70;
     s.fuelRange = float(fuel_ / 0.12); s.fuelAverage = 0.12f;
     s.odometer = float(4210 + s_ / 1000);
     s.oilPressure = 62; s.oilTemp = 98; s.waterTemp = 91; s.battery = 14.1f; s.airPressure = 125;

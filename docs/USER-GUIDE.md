@@ -30,11 +30,23 @@ The arrow button at the top opens the current section in a new window, F11 is fu
 Windows are linked: a track chosen in one changes in all. Closing the main window, the one opened first, closes all of them;
 they come back in their places next time.
 
+### Your own panels
+
+A panel is a window of any size with only the instruments you want. "Settings" → "Your own panels" → "Open the editor".
+
+1. "New panel": take a template (race, dials and others, wide or vertical) or an empty one.
+2. Add instruments on the right, drag them with the mouse and pull the corner to resize. Arrow keys move, Delete removes.
+3. An instrument can be a number, a bar or a dial: select it and choose. "Lamps" are the warning lamps of the car.
+4. Set the size in pixels, or take the size of a connected phone.
+
+"Open as a window" shows the panel on this computer; its place is remembered, F11 is full screen. "Show on ..." puts the same panel on a connected
+phone or tablet. Changes are saved at once and appear everywhere the panel is shown.
+
 ### A phone as a dashboard
 
 "Settings" → "Phone as a dashboard" → "Turn on". Point the camera of a phone or tablet in the same network at the QR code, or type the address shown next to it in a browser.
-Nothing is installed, and the phone cannot control anything. Every device appears in the list with its size; choose there what it shows: race, dials with needles like in a real car, revs and gear, time, or condition of the
-car. Messages of the engineer cover the lower part of the screen for eight seconds.
+Nothing is installed, and the phone cannot control anything. Every device appears in the list with its size; choose there what it shows: race, dials with needles like in a real car, revs and gear, time, condition of the
+car, or one of your own panels. Messages of the engineer cover the lower part of the screen for eight seconds.
 
 Tap the screen to go full screen (iPhones do not allow it) and turn off the automatic lock of the phone. "Change the code" locks out everybody who had the old one.
 Use it only in a network you trust: the page is not encrypted. On Windows the firewall may ask for permission once.
