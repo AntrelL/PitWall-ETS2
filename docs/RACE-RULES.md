@@ -1,6 +1,6 @@
 # Правила гонки
 
-Реализация: `src/core/race_engine.cpp`. Константы: `src/core/race_engine.h`. Каждое правило покрыто `tests/core_tests.cpp`.
+Реализация: `src/core/race_engine.cpp`. Константы: `src/core/race_engine.h`. Основные правила проверяет `tests/core_tests.cpp`.
 
 ## Состояния
 
