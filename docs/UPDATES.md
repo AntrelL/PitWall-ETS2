@@ -1,27 +1,28 @@
-# Обновления
+# Updates
 
-Источник — выпуски (Releases) репозитория `AntrelL/PitWall-ETS2`. Реализация: `src/app/updater.cpp`.
+The source is the Releases page of `AntrelL/PitWall-ETS2`. Implementation: `src/app/updater.cpp`.
 
-## Как это работает
+## How it works
 
-1. Программа запрашивает последний выпуск у GitHub без авторизации.
-2. Если GitHub отказал (например, исчерпан лимит запросов без входа), запрос идёт через установленный GitHub CLI (`gh`), где пользователь уже вошёл.
-   PitWall не видит и не хранит токен.
-3. Версия из метки `vX.Y.Z` сравнивается с текущей. По кнопке скачивается `PitWall-ETS2.exe` в `<данные>\update`.
-4. SHA-256 файла сверяется со значением, которое сообщает GitHub. При расхождении файл удаляется.
-5. Работающий exe переименовывается в `.old`, новый встаёт на его место и запускается. Если замена не удалась, старый возвращается.
-6. Новая копия ждёт завершения старой (`--wait <pid>`), удаляет `.old` и обновляет плагин в игре, если он там уже был.
+1. The program asks GitHub for the latest release without signing in.
+2. If GitHub refuses (for example, the limit of anonymous requests is used up), the request goes through GitHub CLI (`gh`) when it is
+   installed and signed in. PitWall does not see or store the token.
+3. The version from the tag `vX.Y.Z` is compared with the current one. The button downloads `PitWall-ETS2.exe` to `<data>\update`.
+4. SHA-256 of the file is compared with the value GitHub reports. If they differ, the file is deleted.
+5. The running exe is renamed to `.old`, the new one takes its place and starts. If this fails, the old one comes back.
+6. The new copy waits for the old one to finish (`--wait <pid>`), deletes `.old` and updates the plugin in the game if it was there.
 
-Подпись файла не проверяется: доверие держится на доступе к репозиторию. Кто может создать выпуск, тот может обновить программу.
+The file is not signed: trust rests on access to the repository. Whoever can create a release can update the program.
 
-## Как выпустить версию
+## Releasing a version
 
-1. Поднять версию в `CMakeLists.txt`, описать изменения в `CHANGELOG.md`.
-2. Закоммитить и отправить.
-3. `scripts\release.ps1` соберёт, проверит и создаст выпуск. С незакоммиченными изменениями он не запустится.
+1. Raise the version in `CMakeLists.txt`, describe the changes in `CHANGELOG.md`.
+2. Commit and push.
+3. `scripts\release.ps1` builds, checks and creates the release. It refuses to run with uncommitted changes.
 
-Коммит без выпуска обновлением не считается.
+A commit without a release is not an update.
 
-## Проверка
+## Checking
 
-`scripts\test-update.ps1` собирает копию с версией 0.0.1, обновляет её с GitHub и убеждается, что запустилась новая.
+`scripts\test-update.ps1` builds a copy with version 0.0.1, updates it from GitHub and makes sure the new one has started.
+GitHub caches anonymous answers for a minute, so right after a release the script waits until the new version is visible.

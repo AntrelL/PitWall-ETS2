@@ -1,51 +1,51 @@
-# История версий
+# Changelog
+
+## 0.6.1 — 2026-12-29
+
+- The program starts in English. Russian is one click away in the settings; an existing installation keeps its language.
+- Documentation and release notes are in English, the readme and the user guide also in Russian.
 
 ## 0.6.0 — 2026-12-29
 
-- Гонщик и инженер на разных компьютерах: подключение по IP с приглашением и шифрованием. Время и запись остаются у гонщика.
-- Трассы и заезды копируются к инженеру, их можно смотреть и править без связи.
-- Проверка на одном компьютере: кнопка открывает окно инженера.
-- Проценты газа, тормоза, сцепления и руля рядом с полосками, в телеметрии и в реплее.
-- Репозиторий открыт, лицензия MIT. Для обновлений больше не нужен GitHub CLI.
+- Driver and engineer on different computers: connection by IP with an invitation and encryption. Timing and recording stay with the driver.
+- Tracks and runs are copied to the engineer, who can view and edit them without a connection.
+- A button opens an engineer window to try this on one computer.
+- Percentages of throttle, brake, clutch and steering next to the bars, on the telemetry board and in the replay.
+- The repository is public under the MIT licence. Updates no longer need GitHub CLI.
 
 ## 0.5.0 — 2026-12-29
 
-- Раздел «Гараж»: машины из модов, настройки двигателя, коробки, шасси и физики, графики момента и скорости по передачам.
-  Настройка ставится в игру отдельным модом, сам мод машины не меняется.
-- Видно, на какой машине едет гонщик и какая настройка на ней стоит на самом деле. Смена машины попадает в журнал.
-- Английский язык: весь интерфейс и HUD. Переключается в настройках.
-- Карта: плавные линии без изломов и ступенек, ровные края трассы, берега, клетчатая линия старта.
-- Значок программы и понятные названия окон.
-- Плагин обновлён: при обновлении программы он заменится сам, если игра закрыта.
+- "Garage": cars from mods, setups of engine, gearbox, chassis and physics, charts of torque and speed by gear.
+  A setup is installed as a separate mod, the car mod is not changed.
+- The program shows which car the driver is in and which setup it really has. Changing the car is logged.
+- English language: the whole interface and the HUD.
+- Map: smooth lines without corners and steps, even track edges, coasts, a chequered start line.
+- Program icon and clear window titles.
+- New plugin: it is replaced together with the program if the game is closed.
 
 ## 0.4.0 — 2026-12-29
 
-- Раздел «Карта»: города из игры, берега и границы, поиск, метки, линейка, ведение гонщика к точке.
-- Раздел «Телеметрия» для второго монитора: графики, перегрузка, круги по секторам.
-- Несколько окон: раскладка по мониторам запоминается, данные во всех окнах общие.
-- Обновление одной кнопкой.
-- Трасса на карте окрашивается по секторам, шкала оборотов, рекорды, идеальный круг, запас топлива.
-- Прогресс по заездам, свои быстрые сообщения гонщику.
-- Скольжение каждого колеса, занос, сцепление: на экране, в графиках и в реплее.
-- Съезды с трассы: предупреждение и стрелка назад. Линия, пройденная по встречке или обочине, засчитывается.
-- Стрелка HUD ведёт по маршруту, а не напрямую к линии.
-- Трассы из А в Б для ралли, разворот трассы, демо-участок.
-- «Профиль» переехал в «Настройки», экраны заполнены плотнее и проверены на 16:9 и 5:4.
+- "Map": cities of the game, coasts and borders, search, markers, a ruler, guiding the driver to a point.
+- "Telemetry" for the second monitor: charts, G-force, laps by sector.
+- Several windows: the layout over the monitors is remembered, data is common.
+- One-click updates.
+- The track is coloured by sectors, rev scale, records, ideal lap, fuel left.
+- Progress over runs, own quick messages to the driver.
+- Slip of every wheel, drift and clutch: live, in charts and in the replay.
+- Excursions: a warning and an arrow back. A line passed in the oncoming lane or on the roadside counts.
+- The HUD arrow follows the route instead of pointing straight at the line.
+- Rally tracks from A to B, reversing a track, a demo stage.
+- "Profile" moved to "Settings", screens are denser and checked at 16:9 and 5:4.
 
 ## 0.3.0 — 2026-12-29
 
-Программа переписана.
+The program was rewritten.
 
-- Исправлено: плагин собирался с неверными заголовками SDK и не получал телеметрию.
-- Добавлено: карта, редактор трасс, хронометраж, светофор, архив заездов, реплей, сравнение, HUD, команды мира,
-  деньги и уровень, демо-режим.
-- Изменено: новый интерфейс на русском, данные в `%LOCALAPPDATA%\PitWall-ETS2`, сборка без Visual Studio.
-- Плагин версии 0.2.0 несовместим, его нужно обновить в настройках.
+- Fixed: the plugin was built with wrong SDK headers and received no telemetry.
+- Added: map, track editor, timing, start lights, archive of runs, replay, comparison, HUD, world commands, money and level, demo mode.
+- Changed: new interface, data in `%LOCALAPPDATA%\PitWall-ETS2`, building without Visual Studio.
+- The plugin of version 0.2.0 is not compatible and has to be updated in the settings.
 
 ## 0.2.0 — 2026-04-04
 
-Плагин телеметрии и первая панель.
-
-## 0.1.0 — 2026-04-04
-
-Окно, настройки, извлечение плагина.
+Telemetry plugin and the first dashboard.

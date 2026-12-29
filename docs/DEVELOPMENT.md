@@ -1,41 +1,44 @@
-# Разработка
+# Development
 
-## Сборка
+## Building
 
-Нужны Windows 10/11 x64 и Python 3. Остальное скачивается в `.tools` при первой сборке (около 200 МБ), в систему ничего не ставится.
+You need Windows 10/11 x64 and Python 3. The rest is downloaded to `.tools` on the first build (about 200 MB), nothing is installed in the system.
 
 ```
-build.bat              собрать и прогнать тесты
-build.bat -NoTests     только собрать
-build.bat -Clean       с нуля
+build.bat              build and run the tests
+build.bat -NoTests     only build
+build.bat -Clean       from scratch
 ```
 
-Компилятор — llvm-mingw (clang), сборка — CMake и Ninja. Версии закреплены в `scripts/bootstrap.ps1`.
+The compiler is llvm-mingw (clang), the build is CMake and Ninja. Versions are fixed in `scripts/bootstrap.ps1`.
 
-## Проверки
+## Checks
 
-| Что | Как запустить | Что проверяет |
+| What | How | What it checks |
 |---|---|---|
-| `core-tests` | `build.bat` | Хронометраж, старт, хранилище, сохранения |
-| `link-tests` | `build.bat` | Шифрованный канал: ключи, мусор, большие сообщения, обрыв |
-| `plugin-tests` | `build.bat` | Загружает DLL как игра и сверяет общую память |
-| Сквозная | `scripts\selftest.ps1` | Открывает программу с демо, проходит все экраны, около минуты |
-| Переводы | `python scripts\check_lang.py` | Все ли тексты есть на английском |
+| `core-tests` | `build.bat` | Timing, start, storage, saves, archives, setups |
+| `link-tests` | `build.bat` | Encrypted channel: keys, rubbish, large messages, a lost connection |
+| `plugin-tests` | `build.bat` | Loads the DLL like the game and compares the shared memory |
+| Translations | `python scripts\check_lang.py` | Whether every text exists in English |
+| End to end | `scripts\selftest.ps1` | Starts the program with demo data and walks through every screen, about 45 s |
 
-Сквозная проверка оставляет снимки экранов в `build\selftest\<часть>\shots`. Смотрите их после правок интерфейса.
-Части независимы и идут параллельно: `race`, `editor`, `archive`, `map`, `garage`, `link`, `library`, `english`, `screens-wide`, `screens-square`.
-Проверка `map` на пару секунд занимает оба монитора: так проверяется раскладка окон.
+Screenshots of the end-to-end check are in `build\selftest\<part>\shots`. Look at them after changing the interface.
+The parts are independent and run side by side: `race`, `editor`, `archive`, `map`, `garage`, `link`, `library`, `english`,
+`screens-wide`, `screens-square`. The part `map` takes both monitors for a couple of seconds to check the layout of windows.
+`link` and `library` talk to two more copies of the program that play the driver.
 
-## Ключи запуска
+## Command line
 
-`--demo` — демо-режим, `--data <папка>` — другая папка данных, `--size <ш> <в>` — размер содержимого окна,
-`--connect "<приглашение>"` — подключиться к гонщику, `--selftest <часть>` — автоматическая проверка, `--wait <pid>` — служебный ключ обновления.
+`--demo` demo mode, `--data <folder>` another data folder, `--size <w> <h>` size of the window contents,
+`--connect "<invitation>"` connect to a driver, `--selftest <part>` automated check, `--wait <pid>` used by the updater.
 
-## Правила
+## Rules
 
-- Гоночная логика — только в `src/core`, без Windows API, с тестом на каждое правило.
-- Новый текст интерфейса сразу добавляйте в словарь `src/ui/i18n.js`, текст HUD — в `src/app/lang.cpp`.
-- Ошибки для пользователя — исключения с русским текстом: интерфейс покажет их сам.
-- В интерфейсе текст вставляется через `h()`, а не `innerHTML`: названия приходят из модов.
-- Цвет в интерфейсе означает данные: фиолетовый, зелёный, жёлтый — время, красный — опасность.
-- Версия — в `CMakeLists.txt`. Изменения — в `CHANGELOG.md`, документация — в том же коммите.
+- Race logic belongs to `src/core`, without the Windows API, with a test for every rule.
+- New code has to work on Windows and Linux or keep the system part apart: see [PLANS.md](PLANS.md#linux).
+- Errors for the user are exceptions with a Russian text, the interface translates and shows them.
+- Add a new interface text to the dictionary `src/ui/i18n.js` at once, a HUD text to `src/app/lang.cpp`.
+- Text gets into the page through `h()`, not `innerHTML`: names come from mods.
+- Colour means data: purple, green and yellow are time, red is danger.
+- The version is in `CMakeLists.txt`. Changes go to `CHANGELOG.md`, documentation into the same commit.
+- Documents, commits and release notes are in English. When you change `README.md` or `docs/USER-GUIDE.md`, change the Russian copy too.

@@ -10,6 +10,13 @@ cmake --build $dir --target PitWall-ETS2 | Out-Null
 if ($LASTEXITCODE) { throw 'Build failed' }
 New-Item -ItemType Directory "$dir\run" | Out-Null
 Copy-Item "$dir\PitWall-ETS2.exe" "$dir\run"
+# GitHub caches anonymous answers for a minute: wait until the newest release is visible without signing in.
+$newest = gh release view --repo AntrelL/PitWall-ETS2 --json tagName -q .tagName
+if ($LASTEXITCODE -or -not $newest) { throw 'GitHub did not name the newest release' }
+for ($i = 0; (Invoke-RestMethod 'https://api.github.com/repos/AntrelL/PitWall-ETS2/releases/latest' -UserAgent 'PitWall-Updater').tag_name -ne $newest; $i++) {
+    if ($i -ge 9) { throw "Release $newest is still not visible without signing in" }
+    Start-Sleep 10
+}
 $before = (Get-FileHash "$dir\run\PitWall-ETS2.exe").Hash
 Start-Process "$dir\run\PitWall-ETS2.exe" -ArgumentList '--selftest', 'update', '--data', "`"$dir\data`""
 $report = "$dir\data\selftest.json"
@@ -18,3 +25,4 @@ if (-not (Test-Path $report)) { throw 'No report: the updated copy did not start
 $r = Get-Content -Raw -Encoding UTF8 $report | ConvertFrom-Json
 $r.report | ForEach-Object { Write-Host "$(if ($_.ok) { 'ok  ' } else { 'FAIL' }) $($_.name) $($_.extra | ConvertTo-Json -Compress)" }
 if (-not $r.ok -or (Get-FileHash "$dir\run\PitWall-ETS2.exe").Hash -eq $before) { exit 1 }
+if ($r.report[-1].extra.version -ne $newest.TrimStart('v')) { throw "Updated to $($r.report[-1].extra.version) instead of $newest" }

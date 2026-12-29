@@ -1,33 +1,33 @@
-# Плагин и SCS SDK
+# Plugin and the SCS SDK
 
-В `thirdparty/scs-sdk` лежит официальный SDK 1.14 без изменений. **Не заменяйте его своими заголовками.**
-В версиях до 0.3.0 они были написаны вручную: в структуре параметров не хватало `unregister_from_event`,
-и плагин при регистрации каналов вызывал чужую функцию, а часть имён каналов была неверной. Телеметрия не работала.
+`thirdparty/scs-sdk` holds the official SDK 1.14 without changes. **Do not replace it with your own headers.**
+Before 0.3.0 they were written by hand: the parameter structure lacked `unregister_from_event`, so registering channels called
+another function, and some channel names were wrong. Telemetry did not work.
 
-## Правила для плагина
+## Rules for the plugin
 
-- Код выполняется внутри игры: ошибка в плагине роняет игру.
-- Обработчики только копируют значения. Нельзя ждать, выделять память и бросать исключения.
-- Недоступный канал пишется в журнал игры и не мешает остальным.
-- Каналы регистрируются с флагом `no_value`: значение сбрасывается, когда машины нет.
+- The code runs inside the game: a mistake in the plugin crashes the game.
+- Callbacks only copy values. No waiting, no memory allocation, no exceptions.
+- A missing channel is written to the game log and does not disturb the others.
+- Channels are registered with the flag `no_value`: the value is reset when there is no car.
 
-## Особенности данных
+## About the data
 
-- Скорость отрицательная при движении назад.
-- Руль положительный влево.
-- Скорость колеса — обороты в секунду, а не радианы.
-- Газ, тормоз и руль берутся из каналов `effective`: это то, что реально применяет машина.
-- Топливо — `truck.fuel.amount`, давление масла — `truck.oil.pressure`.
+- Speed is negative in reverse.
+- Steering is positive to the left.
+- Wheel speed is in rotations per second, not radians.
+- Throttle, brake and steering come from the `effective` channels: what the car really applies.
+- Fuel is `truck.fuel.amount`, oil pressure is `truck.oil.pressure`.
+- The SDK does not report slip. The plugin compares the speed of the wheel surface with the speed of the car (`wheelSlip`).
+  Side drift is calculated by the program: the angle between the nose of the car and its movement.
+- Gear ratios, final drive and rev limit come with the truck configuration event.
 
-- Скольжение SDK не сообщает. Плагин сравнивает скорость поверхности колеса со скоростью машины (`wheelSlip`).
-  Боковой занос считает программа: угол между носом машины и направлением движения.
+## Checking in the game
 
-## Проверка в игре
+`Documents\Euro Truck Simulator 2\game.log.txt` must contain `[PitWall] telemetry plugin ready`.
+Lines `channel is not available` show missing channels.
 
-В `Документы\Euro Truck Simulator 2\game.log.txt` должна быть строка `[PitWall] telemetry plugin ready`.
-Строки `channel is not available` показывают, каких каналов нет.
+## Limits of the SDK
 
-## Границы SDK
-
-SDK телеметрии только читает. Менять машину, погоду или маршрут навигатора через него нельзя.
-Отдельная часть SDK (`scssdk_input.h`) позволяет создать виртуальное устройство ввода; пока не используется.
+The telemetry SDK only reads. It cannot change the car, the weather or the navigator route, and it does not report the weather.
+Another part of it (`scssdk_input.h`) can create a virtual input device; it is not used yet.

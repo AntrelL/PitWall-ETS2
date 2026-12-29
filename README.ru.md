@@ -41,7 +41,7 @@
 ## Быстрый старт
 
 1. Скачайте `PitWall-ETS2.exe` из [последнего выпуска](https://github.com/AntrelL/PitWall-ETS2/releases/latest) и запустите.
-   Посмотреть без игры: Настройки → «Включить демо». Собрать самому: `build.bat`.
+   Русский язык: Settings → Language → «Русский». Посмотреть без игры: Настройки → «Включить демо». Собрать самому: `build.bat`.
 2. Настройки → укажите папку игры → «Установить плагин».
 3. Запустите игру, на вопрос о дополнениях SDK ответьте «ОК».
 4. Трассы → «Новая» → «Записать проездом», проедьте трассу, затем «Разделить на секторы» и «Сохранить».
@@ -49,24 +49,9 @@
 
 ## Документация
 
-| Файл | О чём |
-|---|---|
-| [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Как пользоваться каждым разделом |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Устройство программы и поток данных |
-| [docs/RACE-RULES.md](docs/RACE-RULES.md) | Точные правила старта, хронометража и зачёта |
-| [docs/API.md](docs/API.md) | Запросы и события между интерфейсом и ядром |
-| [docs/DATA-FORMATS.md](docs/DATA-FORMATS.md) | Файлы на диске и общая память |
-| [docs/SCS-SDK.md](docs/SCS-SDK.md) | Плагин и особенности SDK игры |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Сборка, тесты, правила кода |
-| [docs/UPDATES.md](docs/UPDATES.md) | Как устроены обновления и как выпустить версию |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Почему сделано именно так |
-| [docs/REMOTE.md](docs/REMOTE.md) | Гонщик и инженер на разных компьютерах |
-| [docs/PLANS.md](docs/PLANS.md) | Подробные планы: Linux, питстоп, погода, видео |
-| [docs/STEAM.md](docs/STEAM.md) | План подключения через Steam |
-| [docs/GARAGE.md](docs/GARAGE.md) | Моды машин и настройки: как устроены |
-| [docs/LIVE-TUNING.md](docs/LIVE-TUNING.md) | Настройка машины на ходу: что возможно |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Что готово, что не проверено, что дальше |
-| [CHANGELOG.md](CHANGELOG.md) | История версий |
+На русском — [руководство](docs/ru/USER-GUIDE.md). Остальные документы на английском:
+[два компьютера](docs/REMOTE.md), [гараж](docs/GARAGE.md), [правила хронометража](docs/RACE-RULES.md),
+[устройство](docs/ARCHITECTURE.md), [сборка](docs/DEVELOPMENT.md), [планы](docs/ROADMAP.md), [история версий](CHANGELOG.md).
 
 ## Лицензия
 

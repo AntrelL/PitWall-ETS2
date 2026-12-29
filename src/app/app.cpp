@@ -17,7 +17,7 @@ App::App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::str
     if (!config_.contains("gamePath")) config_["gamePath"] = pathUtf8(game::locate());
     engine_.onEvent = [this](const EngineEvent& e) { if (!seeding_) send("race", {{"type", e.type}, {"text", e.text}}); };
     engine_.onRun = [this](Run&& r) { finishRun(std::move(r)); };
-    if (const std::string l = config_.value("lang", ""); l != "ru" && l != "en") config_["lang"] = !selftest_.empty() || systemIsRussian() ? "ru" : "en";
+    if (const std::string l = config_.value("lang", ""); l != "ru" && l != "en") config_["lang"] = selftest_.empty() ? "en" : "ru";
     hud_.setEnglish(english());
     engine_.autoRearm = config_.value("autoRearm", true);
     hud_.setEnabled(config_.value("hud", false));

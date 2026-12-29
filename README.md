@@ -53,9 +53,23 @@ You need Windows 10/11 x64 and Python 3. The compiler is downloaded into the pro
 build.bat
 ```
 
-More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). The documentation in [docs](docs) is in Russian:
-[user guide](docs/USER-GUIDE.md), [architecture](docs/ARCHITECTURE.md), [timing rules](docs/RACE-RULES.md),
-[two computers](docs/REMOTE.md), [plugin and SDK](docs/SCS-SDK.md), [decisions](docs/DECISIONS.md).
+## Documentation
+
+| File | About |
+|---|---|
+| [User guide](docs/USER-GUIDE.md) | Every section of the program |
+| [Two computers](docs/REMOTE.md) | Driver and engineer over the network |
+| [Garage](docs/GARAGE.md) | Car mods and setups |
+| [Race rules](docs/RACE-RULES.md) | Exact rules of the start, timing and validity |
+| [Architecture](docs/ARCHITECTURE.md) | How the program is built |
+| [API](docs/API.md) | Requests and events between the interface and the core |
+| [Data formats](docs/DATA-FORMATS.md) | Files on disk and shared memory |
+| [Plugin and SDK](docs/SCS-SDK.md) | What the game reports and how |
+| [Development](docs/DEVELOPMENT.md) | Building, checks, code rules |
+| [Updates](docs/UPDATES.md) | How updates work, how to release |
+| [Decisions](docs/DECISIONS.md) | Why it is done this way |
+| [Roadmap](docs/ROADMAP.md) | What is next, with [detailed plans](docs/PLANS.md), [Steam](docs/STEAM.md), [live tuning](docs/LIVE-TUNING.md) |
+| [Changelog](CHANGELOG.md) | History of versions |
 
 ## Licence
 

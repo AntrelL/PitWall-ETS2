@@ -1,48 +1,49 @@
-# Подробные планы
+# Detailed plans
 
-Пожелания владельца и то, как их делать. Порядок и статус — в [ROADMAP.md](ROADMAP.md).
+What the owner has asked for and how to do it. Order and status: [ROADMAP.md](ROADMAP.md).
 
 ## Linux
 
-Требование: гонщик играет на Linux, а программа должна работать и на Windows, и на Linux.
+The driver plays on Linux. The program must work on both Windows and Linux.
 
-Уже переносимо: `src/core`, интерфейс, `channel.cpp`, `link.cpp`. Привязано к Windows: `main.cpp` (окна, WebView2), `hud.cpp` (GDI+),
-`game.cpp` (реестр, клавиатура), `telemetry_source.cpp` (общая память), `updater.cpp` (WinHTTP).
+Portable already: `src/core`, the interface, `channel.cpp`, `link.cpp`. Tied to Windows: `main.cpp` (windows, WebView2), `hud.cpp`
+(GDI+), `game.cpp` (registry, keyboard), `telemetry_source.cpp` (shared memory), `updater.cpp` (WinHTTP).
 
-1. Интерфейс через браузер: программа отдаёт страницу на `127.0.0.1` и общается по WebSocket. Это заменит WebView2.
-   Запрос к локальному серверу должен требовать случайный ключ в адресе, иначе его сможет вызвать любой сайт.
-2. HUD — окно X11 с прозрачностью, пропускающее щелчки. Игры под Wayland обычно идут через XWayland.
-3. Плагин: для родной версии игры `.so` с POSIX-памятью; для версии под Proton или Wine — нынешний DLL.
-   Память Windows-процесса из Wine программе Linux не видна, поэтому DLL должен отображать файл, который видят обе стороны.
-4. Обновление: отдельный файл выпуска для каждой системы.
-5. Проверка: на компьютере разработки есть WSL с Ubuntu 26.04 и графикой. Компилятора в ней пока нет.
+1. Interface in a browser: the program serves the page on `127.0.0.1` and talks over WebSocket. This replaces WebView2.
+   Requests to the local server must need a random key in the address, otherwise any web site could call it.
+2. HUD: a transparent X11 window that lets clicks through. Under Wayland games usually run through XWayland.
+3. Plugin: a `.so` with POSIX memory for the native game; the present DLL for the game under Proton or Wine.
+   Memory of a Windows process inside Wine is not visible to a Linux program, so the DLL has to map a file both sides can see.
+4. Updates: a separate release file for each system.
+5. Testing: the development computer has WSL with Ubuntu 26.04 and graphics. It has no compiler yet.
 
-Нужно узнать у владельца: игра у гонщика родная для Linux или Windows-версия через Proton/Wine.
+To find out: does the driver have the native Linux game or the Windows version through Proton/Wine?
 
-## Питстоп
+## Pit stop
 
-- Точка питстопа ставится на карте, у неё есть радиус. Машина на питстопе, если стоит внутри круга.
-- Ремонт, заправка и установка настройки разрешены только там. Для настройки важно последнее место машины: игру при установке закрывают.
-- «Эвакуация» возвращает машину на питстоп в любой момент. Заезд при этом заканчивается сходом, событие идёт в журнал.
-- Если точки питстопа нет, ограничений нет.
-- SDK только читает, поэтому ремонт и перенос нужно делать другим путём. Проверить в игре по порядку: консоль разработчика
-  (`goto` и перенос машины к свободной камере), правка сохранения (`truck_placement`, поля износа) с быстрой загрузкой, запись в память.
-- Время на питстопе и список работ записываются в заезд.
+- A pit stop is placed on the map and has a radius. The car is in the pit when it stands inside the circle.
+- Repair, refuelling and installing a setup are allowed only there. For a setup the last position of the car counts, because the game
+  is closed while installing.
+- "Recovery" brings the car back to the pit at any moment. The run then ends as not finished and the log keeps the event.
+- Without a pit stop on the map there are no limits.
+- The SDK only reads, so repair and moving the car need another way. Try in the game, in this order: the developer console (`goto` and
+  moving the truck to the free camera), editing the save (`truck_placement`, wear fields) with a quick load, writing the memory.
+- The time in the pit and the list of work go into the run.
 
-## Погода
+## Weather
 
-- SDK не сообщает погоду и прогноз. Достоверный прогноз возможен, только если погодой управляет сам PitWall.
-- Замысел: программа создаёт облака с осадками, которые движутся над картой. Из них считаются карта осадков и вероятность дождя
-  для трассы по времени: прогноз вероятностный, точнее ближе к событию. Когда облако доходит до гонщика, отправляется `g_set_weather`.
-- Проверить в игре: значения команды, плавность смены погоды, мешает ли ввод в консоль управлению.
-- Команду лучше перенести из клавиатуры в плагин, если это окажется возможным.
+- The SDK reports neither weather nor a forecast. A truthful forecast is possible only if PitWall controls the weather itself.
+- Idea: the program creates rain cells that move over the map. They give a rain map and the probability of rain on the track over time;
+  the forecast is uncertain and gets better closer to the event. When a cell reaches the driver, `g_set_weather` is sent.
+- To check in the game: values of the command, how smoothly the weather changes, whether typing into the console disturbs driving.
+- It would be better to send the command from the plugin instead of the keyboard, if that turns out to be possible.
 
-## Запись видео вместе с телеметрией
+## Video recorded together with telemetry
 
-- Цель: в реплее видеть проезд и данные одновременно, с точным совпадением по времени. Windows и Linux.
-- Записывает компьютер гонщика. Каждому кадру видео нужен момент времени физики игры: пара «время кадра — `t` телеметрии»
-  сохраняется рядом с видео. Пауза и пропуски кадров тогда не сбивают совпадение.
-- Windows: Windows Graphics Capture и Media Foundation (H.264 на видеокарте). Linux: PipeWire или X11 и VAAPI/NVENC.
-  Общий вариант — управлять готовым OBS через его WebSocket: он работает на обеих системах, но время кадра менее точное.
-- Видео большое: инженеру передаётся по запросу, хранение ограничивается по объёму.
-- В реплее видео ставится рядом с картой, ползунок и скорость общие.
+- Goal: see the drive and the data at once in the replay, matched exactly. Windows and Linux.
+- The driver's computer records. Every video frame needs its moment of the game physics: pairs "frame time — `t` of telemetry" are
+  stored next to the video, so a pause or dropped frames do not break the match.
+- Windows: Windows Graphics Capture and Media Foundation (H.264 on the video card). Linux: PipeWire or X11 with VAAPI/NVENC.
+  A common option is to control OBS through its WebSocket: it works on both systems, but the frame time is less exact.
+- Video is large: the engineer gets it on request, and storage is limited by size.
+- In the replay the video stands next to the map with a common slider and speed.

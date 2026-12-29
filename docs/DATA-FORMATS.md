@@ -1,38 +1,39 @@
-# Форматы данных
+# Data formats
 
-Папка данных: `%LOCALAPPDATA%\PitWall-ETS2`, другая задаётся ключом `--data <папка>`.
+Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, another one is set with `--data <folder>`.
 
-| Путь | Содержимое |
+| Path | Contents |
 |---|---|
-| `config.json` | Папка игры, выбранная трасса, HUD, демо, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `windows` (раскладка окон), `ui` (слои карты, быстрые сообщения) |
-| `garage.json` | Настройки машин: `cars.<id>.{active, setups[{id, name, values}]}`, `physicsCar` |
-| `markers.json` | Метки на карте |
-| `update/` | Скачанное обновление |
-| `tracks/<id>.json` | Трасса |
-| `runs/<id>.json` | Итоги заезда: их читает таблица. Комментарий хранится здесь |
-| `runs/<id>.full.json` | Тот же заезд с линиями, маршрутом и записью |
-| `trash/` | Удалённые заезды, стираются через 30 дней |
-| `roads.bin` | Карта дорог: записи `float x, float z, uint32 start`, 12 байт |
-| `demo/` | Те же файлы для демо-режима |
-| `webview/`, `WebView2Loader.dll` | Служебные файлы интерфейса, их можно удалить |
+| `config.json` | Game folder, chosen track, HUD, demo, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `windows` (layout), `ui` (map layers, quick messages, wheel sizes) |
+| `garage.json` | Car setups: `cars.<id>.{active, setups[{id, name, values}]}`, `physicsCar` |
+| `markers.json` | Map markers |
+| `update/` | Downloaded update |
+| `tracks/<id>.json` | Track |
+| `runs/<id>.json` | Summary of a run, read by the table. The comment is stored here |
+| `runs/<id>.full.json` | The same run with lines, route and trace |
+| `trash/` | Deleted runs, erased after 30 days |
+| `roads.bin` | Road map: records `float x, float z, uint32 start`, 12 bytes |
+| `demo/` | The same files for the demo mode |
+| `webview/`, `WebView2Loader.dll` | Service files of the interface, may be deleted |
 
-Файлы пишутся во временный и переименовываются, поэтому сбой питания не оставит половину файла.
-Повреждённый файл программа пропускает и не удаляет.
+Files are written to a temporary one and renamed, so a power failure leaves no half-written file.
+A damaged file is skipped and not deleted.
 
-## Трасса
+## Track
 
 `id, name, notes, circuit, standingStart, laps, revision, gates, path, createdAt, updatedAt`.
-Линия: `id, name, x, y, z, heading, width, hasHeight`. Маршрут: `[[x,z],...]`. Порядок линий — порядок проезда.
+Line: `id, name, x, y, z, heading, width, hasHeight`. Route: `[[x,z],...]`. Lines are stored in driving order.
 
-## Запись заезда
+## Trace of a run
 
-`trace` хранится столбцами, 20 точек в секунду: `t` (с), `x y z` (м), `h` (курс), `v` (м/с), `rpm`, `thr`, `brk`, `str`,
-`fuel` (л), `d` (м от старта), `gear`, `clu` (сцепление), `slip` (худшее колесо, −1…1). Последних двух нет в записях до 0.4.0. Проходы линий — `passes`: `lap, gate, t, segment, speed, missed`.
+`trace` is stored by columns, 20 points a second: `t` (s), `x y z` (m), `h` (heading), `v` (m/s), `rpm`, `thr`, `brk`, `str`,
+`fuel` (l), `d` (m from the start), `gear`, `clu` (clutch), `slip` (the worst wheel, −1…1). Runs before 0.4.0 lack the last two.
+Crossed lines are in `passes`: `lap, gate, t, segment, speed, missed`.
 
-## Общая память
+## Shared memory
 
-`Local\PitWallETS2Data`, структуры в `src/shared/telemetry_protocol.h`, версия протокола 5 (добавлены передаточные числа и главная пара).
+`Local\PitWallETS2Data`, structures in `src/shared/telemetry_protocol.h`, protocol version 5 (gear ratios and final drive added).
 
-- Снимок защищён счётчиком `seq`: нечётный — идёт запись, читатель повторяет попытку.
-- Кольцевой буфер на 4096 точек, `ringCount` — сколько записано всего.
-- **При любом изменении структур увеличьте `kProtocolVersion`.** Программа увидит чужую версию и попросит обновить плагин.
+- The snapshot is protected by the counter `seq`: odd means it is being written, the reader tries again.
+- Ring buffer of 4096 samples, `ringCount` is how many were written in total.
+- **Increase `kProtocolVersion` with every change of the structures.** The program will see another version and ask to update the plugin.

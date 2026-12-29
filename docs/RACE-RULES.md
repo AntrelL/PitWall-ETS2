@@ -1,58 +1,58 @@
-# Правила гонки
+# Race rules
 
-Реализация: `src/core/race_engine.cpp`. Константы: `src/core/race_engine.h`. Основные правила проверяет `tests/core_tests.cpp`.
+Implementation: `src/core/race_engine.cpp`, constants: `src/core/race_engine.h`. The main rules are checked by `tests/core_tests.cpp`.
 
-## Состояния
+## States
 
-`noTrack` → `idle` → `approach` → `staged` → `lights` → `running` → снова `approach`.
-При старте с хода состояния `staged` и `lights` пропускаются.
+`noTrack` → `idle` → `approach` → `staged` → `lights` → `running` → `approach` again.
+A flying start skips `staged` and `lights`.
 
-## Старт с места
+## Standing start
 
-- Бокс: 8 м перед линией, ширина равна ширине линии.
-- Условия: точка отсчёта машины в боксе, отклонение курса не больше 10°, скорость меньше 0.3 м/с.
-- Через 2 с начинается отсчёт: пять огней по одному в секунду, затем случайная пауза 0.4–2.5 с, огни гаснут.
-- Время идёт с момента погасания огней, а не с начала движения.
-- Реакция — время, за которое машина сдвинулась на 0.2 м.
-- Фальстарт: сдвиг больше 0.3 м до погасания. Нужно снова встать в бокс, число фальстартов записывается в заезд.
+- The box is 8 m before the line and as wide as the line.
+- Conditions: the reference point of the car is in the box, the heading is off by 10° at most, the speed is below 0.3 m/s.
+- After 2 s the countdown begins: five lights, one a second, then a random pause of 0.4–2.5 s, then the lights go out.
+- The clock starts when the lights go out, not when the car moves.
+- Reaction is the time until the car has moved 0.2 m.
+- False start: more than 0.3 m before the lights are out. The car must return to the box; the number of false starts is stored in the run.
 
-## Старт с хода
+## Flying start
 
-Время идёт с пересечения линии старта в правильном направлении.
+The clock starts when the car crosses the start line in the right direction.
 
-## Линии
+## Lines
 
-- Линия срабатывает только по направлению своей стрелки.
-- Следующая по порядку линия засчитывается и в стороне: до 30 м от её края. Встречка или обочина заезд не портят,
-  в заметках останется запись. Остальные линии срабатывают только в пределах ширины.
-- Если высота линии известна («Линия у машины»), разница по высоте должна быть меньше 7 м.
-- Момент пересечения интерполируется между кадрами: точность выше длительности кадра.
-- Проезд линии назад даёт предупреждение, но заезд не портит.
-- Уже пройденная линия (например, после разворота) не считается.
-- Проехал следующую линию, пропустив предыдущую: пропуск отмечается, круг и заезд не в зачёт.
+- A line reacts only to crossing in the direction of its arrow.
+- The next line in order also counts when passed beside it, up to 30 m from its edge. The oncoming lane or the roadside does not
+  spoil a run, but a note is kept. Other lines react only within their width.
+- If the height of a line is known ("Line at the car"), the difference in height must be below 7 m.
+- The moment of crossing is interpolated between frames, so it is more exact than one frame.
+- Crossing a line backwards gives a warning and does not spoil the run.
+- A line already passed, for example after turning around, does not count.
+- Reaching the next line without the previous one marks it as missed; the lap and the run are not valid.
 
-## Маршрут и съезды
+## Route and excursions
 
-- Маршрут — линия, сохранённая вместе с трассой. Навигатор игры не используется, поэтому перестроиться сам маршрут не может.
-- На время маршрут не влияет: его считают только линии.
-- Дальше 40 м от маршрута — съезд: предупреждение, запись в заметках, стрелка HUD ведёт обратно. Ближе 20 м — возврат.
-- В остальное время стрелка смотрит на точку маршрута впереди, на 1.5 секунды езды, но не ближе 30 м.
-- Без маршрута стрелка указывает прямо на следующую линию, съезды не отслеживаются.
+- The route is saved with the track. The game navigator is not used, so the route cannot recalculate itself.
+- The route does not affect time, only the lines do.
+- More than 40 m from the route is an excursion: a warning, a note, and the HUD arrow leads back. Closer than 20 m is a return.
+- Otherwise the arrow points at the route 1.5 seconds of driving ahead, at least 30 m.
+- Without a route the arrow points straight at the next line and excursions are not tracked.
 
-## Круги и финиш
+## Laps and finish
 
-- Кольцо: круг закрывает линия старта. Выезд из бокса через неё кругом не считается.
-- Кругов 0 — заезд без ограничения, его завершает кнопка «Остановить заезд». Засчитываются полные круги.
-- Трасса из А в Б (ралли) заканчивается на последней линии.
+- Circuit: the start line closes a lap. Leaving the box through it is not a lap.
+- 0 laps means no limit: the run ends with "Stop the run". Complete laps count.
+- A track from A to B (rally) ends at the last line.
 
-## Сход
+## Not finished
 
-Заезд прерывается, если его остановил инженер, пропала связь, перезагрузилась игра или машина телепортировалась
-(скачок больше 15 м сверх возможного при 120 м/с). Сход короче 10 секунд не сохраняется.
+A run is aborted when the engineer stops it, the connection to the game is lost, the game reloads or the car teleports
+(a jump of more than 15 m beyond what is possible at 120 m/s). Aborted runs shorter than 10 seconds are not saved.
 
-## Эталон и рекорды
+## Reference and records
 
-- Сравниваются заезды одной трассы и одной её редакции. Редакция растёт, когда меняются линии, тип трассы или старта.
-- Рекорд — лучшее зачётное время с тем же числом кругов. Для заездов без ограничения — лучший круг.
-- Лучший сектор берётся и из незачётных заездов, но не сразу после пропущенной линии.
-- Живое отставание: ищется ближайшая точка эталона, сравнивается время в ней.
+- Only runs of the same track and the same revision are compared. The revision grows when the lines, the type of the track or of the start change.
+- The record is the best valid time with the same number of laps. For runs without a limit it is the best lap.
+- A best sector may come from an invalid run, but not right after a missed line.
+- Live gap: the closest point of the reference is found and the time there is compared.

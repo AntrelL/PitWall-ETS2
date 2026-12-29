@@ -1,38 +1,38 @@
-# Гараж: моды машин и настройки
+# Garage: car mods and setups
 
-## Какие машины попадают в список
+## Which cars are listed
 
-Программа читает папку модов игры и папки, добавленные в разделе «Гараж». Машина — это пакет, в котором есть
-`def/vehicle/truck/<id>/data.sii` и хотя бы одно шасси. Вспомогательные моды такого файла не содержат, поэтому в списке их нет.
-Если вспомогательный мод заменяет детали машины, программа берёт значения из него.
+The program reads the mod folder of the game and the folders added in "Garage". A car is a package that contains
+`def/vehicle/truck/<id>/data.sii` and at least one chassis. Helper mods have no such file, so they are not listed.
+If a helper mod replaces parts of a car, the values are taken from it.
 
-Читаются архивы HashFS версий 1 и 2, zip и распакованные папки. Архив, внутри которого лежит ещё один `.scs`, нужно распаковать.
+HashFS archives of versions 1 and 2, zip files and unpacked folders are read. An archive with another `.scs` inside must be unpacked.
 
-## Закодированные файлы
+## Encoded files
 
-Некоторые авторы кодируют `.sii`. Программа их не раскодирует и показывает деталь как неизменяемую.
-Часто рядом лежит открытая копия: у Porsche 992 детали открыты в пакете `992 GT3 RS_Def.scs`, поэтому настраивается всё.
+Some authors encode their `.sii`. The program does not decode them and shows such a part as unchangeable.
+Often there is an open copy next to it: the parts of the Porsche 992 are open in the package `992 GT3 RS_Def.scs`, so all of it can be tuned.
 
-## Как настройка попадает в игру
+## How a setup gets into the game
 
-1. Инженер создаёт настройку и меняет значения. Допустимые пределы проверяет ядро: `setupFields()` в `src/core/garage.cpp`.
-2. «Установить в игру» собирает мод `pitwall_setup.scs` в папке модов. Внутри копии файлов деталей с новыми числами,
-   остальной текст файлов сохраняется. Мод самой машины не меняется.
-3. В менеджере модов «PitWall Setup» ставится выше машин.
-4. Игра читает эти файлы только при запуске, поэтому её нужно перезапустить.
+1. The engineer creates a setup and changes values. The core checks the limits: `setupFields()` in `src/core/garage.cpp`.
+2. "Install in the game" builds the mod `pitwall_setup.scs` in the mod folder. It holds copies of the part files with new numbers,
+   the rest of their text is kept. The car mod itself is not changed.
+3. In the mod manager "PitWall Setup" goes above the cars.
+4. The game reads these files only when it starts, so it has to be restarted.
 
-Плагин передаёт предел оборотов, передаточные числа и главную пару машины, на которой едет гонщик. По ним программа отвечает,
-что стоит на самом деле: настройка, заводские значения или чужой мод. Момент, масса и физика в телеметрии не видны.
+The plugin reports the rev limit, gear ratios and final drive of the car the driver is in. From them the program tells what is
+really fitted: the setup, factory values or another mod. Torque, weight and physics are not visible in telemetry.
 
-## Физика
+## Physics
 
-`def/vehicle/physics2.sii` (тормоза, амортизаторы, стабилизаторы, скольжение шин) в игре один на все машины.
-Действует настройка той машины, которую установили последней.
+`def/vehicle/physics2.sii` (brakes, dampers, anti-roll bars, tyre slip) is one file for all cars.
+The setup of the car installed last is in effect.
 
-## Проверено
+## What was checked
 
-Porsche 992 GT3 RS, BMW M5 E39, BMW M5 F90, Peterbilt 379: читаются, настройки собираются, числа передач идут по убыванию.
-В самой игре это ещё не проверено: моды рассчитаны на версии 1.47–1.62, а не на 1.50.4.1.
+Porsche 992 GT3 RS, BMW M5 E39, BMW M5 F90 and Peterbilt 379 are read, setups are built, gear ratios decrease.
+Nothing of this was tried in the game itself: the mods are made for versions 1.47–1.62, not for 1.50.4.1.
 
-Проверка своих модов: `core-tests.exe --garage <папка>` печатает список, а `--selftest mods` прогоняет интерфейс
-по модам из `<данные>/demo/mod`.
+To check your own mods, `core-tests.exe --garage <folder>` prints the list, and `--selftest mods` walks the interface
+through the mods in `<data>/demo/mod`.

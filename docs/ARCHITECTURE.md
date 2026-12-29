@@ -1,84 +1,85 @@
-# Архитектура
+# Architecture
 
 ```
 eurotrucks2.exe                         PitWall-ETS2.exe
-┌──────────────────┐  общая память  ┌─────────────────────────────────────────────┐
+┌──────────────────┐ shared memory  ┌─────────────────────────────────────────────┐
 │ ets2-pitwall.dll │ ─────────────► │ ShmSource ─► App ─► RaceEngine ─► Store     │
 │ (src/plugin)     │                │              │  └─► RoadMap                 │
-└──────────────────┘                │              ├─► Hud (окно поверх игры)     │
-        ▲ клавиатура: консоль игры  │              │ JSON                         │
-        └────────────────────────── │              └─► WebView2: src/ui           │
+└──────────────────┘                │              ├─► Hud (window over the game) │
+        ▲ keyboard: game console    │              │ JSON                         │
+        └────────────────────────── │              ├─► WebView2: src/ui           │
+                                    │              └─► Link ─► engineer's PitWall │
                                     └─────────────────────────────────────────────┘
 ```
 
-| Папка | Ответственность | Зависит от |
+| Folder | Responsibility | Depends on |
 |---|---|---|
-| `src/shared` | Формат общей памяти | — |
-| `src/plugin` | DLL внутри игры: копирует каналы SDK в общую память | shared, SCS SDK |
-| `src/core` | Трассы, хронометраж, хранилище, правка сохранений, архивы модов и настройки машин, демо-гонщик | shared, nlohmann/json |
-| `src/app` | Окно, WebView2, HUD, работа с установленной игрой, API для интерфейса | core |
-| `src/ui` | Интерфейс: HTML, CSS, JS без сборщика и библиотек | API |
-| `tests` | Тесты ядра и плагина | core, plugin |
+| `src/shared` | Format of the shared memory | — |
+| `src/plugin` | DLL inside the game: copies SDK channels to the shared memory | shared, SCS SDK |
+| `src/core` | Tracks, timing, storage, save editing, mod archives and car setups, demo driver | shared, nlohmann/json |
+| `src/app` | Windows, WebView2, HUD, the installed game, network link, API for the interface | core, Monocypher |
+| `src/ui` | Interface: HTML, CSS, JS without a bundler or libraries | API |
+| `tests` | Tests of the core, the plugin and the network channel | core, plugin, app |
 
-`src/core` не знает об окнах и интерфейсе. Вся гоночная логика живёт там и проверяется тестами.
+`src/core` knows nothing about windows and the interface. All race logic lives there and is covered by tests.
 
-## Поток данных
+## Data flow
 
-1. Плагин на каждом кадре пишет снимок состояния и добавляет точку движения в кольцевой буфер.
-2. `App::tick` раз в 15 мс забирает все новые точки. Буфер вмещает больше минуты, кадры не теряются, даже если окно занято.
-3. Каждая точка проходит через `RaceEngine::feed`. Момент пересечения линии вычисляется между двумя кадрами.
-4. 20 раз в секунду `App::pushLive` отправляет интерфейсу событие `live`, а HUD перерисовывается.
-5. Готовый заезд уходит в `Store`, эталон и лучшие сектора пересчитываются.
+1. On every frame the plugin writes a snapshot of the state and adds a motion sample to the ring buffer.
+2. `App::tick` takes all new samples every 15 ms. The buffer holds over a minute, so no frame is lost even when the window is busy.
+3. Every sample goes through `RaceEngine::feed`. The moment of crossing a line is calculated between two frames.
+4. 20 times a second `App::pushLive` sends the event `live` to the interface and the HUD is redrawn.
+5. A finished run goes to `Store`, the reference and the best sectors are recalculated.
 
-Программа однопоточная. Исключения — ввод команд в консоль игры (`game::sendConsole`) и обновления.
+The program has one thread. Exceptions: typing into the game console (`game::sendConsole`) and updates.
+`Updater` works in its own thread and only offers its state, which `App::tick` picks up.
 
-Окон может быть несколько (`Window` в `main.cpp`). В каждом свой WebView2 с полным интерфейсом, ядро одно.
-После запроса, который меняет данные, `App::sync` рассылает событие `sync` остальным окнам.
+There may be several windows (`Window` in `main.cpp`). Each has its own WebView2 with the whole interface, the core is one.
+After a request that changes data `App::sync` sends the event `sync` to the other windows.
 
-`Updater` работает в отдельном потоке и отдаёт только состояние, которое `App::tick` забирает раз в 15 мс.
+## Two computers
 
-## Два компьютера
+`Link` carries the requests of the engineer's windows to the driver's `App` and the events back. The engineer's `App` does not read
+the game and does not take time. Details: [REMOTE.md](REMOTE.md).
 
-`Link` передаёт запросы окон инженера в `App` гонщика, а события обратно. `App` инженера игру не читает и время не считает.
-Подробно — [REMOTE.md](REMOTE.md).
+## Time
 
-## Время
+`paused_simulation_time` of the SDK is used, the time of the game physics. It stands during a pause and does not depend on FPS.
+If the game restarts the clock (a save is loaded), the plugin increases `epoch` and the current run is aborted.
 
-Используется `paused_simulation_time` из SDK — время физики игры. Оно стоит на паузе и не зависит от FPS.
-Если игра перезапустила отсчёт (загрузка сохранения), плагин увеличивает `epoch`, и текущий заезд прерывается.
+## Coordinates
 
-## Координаты
+As in the game: x is east, y is up, z is south, metres. Heading is a fraction of a turn counter-clockwise, 0 is north, 0.25 is west.
+Conversions are in `src/core/geometry.h`, their copy for the interface is in `src/ui/base.js`.
 
-Как в игре: x — восток, y — вверх, z — юг, метры. Курс — доля оборота против часовой стрелки, 0 — север, 0.25 — запад.
-Преобразования собраны в `src/core/geometry.h`, их копия для интерфейса — в `src/ui/base.js`.
+## One file
 
-## Один файл
+The interface, the plugin and `WebView2Loader.dll` are resources of the exe (`src/app/resources.rc`).
+The loader is unpacked to the data folder, the plugin goes to the game folder when the user presses the button.
 
-В exe как ресурсы (`src/app/resources.rc`) вшиты интерфейс, плагин и `WebView2Loader.dll`.
-Загрузчик распаковывается в папку данных, плагин — в папку игры по кнопке.
+## Demo mode
 
-## Демо-режим
+`DemoDriver` gives the same motion samples as the plugin. The rest of the code cannot tell it from the game.
+Demo data is in its own subfolder `demo`.
 
-`DemoDriver` выдаёт такие же точки движения, как плагин. Остальной код не отличает его от игры.
-Данные демо лежат в отдельной подпапке `demo`.
+## Languages
 
-## Языки
+The program starts in English, Russian is chosen in the settings. Texts in the code are Russian for historical reasons.
+`L()` in `i18n.js` translates them when they are shown: inside `h()`, `fill()`, `setText()` and on canvases, so messages of the core
+are translated too. HUD texts are in `src/app/lang.cpp`. `scripts/check_lang.py` finds texts without a translation.
 
-Тексты в коде русские. `L()` переводит их в момент показа: внутри `h()`, `fill()`, `setText()` и на холстах.
-Поэтому переводятся и сообщения ядра. Тексты HUD — в `src/app/lang.cpp`. `scripts/check_lang.py` находит строки без перевода.
+## Interface
 
-## Интерфейс
-
-| Файл | Что внутри |
+| File | Contents |
 |---|---|
-| `base.js` | DOM, запросы, форматирование, геометрия, общее состояние `S` |
-| `i18n.js` | Английский словарь и функция `L()` |
-| `map.js` | Карта: слои, масштаб, рисование трасс и машины |
-| `land.js`, `cities.js` | Данные карты. `land.js` создаёт `scripts/make_land.py` |
-| `widgets.js` | Общие части: часы, сектора, обороты, перегрузка, графики |
-| `race.js`, `atlas.js`, `board.js`, `garage.js`, `tracks.js`, `runs.js`, `pages.js` | Разделы |
-| `selftest.js` | Сквозная проверка |
-| `main.js` | Меню, события, запуск |
+| `base.js` | DOM, requests, formatting, geometry, the common state `S` |
+| `i18n.js` | Dictionary and the function `L()` |
+| `map.js` | Map: layers, zoom, smooth lines, tracks and the car |
+| `land.js`, `cities.js` | Map data. `land.js` is made by `scripts/make_land.py` |
+| `widgets.js` | Common parts: clock, sectors, revs, G-force, charts |
+| `race.js`, `atlas.js`, `board.js`, `garage.js`, `tracks.js`, `runs.js`, `pages.js` | Sections |
+| `selftest.js` | End-to-end check |
+| `main.js` | Menu, events, start |
 
-Раздел — функция, которая возвращает `{el, live, refresh, destroy}` и по желанию `trackChanged`, `log`, `map`.
-Раскладка проверяется на 1880×990 и 1264×930: это мониторы 1920×1080 и 1280×1024 без рамок окна.
+A section is a function that returns `{el, live, refresh, destroy}` and optionally `trackChanged`, `log`, `map`.
+Layouts are checked at 1880×990 and 1264×930: monitors of 1920×1080 and 1280×1024 without window frames.

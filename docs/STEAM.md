@@ -1,24 +1,18 @@
-# Подключение через Steam: план
+# Connection over Steam: plan
 
-Статус: **не начато**. Подключение по IP уже работает ([REMOTE.md](REMOTE.md)), Steam добавит вторую реализацию `Channel`.
-На время разработки AppID 480.
+Status: **not started**. The connection by IP works ([REMOTE.md](REMOTE.md)), Steam will be a second implementation of `Channel`.
+AppID 480 is used during development.
 
-## Как будет работать
+## How it will work
 
-1. Гонщик нажимает «Создать сессию»: программа открывает лобби Steam (`ISteamMatchmaking`).
-2. Приглашает инженера через друзей Steam.
-3. Данные идут через `ISteamNetworkingSockets` (P2P). Steam сам обходит NAT, IP никому не виден.
+1. The driver presses "Create session": the program opens a Steam lobby (`ISteamMatchmaking`).
+2. The driver invites the engineer through Steam friends. This replaces the address and the key.
+3. Data goes through `ISteamNetworkingSockets` (P2P). Steam gets through NAT by itself and nobody sees the IP.
 
-Плагин и ядро работают у гонщика. Инженер видит тот же интерфейс, а запросы и события из [API.md](API.md) идут по сети.
+Permissions, versions, splitting into parts and priority of live data are already solved in `Link` and `Channel`.
 
-## Что понадобится
+## What is needed
 
-- Steamworks SDK: скачивается с сайта Steamworks после входа в аккаунт. Из него нужны заголовки и `steam_api64.dll`.
-- Запущенный Steam у обоих. С AppID 480 друзья увидят игру Spacewar.
-- Проверить, что Steam позволяет одновременно играть в ETS2 и держать соединение с AppID 480 с одного аккаунта.
-
-## Что учесть
-
-- Права, версии, разбиение на части и приоритет живых данных уже решены в `Link` и `Channel`.
-- Приглашение через друзей Steam заменит адрес и ключ.
-- Нужны библиотеки Steam для Windows и Linux.
+- The Steamworks SDK: downloaded from the Steamworks site after signing in. Headers and the libraries for Windows and Linux are needed.
+- Steam running on both sides. With AppID 480 friends will see the game Spacewar.
+- Check that Steam allows playing ETS2 and holding a connection with AppID 480 from one account at the same time.

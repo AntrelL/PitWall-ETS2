@@ -1,61 +1,41 @@
-# План
+# Roadmap
 
-## Готово в 0.3.0
+## Next
 
-- [x] Плагин на официальном SDK, передача каждого кадра
-- [x] Карта, редактор трасс, запись маршрута проездом
-- [x] Старт с места и с хода, светофор, фальстарты, сектора, отставание
-- [x] Архив заездов, реплей, сравнение, CSV
-- [x] HUD гонщика, сообщения с пит-волла
-- [x] Время, погода, трафик и штрафы через консоль
-- [x] Деньги и уровень
-- [x] Демо-режим, тесты, сквозная проверка
+1. Linux: the driver will use it — [plan](PLANS.md#linux).
+2. Pit stop: repair and setups only there, recovery — [plan](PLANS.md#pit-stop).
+3. Weather forecast and rain map — [plan](PLANS.md#weather).
+4. Video recorded together with telemetry — [plan](PLANS.md#video-recorded-together-with-telemetry).
+5. Everything in the list "To check in the real game" below.
+6. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
+7. Connection over Steam — [STEAM.md](STEAM.md).
+8. Archives with a `.scs` inside: add a mod straight from them.
+9. Tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
+10. Texts in the code: English instead of Russian, with Russian in the dictionary.
+11. If wanted: stints, several drivers.
 
-## Готово в 0.4.0
+## To check in the real game 1.50.4.1
 
-- [x] Полноценная карта с поиском, метками, линейкой и ведением гонщика
-- [x] Экран телеметрии, несколько окон, раскладка по мониторам 16:9 и 4:3
-- [x] Обновление одной кнопкой
-- [x] Скольжение колёс и занос, сцепление, съезды с трассы, ралли
+The game is not on the development computer yet, so this was only simulated:
 
-## Готово в 0.5.0
+- [ ] The plugin loads, `game.log.txt` shows no missing channels
+- [ ] Position and heading of the car match the map, the HUD arrows point right
+- [ ] Reference point of the car: the box may have to move to the front bumper
+- [ ] The HUD is visible over the game in a borderless window
+- [ ] The console opens with `~` under the Russian keyboard layout, commands work, `g_set_weather` takes 0 and 1
+- [ ] Fields `money_account` and `experience_points` in a 1.50 save, the level after loading is the same
+- [ ] Slip: sign and scale of the wheel speed, order of wheels in mods
+- [ ] G-force: directions of the acceleration axes
+- [ ] Cities on the map match the game
+- [ ] Car names from mods, the car id equals the folder in the mod
+- [ ] "PitWall Setup" is visible in the mod manager and its values work
+- [ ] The car mods work in 1.50.4.1
+- [ ] Driver and engineer on two real computers
 
-- [x] Гараж: машины из модов, настройки, проверка по телеметрии
-- [x] Русский и английский языки, значок, названия окон
-- [x] Плавная карта
+## Done
 
-## Готово в 0.6.0
-
-- [x] Гонщик и инженер на разных компьютерах по IP
-- [x] Открытый репозиторий, лицензия MIT
-- [x] Проценты педалей и руля
-
-## Проверить с настоящей игрой 1.50.4.1
-
-Игры на компьютере разработки пока нет, поэтому это проверено только имитацией:
-
-- [ ] Плагин загружается, в `game.log.txt` нет недоступных каналов
-- [ ] Положение и курс машины совпадают с картой, стрелки HUD указывают верно
-- [ ] Точка отсчёта машины: возможно, бокс нужно сдвинуть к переднему бамперу
-- [ ] HUD виден поверх игры в окне без рамки
-- [ ] Консоль открывается клавишей `~` при русской раскладке, команды срабатывают, `g_set_weather` принимает 0 и 1
-- [ ] Поля `money_account` и `experience_points` в сохранении 1.50, уровень после загрузки совпадает
-- [ ] Скольжение: знак и масштаб скорости колёс, порядок колёс у модов
-- [ ] Перегрузка: направление осей ускорения
-- [ ] Города на карте совпадают с игрой
-- [ ] Название машины из модов, id машины совпадает с папкой в моде
-- [ ] «PitWall Setup» виден в менеджере модов, значения из него действуют
-- [ ] Моды машин работают в 1.50.4.1
-
-## Дальше
-
-1. Проверка по списку выше.
-2. Дорожная сеть из файлов игры (`base_map.scs` и DLC) вместо реального фона.
-3. Linux: гонщик будет на нём — [план](PLANS.md#linux).
-4. Питстоп: ремонт и настройка только там, эвакуация — [план](PLANS.md#питстоп).
-5. Прогноз погоды и карта осадков — [план](PLANS.md#погода).
-6. Запись видео, синхронная с телеметрией — [план](PLANS.md#запись-видео-вместе-с-телеметрией).
-7. Подключение через Steam — [STEAM.md](STEAM.md).
-8. Архивы с `.scs` внутри: добавлять мод прямо из них.
-9. Настройка машин на ходу — [LIVE-TUNING.md](LIVE-TUNING.md).
-10. По желанию: стинты, несколько гонщиков.
+- **0.6.0** Driver and engineer on different computers by IP, public repository under MIT, percentages of pedals and steering
+- **0.5.0** Garage: cars from mods, setups, confirmation by telemetry. English and Russian, icon, window titles, smooth map
+- **0.4.0** Full map, telemetry board, several windows, one-click updates, wheel slip, excursions, rally
+- **0.3.0** Plugin on the official SDK with every frame, track editor, start lights, timing, archive with replay and comparison, HUD,
+  world commands, money and level, demo mode, tests

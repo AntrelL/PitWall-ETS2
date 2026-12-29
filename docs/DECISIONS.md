@@ -1,42 +1,43 @@
-# Решения
+# Decisions
 
-**C++ для плагина и ядра, HTML/JS для интерфейса.** Плагин обязан быть нативной DLL. Одно ядро на C++ — одна сборка и один exe
-без установки. Интерфейс с картой, графиками и таблицами на HTML делается быстрее и выглядит лучше, чем на Win32 или ImGui.
-C# потребовал бы .NET, Electron — сотню мегабайт.
+**C++ for the plugin and the core, HTML/JS for the interface.** The plugin has to be a native DLL. One C++ core means one build and
+one exe without an installer. An interface with a map, charts and tables is faster to make in HTML and looks better than Win32 or ImGui.
+C# would need .NET, Electron a hundred megabytes.
 
-**llvm-mingw вместо Visual Studio.** Распаковывается в папку проекта, не требует установки и прав администратора.
+**llvm-mingw instead of Visual Studio.** It unpacks into the project folder and needs no installation or administrator rights.
 
-**Хронометраж по каждому кадру.** Раньше программа читала положение 20 раз в секунду: на 200 км/ч это ошибка до 3 метров.
-Теперь плагин передаёт все кадры, а момент пересечения вычисляется между ними.
+**Timing on every frame.** Earlier the program read the position 20 times a second: at 200 km/h that is an error of up to 3 metres.
+Now the plugin passes every frame and the moment of crossing is calculated between them.
 
-**Карта: города и фон сейчас, дороги из игры позже.** Дорожная сеть лежит в архивах игры, а игра ещё не установлена.
-До этого карта состоит из измеренных в игре городов, проеханных дорог и настоящей географии в проекции игры.
-Проекция проверена по городам: медианная погрешность около 500 м.
+**All work on the driver's computer.** Timing at the engineer's side would let the network delay distort the start lights, and a lost
+connection would spoil a run. So the engineer controls the driver's program instead of duplicating it.
 
-**Окна вместо панелей внутри окна.** Два монитора с разными пропорциями удобнее занять двумя окнами. Каждое умеет всё.
+**Own encryption of the channel instead of TLS.** A common key from the invitation is enough, no certificates are needed.
+The primitives are ready-made, from Monocypher, the same on Windows and Linux.
 
-**Обновления из Releases, а не из `git pull`.** Пользователю не нужны git и сборка, а в выпуск попадает только проверенный файл.
+**Map: cities and a backdrop now, roads of the game later.** The road network is inside the game archives and the game is not installed yet.
+Until then the map consists of cities measured in the game, driven roads and real geography in the projection of the game.
+The projection was checked by cities: the median error is about 500 m.
 
-**HUD вместо навигатора игры.** SDK не даёт менять маршрут навигатора, поэтому направление показывает HUD.
+**Map lines are curves through the measured points.** A curve passes exactly through every point, so the map does not lie.
+The canvas has twice the resolution of the screen, otherwise thin slanted lines shimmer.
 
-**Правка только текстовых сохранений.** Игра сама умеет писать их текстом (`g_save_format 2`). Это надёжнее, чем разбирать
-двоичный формат. Таблица опыта взята из открытого проекта TS SE Tool.
+**Windows instead of panels inside a window.** Two monitors of different proportions are easier to fill with two windows. Each can do everything.
 
-**Команды мира через консоль игры.** Консоль — штатный механизм. Запись в память игры зависит от версии и может её уронить.
+**Updates from Releases, not `git pull`.** The user needs neither git nor a build, and only a checked file gets into a release.
 
-**Удаление с отменой вместо вопроса.** Удалённые заезды лежат в `trash`, вернуть их можно одной кнопкой.
+**HUD instead of the game navigator.** The SDK cannot change the navigator route, so the HUD shows the way.
 
-**Настройка машины отдельным модом.** Чужой мод остаётся целым, а убрать настройку можно удалением одного файла.
+**Only text saves are edited.** The game can write them itself (`g_save_format 2`). This is safer than parsing the binary format.
+The experience table comes from the open project TS SE Tool.
 
-**Закодированные файлы модов не раскодируются.** Автор закрыл их намеренно. Настраиваются детали, которые открыты.
+**World commands through the game console.** The console is a regular mechanism. Writing the memory depends on the version and may crash the game.
 
-**Вся работа на компьютере гонщика.** Если считать время у инженера, задержка сети исказит огни старта, а обрыв испортит заезд.
-Инженер поэтому управляет программой гонщика, а не дублирует её.
+**Undo instead of a question.** Deleted runs are in `trash`, one button brings them back.
 
-**Своё шифрование канала, а не TLS.** Обоим сторонам достаточно общего ключа из приглашения, сертификаты не нужны.
-Примитивы готовые, из Monocypher: она одинакова на Windows и Linux.
+**A car setup is a separate mod.** The car mod stays intact, and deleting one file removes the setup.
 
-**Словарь поверх русских строк, а не ключи.** Код остаётся читаемым, а сообщения ядра и старые записи переводятся тем же путём.
+**Encoded mod files are not decoded.** The author closed them on purpose. Parts that are open can be tuned.
 
-**Линии карты — кривые через измеренные точки.** Кривая проходит точно через каждую точку, поэтому карта не врёт.
-Холст рисуется с двойным разрешением: иначе тонкие наклонные линии дрожат.
+**English first.** The repository is public. Documents, commits and releases are in English, and the program starts in English.
+Russian is the second language: the readme, the user guide and the interface. Technical documents have no Russian copies, two copies would drift apart.

@@ -1,141 +1,145 @@
-# Руководство
+# User guide
 
-## Подключение к игре
+**English** · [Русский](ru/USER-GUIDE.md)
 
-Настройки → «Найти» ищет игру в библиотеках Steam. Если игра лежит в другом месте, укажите папку через «Обзор»:
-в ней должен быть файл `bin\win_x64\eurotrucks2.exe`. Затем нажмите «Установить плагин» и перезапустите игру.
-Плагин — файл `bin\win_x64\plugins\ets2-pitwall.dll`.
+## Connecting the game
 
-Состояние связи показано вверху справа:
+Settings → "Find" looks for the game in the Steam libraries. If it is somewhere else, choose the folder with "Browse":
+it must contain `bin\win_x64\eurotrucks2.exe`. Then press "Install plugin" and restart the game.
+The plugin is the file `bin\win_x64\plugins\ets2-pitwall.dll`.
 
-| Надпись | Что значит |
+The state of the connection is at the top right:
+
+| Text | Meaning |
 |---|---|
-| Нет связи с игрой | Игра закрыта или плагин не установлен |
-| Игра загружается | Плагин работает, машины ещё нет |
-| Пауза | Игра на паузе, время заезда тоже стоит |
-| На связи | Данные идут |
-| Обновите плагин | В игре плагин от другой версии PitWall |
+| No game | The game is closed or the plugin is not installed |
+| Game is loading | The plugin works, there is no car yet |
+| Pause | The game is paused, the run clock stands too |
+| Connected | Data is coming |
+| Update the plugin | The game has a plugin of another PitWall version |
+| No connection to the driver | You are the engineer and the driver's computer does not answer |
 
-## Гонщик и инженер на разных компьютерах
+## Driver and engineer on different computers
 
-Гонщик открывает доступ в настройках и отправляет приглашение, инженер вставляет его у себя. Подробно — [REMOTE.md](REMOTE.md).
+The driver opens access in the settings and sends the invitation, the engineer pastes it. Details: [REMOTE.md](REMOTE.md).
 
-## Окна и мониторы
+## Windows and monitors
 
-Настройки → «Развернуть станцию» раскладывает окна сразу: гонка на широком мониторе, телеметрия на втором.
-Кнопка со стрелкой в шапке открывает текущий раздел в новом окне, F11 включает полный экран, Alt+1…8 переключают разделы.
-Окна связаны: трасса, выбранная в одном, меняется во всех. Закрытие главного окна закрывает все,
-при следующем запуске они откроются на своих местах. Главное — то, что открылось первым.
+Settings → "Set up the station" arranges the windows at once: the race on the wide monitor, telemetry on the second one.
+The arrow button at the top opens the current section in a new window, F11 is full screen, Alt+1…8 switch the sections.
+Windows are linked: a track chosen in one changes in all. Closing the main window, the one opened first, closes all of them;
+they come back in their places next time.
 
-## Карта
+## Map
 
-Колесо меняет масштаб, перетаскивание двигает карту, «За машиной» держит гонщика в центре. Север сверху.
-В разделе «Карта» также работают стрелки, + и −.
+The wheel zooms, dragging moves the map, "Follow car" keeps the driver in the centre. North is up.
+In the "Map" section the arrow keys, + and − work too.
 
-| Слой | Откуда |
+| Layer | Source |
 |---|---|
-| Города | Координаты сняты в игре: базовая карта, старые DLC, ProMods. Городов новых DLC может не быть |
-| Проеханные дороги | Записывает сама программа, пока гонщик едет |
-| Берега и границы | Настоящая география в проекции игры. Погрешность — сотни метров, поэтому вблизи слой исчезает |
+| Cities | Positions taken in the game: base map, older DLC, ProMods. Cities of new DLC may be missing |
+| Driven roads | Recorded by the program while the driver drives |
+| Coasts and borders | Real geography in the projection of the game. It is hundreds of metres off, so the layer fades out close up |
 
-- Поиск слева находит города, страны, метки и трассы.
-- Щелчок выбирает место, правая кнопка ставит метку.
-- «Вести гонщика» показывает на HUD стрелку и расстояние по прямой. Стрелка пропадёт за 30 м до точки и на время заезда.
-- «Линейка» меряет расстояние по точкам.
+- The search on the left finds cities, countries, markers and tracks.
+- A click selects a place, the right button places a marker.
+- "Guide the driver" shows an arrow and the straight distance on the HUD. It disappears 30 m before the point and during a run.
+- "Ruler" measures the distance along points.
 
-## Телеметрия
+## Telemetry
 
-Графики за последнюю минуту, перегрузка, скольжение колёс, температуры, износ и круги по секторам.
-Точка на круге перегрузки показывает, куда давит гонщика: вверх — торможение, вправо — левый поворот.
+Charts of the last minute, G-force, wheel slip, temperatures, wear and laps by sector.
+The dot in the G-force circle shows where the driver is pushed: up is braking, right is a left turn.
 
-«Идеальный» — сумма лучших секторов. «Топлива на» считается по среднему расходу и длине трассы.
+"Ideal" is the sum of the best sectors. "Fuel for" uses the average consumption and the length of the track.
 
-Схема машины показывает колёса. Жёлтое заполнение вверх — пробуксовка, красное вниз — блокировка,
-синий пунктир — куда машина едет на самом деле, если её несёт боком. Полупрозрачное колесо оторвалось от дороги.
+In the car diagram yellow filling from the top is wheelspin, red from the bottom is a locked wheel, the blue dashes show where
+the car really goes when it slides. A translucent wheel is off the ground.
 
-## Гараж
+## Garage
 
-Слева машины из модов, отмечена та, на которой гонщик сейчас. Заводские значения только для чтения: нажмите «Новая настройка».
-Изменённые числа синие, рядом кнопка возврата к заводскому. Стрелки вверх и вниз меняют число, с Shift — в 10 раз быстрее.
-Точки кривой момента двигаются мышью.
+The cars of your mods are on the left, the one the driver is in is marked. Factory values are read-only: press "New setup".
+Changed numbers are blue, with a button next to them that brings the factory value back. The up and down keys change a number,
+with Shift ten times faster. Points of the torque curve can be dragged.
 
-«Установить в игру» записывает мод «PitWall Setup». Закройте игру перед установкой, поставьте этот мод выше машин в менеджере
-модов и запустите игру. Внизу программа покажет, подтвердила ли игра настройку. Подробнее — [GARAGE.md](GARAGE.md).
+"Install in the game" writes the mod "PitWall Setup". Close the game first, put this mod above the cars in the mod manager and
+start the game. The bottom line tells whether the game has confirmed the setup. Details: [GARAGE.md](GARAGE.md).
 
-## Язык
+## Tracks
 
-Настройки → «Язык». При первом запуске выбирается по языку Windows.
+A **route** is a line on the map. It is optional but helps to place the timing lines and to find the way.
 
-## Обновления
+- "Record by driving": press it, drive the track, press "Finish recording". If the end is near the beginning, the track becomes a circuit.
+- "Draw route": click along the road, a double click or Enter finishes.
 
-Программа проверяет новую версию при запуске и каждые 6 часов. Если она есть, в шапке появится кнопка «Обновить»:
-программа скачает файл, проверит его, заменит себя и откроется снова. Во время заезда обновление не начнётся.
-Плагин в игре обновится сам, если игра закрыта.
+**Lines** are the places where time is taken. The first one is the start. On a circuit it is also the finish, on a track from A to B
+the finish is the last line.
 
-## Трассы
+- "Split into sectors" spreads the lines evenly along the route. This is the fastest way.
+- "Place line": click the road and the line turns across it by itself. Drag to set the direction by hand.
+- "Line at the car" places a line where the driver stands, with the heading and height of the car. Use it on bridges and junctions.
+- A line can be dragged, the circle in front of it turns it. The triangle shows the driving direction.
 
-**Маршрут** — линия на карте. Он не обязателен, но помогает расставлять точки и ориентироваться.
+Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, Delete removes a line.
+Changing the lines of a saved track starts its records over: old times cannot be compared with new ones.
 
-- «Записать проездом»: нажмите, проедьте трассу, нажмите «Закончить запись». Если конец рядом с началом, трасса станет кольцом.
-- «Нарисовать маршрут»: щелчки по карте, двойной щелчок или Enter завершает.
+**Rally.** Choose the type "From A to B": the first line is the start, the last is the finish, the ones between are splits.
+"Reverse track" turns the stage around.
 
-**Линии** — места, где засекается время. Первая линия — старт. На кольце она же финиш, на трассе из А в Б финиш — последняя.
+"To file" and "From file" move a track to another computer.
 
-- «Разделить на секторы» расставляет линии равномерно по маршруту. Самый быстрый способ.
-- «Поставить линию»: щёлкните по дороге, линия сама встанет поперёк неё. Потяните, чтобы задать направление вручную.
-- «Линия у машины» ставит линию там, где стоит гонщик, с его курсом и высотой. Это нужно для мостов и развязок.
-- Линию можно тащить мышью, кружок перед ней поворачивает её. Треугольник показывает направление проезда.
+## Race
 
-Ctrl+Z и Ctrl+Y отменяют и возвращают, Ctrl+S сохраняет, Delete удаляет линию.
-Если изменить линии сохранённой трассы, рекорды начинаются заново: старые времена с новыми несравнимы.
+1. Choose the track at the top right and press "Wait for start".
+2. The driver follows the hints to the start. **Standing** start: stop straight in the box 8 m before the line.
+   After 2 seconds five red lights come on one by one, then all go out: that is the start.
+3. **Flying** start: the clock starts when the car crosses the line.
+4. After the finish the run is saved and the program waits for the next start.
 
-**Ралли.** Выберите тип «Из А в Б»: первая линия — старт, последняя — финиш, между ними отсечки.
-«Развернуть трассу» меняет направление, чтобы проехать тот же участок обратно.
+Sector colours: **purple** is the best time ever on this track, **green** is faster than the reference, **yellow** is slower.
+The reference is the best valid run unless you choose another one under the table.
 
-«В файл» и «Из файла» переносят трассу на другой компьютер.
+## Runs
 
-## Гонка
+A click on a row opens the replay. Column headers sort. Deleted runs come back with the button in the message;
+they stay in the `trash` folder for 30 days. Tick two runs and press "Compare".
 
-1. Выберите трассу вверху справа и нажмите «Ждать старт».
-2. Гонщик едет к старту по подсказкам. Старт **с места**: встать в бокс 8 м перед линией, ровно, остановиться.
-   Через 2 секунды загорятся пять красных огней, затем все погаснут — это старт.
-3. Старт **с хода**: время пойдёт, когда машина пересечёт линию.
-4. После финиша заезд сохраняется сам, и программа снова ждёт старт.
+In the replay Space plays and pauses, the arrow keys move by a second, the charts follow the mouse.
+Charts are drawn over distance, so you see where on the track time was lost.
 
-Цвета секторов: **фиолетовый** — лучшее время за всю историю трассы, **зелёный** — быстрее эталона, **жёлтый** — медленнее.
-Эталон по умолчанию — лучший зачётный заезд. Другой можно выбрать под таблицей.
+"Progress" at the bottom shows how the time changed from run to run. A click on a point opens the replay.
 
-## Заезды
+## Engineer
 
-Щелчок по строке открывает реплей. Заголовки столбцов сортируют. Удалённые заезды можно вернуть кнопкой в сообщении;
-в папке `trash` они лежат ещё 30 дней. Отметьте два заезда и нажмите «Сравнить».
+"Edit messages" sets your own quick buttons, one per line.
 
-В реплее пробел запускает и ставит на паузу, стрелки сдвигают на секунду, по графикам можно водить мышью.
-Графики построены по дистанции, поэтому видно, в каком месте трассы потеряно время.
+The HUD is drawn over the game, so the game must run in a borderless window. It does not catch the mouse.
 
-«Прогресс» внизу показывает, как менялось время от заезда к заезду. Щелчок по точке открывает реплей.
+World commands are typed into the console of the game like on the keyboard. Close the game first and press "Enable console":
+`g_developer 1` and `g_console 1` appear in `config.cfg`, the old file stays as `config.cfg.pitwall.bak`.
 
-## Инженер
+## Money and level
 
-«Изменить сообщения» задаёт свои быстрые кнопки, по одной в строке.
+These cards are in "Settings".
 
-HUD рисуется поверх игры, поэтому в игре нужен режим окна без рамки. Он не мешает мыши.
+1. Close the game and press "Enable text format".
+2. Start the game, load the profile and save.
+3. Leave to the main menu or close the game, then press "Refresh list" in PitWall.
+4. Set money and level, press "Write" and load this save in the game.
 
-Команды мира вводятся в консоль игры как с клавиатуры. Сначала закройте игру и нажмите «Включить консоль»:
-в `config.cfg` появятся `g_developer 1` и `g_console 1`, старый файл сохранится как `config.cfg.pitwall.bak`.
+A copy `game.sii.pitwall-<date>.bak` stays next to it. To go back, rename it to `game.sii`.
+For profiles in Steam Cloud turn the cloud off, otherwise Steam may bring the old file back.
 
-## Деньги и уровень
+## Language
 
-Это карточки в разделе «Настройки».
+Settings → "Language". The program starts in English.
 
-1. Закройте игру, нажмите «Включить текстовый формат».
-2. Запустите игру, загрузите профиль и сохранитесь.
-3. Вернитесь в главное меню или закройте игру, в PitWall нажмите «Обновить список».
-4. Задайте деньги и уровень, нажмите «Записать», загрузите это сохранение в игре.
+## Updates
 
-Рядом остаётся копия `game.sii.pitwall-<дата>.bak`. Чтобы откатиться, верните ей имя `game.sii`.
-Для профилей в Steam Cloud облако лучше отключить, иначе Steam может вернуть старый файл.
+The program looks for a new version at start and every 6 hours. If there is one, the "Update" button appears at the top:
+the program downloads the file, checks it, replaces itself and opens again. An update does not start during a run.
+The plugin in the game is updated by itself when the game is closed.
 
-## Где лежат данные
+## Where the data is
 
-`%LOCALAPPDATA%\PitWall-ETS2`. Чтобы перенести всё на другой компьютер, скопируйте эту папку.
+`%LOCALAPPDATA%\PitWall-ETS2`. Copy this folder to move everything to another computer.

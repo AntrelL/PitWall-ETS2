@@ -1,52 +1,54 @@
-# Гонщик и инженер на разных компьютерах
+# Driver and engineer on different computers
 
-На обоих запущен PitWall **одной версии**. Компьютер гонщика делает всю работу: читает игру, считает время, рисует HUD,
-хранит трассы и заезды. Программа инженера показывает те же разделы и отправляет запросы туда.
-Поэтому задержка сети не влияет на время и огни старта, а обрыв связи не прерывает заезд.
+Both run PitWall of **the same version**. The driver's computer does all the work: reads the game, takes time, draws the HUD,
+stores tracks and runs. The engineer's program shows the same sections and sends its requests there.
+So the network delay does not affect times and start lights, and a lost connection does not abort a run.
 
-## Как подключиться
+## How to connect
 
-1. Гонщик: Настройки → «Доступ для инженера» → «По сети». На вопрос Windows о доступе к сети ответить «Разрешить».
-2. Гонщик копирует приглашение нужного адреса и отправляет инженеру: `192.168.0.5:47800 ABCD-EFGH-JKLM`.
-3. Инженер вставляет его в поле «Я инженер» → «Подключиться». При следующем запуске программа подключится сама.
+1. Driver: Settings → "Access for the engineer" → "Over the network". Answer "Allow" when Windows asks about network access.
+2. The driver copies the invitation with the right address and sends it to the engineer: `192.168.0.5:47800 ABCD-EFGH-JKLM`.
+3. The engineer pastes it under "I am the engineer" → "Connect". Next time the program connects by itself.
 
-Проверить на одном компьютере: «Открыть окно инженера на этом компьютере». Доступ при этом открыт только для самого компьютера.
+To try it on one computer press "Open the engineer window on this computer". Access is then open to this computer only.
 
-Если инженер в другой сети, есть два пути: пробросить TCP-порт 47800 на роутере гонщика и дать инженеру внешний адрес,
-или объединить компьютеры в VPN. Позже это заменит Steam: [STEAM.md](STEAM.md).
+If the engineer is in another network there are two ways: forward TCP port 47800 on the driver's router and use the external address,
+or join the computers with a VPN. Later Steam will replace this: [STEAM.md](STEAM.md).
 
-## Что может инженер
+## What the engineer can do
 
-Трассы, заезды, старт и остановка, сообщения, ведение к точке, настройки машин, время и погода в игре.
-Только у гонщика: папка игры, плагин, `config.cfg`, сохранения (деньги и уровень), папки модов, демо-режим.
-Список — `allowedRemotely()` в `src/app/app.cpp`. **Новый метод API по умолчанию удалённо запрещён.**
+Tracks, runs, start and stop, messages, guidance, car setups, time and weather in the game.
+Only the driver: game folder, plugin, `config.cfg`, saves (money and level), mod folders, demo mode.
+The list is `allowedRemotely()` in `src/app/app.cpp`. **A new API method is refused remotely until it is added there.**
 
-## Копия библиотеки у инженера
+## The engineer's copy of the library
 
-После подключения и после каждого изменения программа инженера запрашивает `library` и копирует недостающее.
+After connecting and after every change the engineer's program asks for `library` and copies what is missing.
 
-- Заезды копируются от гонщика по одному, новые первыми. Удаление инженером удаляет обе копии. Удаление гонщиком копию инженера не трогает.
-- Трассы можно править и без связи. Для каждой помнится `updatedAt` последнего совпадения (`config.json` → `link.tracks`):
-  видно, кто изменил трассу. Изменил один — побеждает его версия. Изменили оба — версия инженера сохраняется рядом с пометкой «(2)».
-- Метки берутся у гонщика. Демо-данные не копируются.
+- Runs are copied from the driver one by one, the newest first. Deleting by the engineer removes both copies. Deleting by the driver
+  leaves the engineer's copy.
+- Tracks can be edited without a connection too. For each one `updatedAt` of the last match is kept (`config.json` → `link.tracks`),
+  which shows who has changed the track. Changed by one side: that version wins. Changed by both: the engineer's version is kept
+  next to the other one, marked "(2)".
+- Markers are taken from the driver. Demo data is not copied.
 
-## Устройство
+## Inside
 
-| Слой | Файл | Задача |
+| Layer | File | Task |
 |---|---|---|
-| `Channel` | `src/app/channel.h` | Доставляет сообщения целиком и по порядку. Сейчас TCP, Steam станет второй реализацией |
-| `Link` | `src/app/link.h` | Роли, приветствие, запросы окон, события, повторное подключение каждые 2 с |
-| `App` | `src/app/app.cpp` | Права, подстановка своих данных в ответ `state`, копия библиотеки |
+| `Channel` | `src/app/channel.h` | Delivers whole messages in order. TCP now, Steam will be the second implementation |
+| `Link` | `src/app/link.h` | Roles, greeting, requests of windows, events, reconnecting every 2 s |
+| `App` | `src/app/app.cpp` | Permissions, own data in the answer to `state`, copy of the library |
 
-- Окна инженеров получают у гонщика номера `1000·n + окно`, поэтому запросы и события `sync` работают как у обычных окон.
-- Каждая сторона шлёт приветствие: метка `PTWLINK1` и 32 случайных байта. Из ключа и обоих приветствий выводятся
-  два ключа сеанса (BLAKE2b), по одному на направление.
-- Кадр: длина (4 байта), шифротекст, метка 16 байт. XChaCha20-Poly1305, номер кадра — счётчик, поэтому кадр нельзя подделать,
-  повторить или переставить. Неверный ключ обнаруживается на первом кадре.
-- Сообщения делятся на части по 16 КБ. Записи заездов (`bulk`) уступают остальным, поэтому загрузка не задерживает телеметрию.
-  На медленной линии кадры `live` пропускаются, кроме тех, где есть новые дороги.
-- Молчание 15 с считается обрывом. Очередь больше 64 МБ закрывает связь.
-- Код канала написан для Windows и Linux (сокеты POSIX, шифрование Monocypher), но на Linux ещё не собирался и не проверялся.
+- The engineer's windows get the numbers `1000·n + window` at the driver's side, so requests and `sync` events work as with ordinary windows.
+- Each side sends a greeting: the mark `PTWLINK1` and 32 random bytes. The key and both greetings give two session keys
+  (BLAKE2b), one for each direction.
+- A frame is its length (4 bytes), ciphertext and a 16-byte tag. XChaCha20-Poly1305 with the frame number as the nonce, so a frame
+  cannot be forged, repeated or reordered. A wrong key shows on the first frame.
+- Messages are split into parts of 16 KB. Traces of runs (`bulk`) give way to the rest, so a download does not delay telemetry.
+  On a slow line `live` frames are skipped, except the ones with new roads.
+- 15 s of silence is a lost connection. A queue over 64 MB closes the connection.
+- The channel is written for Windows and Linux (POSIX sockets, Monocypher), but it has not been built or tried on Linux yet.
 
-Проверки: `tests/link_tests.cpp` (ключи, мусор, большие сообщения, обрыв), части `link` и `library` в `scripts\selftest.ps1`
-запускают настоящие копии гонщика и инженера.
+Checks: `tests/link_tests.cpp` (keys, rubbish, large messages, a lost connection); the parts `link` and `library` of
+`scripts\selftest.ps1` start real copies of the driver and the engineer.

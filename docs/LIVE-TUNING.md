@@ -1,20 +1,22 @@
-# Настройка машины без перезапуска игры
+# Tuning a car without restarting the game
 
-Статус: **не реализовано**, нужна установленная игра 1.50.4.1. Здесь — что известно и с чего начать.
+Status: **not implemented**, needs the installed game 1.50.4.1. This is what is known and where to begin.
 
-Препятствие: SDK открыт только на чтение, а параметры машин игра читает из модов при запуске.
+The obstacle: the SDK is read-only, and the game reads car parameters from mods when it starts.
 
-## Варианты
+## Options
 
-1. **Набор вариантов в самом моде.** В моде сразу несколько двигателей, коробок и подвесок с разными параметрами.
-   Они меняются в игровом сервисе без перезапуска. Надёжно, работает с любой версией. Начать стоит отсюда, когда будем делать машины.
-2. **Генератор вариантов в PitWall.** Инженер задаёт сетку значений (момент, передаточные числа, жёсткость),
-   программа создаёт из них детали мода. Перезапуск нужен один раз на сетку, а не на каждую правку.
-3. **Правка памяти игры из плагина.** Даёт изменения на ходу, но адреса привязаны к версии, а ошибка роняет игру.
-   Только для одиночной игры и только с проверкой точной версии exe. Не использовать в TruckersMP.
+1. **Variants inside the mod.** Several engines, gearboxes and suspensions with different values in one mod.
+   They are changed in the service of the game without a restart. Reliable, works with any version. Begin here when we make cars.
+2. **A generator of variants in PitWall.** The engineer sets a grid of values (torque, ratios, stiffness), the program makes parts
+   from them. One restart per grid instead of one per change.
+3. **Writing the memory of the game from the plugin.** Changes on the fly, but the addresses belong to one version and a mistake
+   crashes the game. Only for single player and only after checking the exact version of the exe. Not for TruckersMP.
 
-## План исследования
+The interface of the garage must stay the same for every option.
 
-1. Проверить, какие консольные команды 1.50.4.1 перечитывают определения машин.
-2. Измерить, что меняется без перезапуска при смене деталей в сервисе.
-3. Если этого мало, оценить вариант 3 на отдельном профиле.
+## Research plan
+
+1. Find out which console commands of 1.50.4.1 reload car definitions.
+2. Measure what changes without a restart when parts are replaced in the service.
+3. If that is not enough, evaluate option 3 with a separate profile.
