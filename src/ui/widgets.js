@@ -194,14 +194,11 @@ function SlipView() {
     a = Math.abs(real - a) > 180 ? real : a + (real - a) * (1 - Math.exp(-dt / 150));
     if (!on && Math.abs(a) > 4) { on = true; since = tick; } else if (on && Math.abs(a) < 2 && tick - since > 800) on = false;
     seen += ((on ? 1 : 0) - seen) * (1 - Math.exp(-dt / (on ? 120 : 300)));
-    // Drift: the car is drawn nose up, the dashed arrow is where it really goes, the angle between them is filled.
+    // Drift: the car is drawn nose up, one dashed arrow shows where it really goes. Nothing else here: at small angles more lines run into each other.
     if (seen > .03) {
-      const len = H * .47, y = hh / 2 + H * .1, to = a * Math.PI / 180, colour = Math.abs(a) > 9 ? TIMING.yellow : '#5fb3ff';
-      g.save(); g.translate(x, y); g.fillStyle = g.strokeStyle = colour;
-      g.globalAlpha = .22 * seen; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, len * .8, Math.min(0, to) - Math.PI / 2, Math.max(0, to) - Math.PI / 2); g.fill();
-      g.globalAlpha = .5 * seen; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len * .8); g.stroke();
-      g.globalAlpha = seen; g.rotate(to); g.lineWidth = 2.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len + 7); g.stroke(); g.setLineDash([]);
-      g.beginPath(); g.moveTo(-5, -len + 8); g.lineTo(5, -len + 8); g.lineTo(0, -len); g.fill(); g.restore();
+      g.save(); g.translate(x, hh / 2 + H * .1); g.rotate(a * Math.PI / 180); g.globalAlpha = seen; g.fillStyle = g.strokeStyle = Math.abs(a) > 9 ? TIMING.yellow : '#5fb3ff';
+      g.lineWidth = 2.5; g.lineCap = 'butt'; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -H * .5 + 9); g.stroke();
+      g.beginPath(); g.moveTo(-5.5, -H * .5 + 9); g.lineTo(5.5, -H * .5 + 9); g.lineTo(0, -H * .5); g.fill(); g.restore();
     }
     // Short events stay readable for a moment.
     const s = l.car.slip || 0, now = performance.now(), text = Math.abs(a) > 9 ? `Занос ${Math.round(Math.abs(a))}°` : s > .15 ? `Пробуксовка ${Math.round(s * 100)}%` : s < -.15 ? `Блокировка ${Math.round(-s * 100)}%` : on ? `Занос ${Math.round(Math.abs(a))}°` : '';

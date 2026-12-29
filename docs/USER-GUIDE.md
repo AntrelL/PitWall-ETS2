@@ -173,7 +173,7 @@ The corner of the map shows the time of day on this computer and in the game. 24
 Under the gear and the speed are the lamps of the car: lights and indicators, below them the parking brake and warnings. Low beam is green and
 high beam is blue, as in real cars. The round instrument shows the G-force, where the driver is pushed to, with the way of the last two seconds;
 the rings are 0.5 and 1 g. The drawing of the car always looks up. When the car slides, a dashed arrow shows where it
-really goes, and the filled angle from the nose is the drift: blue from 4°, yellow from 9°, with the number below. A yellow wheel spins, a red one is locked.
+really goes; its angle from the nose is the drift: blue from 4°, yellow from 9°, with the number below. A yellow wheel spins, a red one is locked.
 
 1. Choose the track at the top right and press "Wait for start".
 2. The driver follows the hints to the start. **Standing** start: stop straight in the grid slot. The drawing on the
