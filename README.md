@@ -23,7 +23,7 @@ The engineer sees the driver on a live map with timing, sectors and telemetry.<b
 ![Race: map, timing, sectors and telemetry](docs/images/race-en.png)
 
 > [!NOTE]
-> PitWall has not been tried in the real game yet, only in its demo mode and by automated tests. [What is left to check](docs/GAME-CHECK.md)
+> Telemetry, the map, money and level and world commands have been tried in the real game 1.62.4.2 on Windows. Races, the radio and Linux only in the demo mode and by tests. [What is left to check](docs/ROADMAP.md#to-check-in-the-real-game-16242)
 
 ## Features
 
@@ -49,7 +49,7 @@ Finds the cars in your mods and edits engine, gearbox, chassis and physics. The 
 <td width="50%" valign="top">
 <a href="docs/images/map-en.png"><img src="docs/images/map-en.png" alt="Map"></a>
 <h4>Map</h4>
-Cities of the game, driven roads, markers for pits and fuel, a ruler, and an arrow that leads the driver to any point.
+Roads and cities from the files of the game, markers for pits and fuel, a ruler, and an arrow that leads the driver to any point.
 </td>
 </tr>
 </table>

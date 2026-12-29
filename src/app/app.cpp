@@ -978,13 +978,15 @@ Json App::call(const std::string& method, const Json& p) {
         const bool repair = p.value("repair", false), fuel = p.value("fuel", false);
         const std::string car = p.value("car", "");
         Json out{{"save", ""}};
+        // On the road nothing would change until the next load, which would then throw the driver back to an old place.
+        if (!demo_ && connection_ == Connection::Live && std::abs(car_.speed) > 1) throw std::runtime_error("Пилот ещё едет. Пусть сохранится и выйдет в главное меню");
+        if (repair || fuel) out["save"] = demo_ ? std::string("demo") : serviceLatestSave(game::documents(), repair, fuel);
         if (!car.empty()) {
             Json e = setups_.value("cars", Json::object()).value(car, Json{{"active", ""}, {"setups", Json::array()}});
             e["active"] = p.value("setup", ""); e["car"] = car;
             call("garage.save", e);
             call("garage.install", {{"car", car}});
         }
-        if (repair || fuel) out["save"] = demo_ ? std::string("demo") : serviceLatestSave(game::documents(), repair, fuel);
         send("race", {{"type", "pit"}, {"text", "Пит-стоп выполнен. Загрузите игру"}, {"say", "Пит-стоп выполнен. Загрузите игру"}});
         return out;
     }

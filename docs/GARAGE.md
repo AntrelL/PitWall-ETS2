@@ -63,7 +63,7 @@ car.exe export porsche992 > porsche992.json       keep it, edit it
 car.exe apply porsche992.json
 car.exe preset porsche992 Wet                     saves the setup in use as a preset; car.exe presets lists them
 car.exe take bte39 Wet engine physics             a new setup of another car from it, only these parts
-car.exe install porsche992                        writes the mod, the game must be closed
+car.exe install porsche992                        writes the mod, the driver must be out of the profile
 ```
 
 The usual order for a new car: `list`, `show` (read the warnings), `set`, `show`, `install`. Zones need nothing: they are calculated, and set by hand only

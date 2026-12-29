@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 — 2026-12-29
+
+The first version tried in the real game, 1.62.4.2. New and not tried there yet: the pit stop and installing a setup from the main menu.
 
 - Map: all roads of the game with its DLC, read from the game files. Routes and guiding use them, also where nobody has driven yet.
 - Map: cities come from the game files too. The real coasts and borders are gone, they did not match the game.
@@ -8,6 +10,7 @@
 - Garage: brakes, dampers, anti-roll bars and tyres work in game 1.62, which keeps them in another file. New: tyre stiffness, flywheel inertia, cabin mass.
 - Garage: values of one car that most mods leave out: tyre grip, centre of gravity, anti-roll bar, dampers, caster, brake discs, drag, shift time.
 - Engineer: a pit stop. While the driver is in the main menu, one button installs a setup, repairs the car and fills the tank.
+- Garage: a setup can be installed while the driver is in the main menu, the game need not be closed.
 - World of the game: buttons for traffic alone, for the stability of the car while driving, and to turn the console off.
 - Settings: "Install mods" puts the mod for car setups into the game ahead of time. Without setups it stays there empty.
 - Garage: files with long paths inside game and mod archives are found.
