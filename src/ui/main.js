@@ -29,10 +29,13 @@ function showLink(l) {
   setText(linkBadge, l.remote ? (l.ready && l.delay >= 0 ? 'Пилот, ' + l.delay + ' мс' : 'Пилот') : 'Инженер на связи');
   if (was && was.remote && l.remote && was.ready && !l.ready) toast(l.error || 'Связь с пилотом пропала', { error: true });
   const quick = was && was.remote === l.remote && was.ready === l.ready && was.error === l.error && l.remote;   // only the delay has changed
+  if (!l.ready) S.driverPanels = null;
   if ((S.viewName === 'settings' || S.viewName === 'driver') && !quick) S.view.refresh();
+  if (S.viewName === 'panels' && !(was && was.ready === l.ready)) S.view.link();
 }
 on('link', showLink);
 on('screens', s => { S.screens = s; if (S.viewName === 'settings' || S.viewName === 'panels') S.view.refresh(); });
+on('driverPanels', d => { if (panelTimers.driver) return; const was = JSON.stringify(S.driverPanels); S.driverPanels = d; if (S.viewName === 'panels' && was !== JSON.stringify(d)) S.view.refresh(); });
 on('panels', d => { if (d.from === BOOT.id) return; S.panels = d.panels; if (['settings', 'panels', 'panel'].includes(S.viewName)) S.view.refresh(); });
 
 function go(name, params) {

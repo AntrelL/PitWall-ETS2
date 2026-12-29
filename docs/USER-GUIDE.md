@@ -39,6 +39,14 @@ A panel is a window of any size with only the instruments you want. "Settings" â
 3. An instrument can be a number, a bar or a dial: select it and choose. "Lamps" are lights, hazard, handbrake and warnings of the car; the indicators are separate arrows.
 4. Set the size in pixels, or take the size of a connected phone.
 
+5. Choose the look: modern, or classic with chrome, wood and needles of the sixties. It changes the whole panel, whatever is on it.
+
+**Share.** "To file" and "As text" give the panel to somebody else, "From file" and "From text" add it. The text is one line and fits into a chat.
+
+**The pits and the driver.** While the engineer is connected, the editor has two lists: "Mine" and "Driver's". The second one is on the driver's
+computer: the engineer changes the dashboard in the car, chooses what the driver's phone shows, sends own panels there or takes the driver's.
+Everything goes through the driver's program, so the phone stays connected only to it, and the engineer does not see its address.
+
 "Open as a window" shows the panel on this computer; its place is remembered, F11 is full screen. "Show on ..." puts the same panel on a connected
 phone or tablet. Changes are saved at once and appear everywhere the panel is shown.
 

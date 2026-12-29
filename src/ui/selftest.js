@@ -184,6 +184,15 @@ async function selftest(part) {
       click('Открыть окном'); const own = await panelWindow(true); check('panel window', own, own); await sleep(5000);
       if (own) { const at = own.rect; check('panel window size', at[2] - at[0] < 1100 && at[3] - at[1] < 640, at); await rpc('dev.capture', { name: 'panel-window', window: own.id }); }
       click('Удалить панель'); await sleep(200); click('Удалить'); check('panel deleted with its window', await panelWindow(false) && !S.panels.length, S.panels.length);
+      // The pits change the dashboard of the driver, and panels travel as text.
+      click('Пилота'); check('panels of the driver', Panel.side === 'driver' && !('addresses' in S.driverPanels.screens), S.driverPanels); const more = $('.p-list select'); more.value = 'classic.wide'; more.dispatchEvent(new Event('change')); await sleep(900);
+      const there = await rpc('driver.panels'); check('saved at the driver', there.panels.length === 1 && there.panels[0].look === 'classic' && !S.panels.length, there); check('classic look', $('.p-paper .classic svg')); check('driver panels overflow', !overflow().length, overflow()); await shot('panels-classic');
+      const text = panelToText({ ...there.panels[0], name: 'Моя «ё»' }), back = panelFromText(text); check('panel as text', back.name === 'Моя «ё»' && back.look === 'classic' && JSON.stringify(back.items) === JSON.stringify(there.panels[0].items.map(({ t, s, x, y, w, h }) => ({ t, s, x, y, w, h }))), back);
+      for (const bad of ['', 'PITWALL1.@@', '{"items":[]}', '{"pitwallPanel":1,"w":null,"h":5,"items":[]}']) { let e = ''; try { panelFromText(bad); } catch (x) { e = x.message; } check('wrong text refused', e === 'Это не панель PitWall', bad); }
+      check('unknown instruments dropped', panelFromText('{"pitwallPanel":1,"w":900,"h":400,"items":[{"t":"constructor","s":"num","x":0,"y":0,"w":5,"h":5},{"t":"gear","s":"num","x":90,"y":-4,"w":5,"h":5}]}').items.map(i => i.t + i.x + i.y).join() === 'gear190');
+      click('Забрать себе'); await sleep(600); check('copied to own panels', S.panels.length === 1 && S.panels[0].look === 'classic', S.panels.length);
+      { let e = ''; try { await rpc('driver.game.setPath', { path: 'C:/' }); } catch (x) { e = x.message; } check('only panels of the driver', e === 'Это можно сделать только на компьютере пилота', e); }
+      await rpc('driver.panels.save', { panels: [] }); await rpc('panels.save', { panels: [] }); S.panels = []; await sleep(200); go('settings');
       const invite = S.link.invite; await rpc('link.connect', { invite: invite.replace('TEST-TEST-TEST', 'TEST-TEST-TESS') });
       check('wrong key', await until(() => S.link.error === 'Неверный ключ', 6000) && !S.link.ready, S.link); check('shown as offline', await until(() => S.live && S.live.connection === 'offline', 1000));
       let e = ''; try { await rpc('race.arm'); } catch (x) { e = x.message; } check('no driver, no start', e === 'Нет связи с пилотом', e);

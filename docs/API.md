@@ -52,8 +52,10 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `link.listen` | `mode`: `off`, `pc`, `net`; `newKey` | `remote`, `listen`, `invites`, `engineers`, `error`. Disconnects from a driver |
 | `link.connect` | `invite` | `remote`, `ready`, `delay`, `invite`, `error` |
 | `screens.set` | `on`, `newKey` | phones: `on`, `addresses`, `devices[{id, name, w, h, layout, online}]`. Also `state.screens` |
-| `panels.save` | `panels[{id, name, w, h, items[{t, s, x, y, w, h}]}]`, all of them; places in cells of a 24 × 24 grid | `true`. Also `state.panels`, event `panels`. Kinds and styles: `Panels.Kinds` in `panel.js` |
-| `screens.layout` | `id`, `layout`: `race`, `dials`, `revs`, `times`, `car` or the id of a panel | the same |
+| `panels.save` | `panels[{id, name, w, h, look, items[{t, s, x, y, w, h}]}]`, all of them; `look`: `modern`, `classic`; places in cells of a 24 × 24 grid | `true`. Also `state.panels`, event `panels`. Kinds and styles: `Panels.Kinds` in `panel.js` |
+| `driver.panels` | — | panels and devices of the driver, for the engineer: `panels`, `screens` without `addresses`. Event `driverPanels` |
+| `driver.panels.save` / `driver.screens.layout` | as `panels.save` / `screens.layout` | done on the driver's computer |
+| `screens.layout` | `id`, `layout`: `race`, `dials`, `classic`, `revs`, `times`, `car` or the id of a panel | the same |
 | `screens.forget` | `id` | the same |
 | `link.test` | — | the same, starts an engineer window on this computer |
 | `library` / `tracks.put` | — / `track` | Internal: the engineer's copy of the library |

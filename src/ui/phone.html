@@ -33,7 +33,7 @@ const ua = navigator.userAgent, model = /Android [\d.]+; ([^;)]+)/.exec(ua), nam
 let words = Words.en, shown = null, sayTimer = 0;
 const view = Panels.View(); $('#app').prepend(view.el);
 // A ready template has two variants, a panel made in the editor fills any screen.
-function build() { if (shown) view.show(shown.panel || { items: (Panels.Ready[shown.layout] || Panels.Ready.race)[innerWidth > innerHeight ? 'wide' : 'tall'] }, shown.lang); }
+function build() { if (shown) view.show(shown.panel || { look: (Panels.Ready[shown.layout] || {}).look, items: (Panels.Ready[shown.layout] || Panels.Ready.race)[innerWidth > innerHeight ? 'wide' : 'tall'] }, shown.lang); }
 function note(t) { $('#note').hidden = !t; if ($('#note').textContent !== t) $('#note').textContent = t; }
 function say(t) { clearTimeout(sayTimer); $('#say').textContent = t; $('#say').hidden = !t; if (t) sayTimer = setTimeout(() => say(''), 8000); }
 let stream = null, size = '', timer = 0, heard = 0;

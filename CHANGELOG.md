@@ -8,7 +8,8 @@
 - Garage: cars inside a downloaded zip are found too.
 - Team: a journal of money with totals by driver, car and kind, export to CSV.
 - Rev counter: divisions of one colour each with a scale in thousands. The zones of the car are always visible and the upper ones get more room, low revs no longer shine white, and the scale ends with the limiter of the car. The demo car revs to 8000.
-- Your own panels: an editor for windows of any size with numbers, bars, dials, indicators and warning lamps. Shown as a window on this computer or on a phone. Instruments never cover each other.
+- Your own panels: an editor for windows of any size with numbers, bars, dials, indicators and warning lamps. Shown as a window on this computer or on a phone. Instruments never cover each other. Two looks: modern and classic.
+- Panels can be shared as a file or a line of text. The engineer changes the dashboard of the driver, also on the phone in the car.
 - A phone or tablet as a dashboard: scan the QR code in the settings, or type the address. Ready layouts, one of them with needles like in a real car, or your own panel, chosen for every device. Nothing is installed.
 - Russian: "пилот" instead of "гонщик" everywhere.
 - Race: time of day on the map, on this computer and in the game, 24 or 12 hours. The clock is also an instrument for panels.

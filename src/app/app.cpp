@@ -191,7 +191,8 @@ void App::send(const char* event, const Json& data) {
     const std::string name = event, t = "{\"event\":\"" + name + "\",\"data\":" + dump(data) + "}";
     host_.post(0, t);
     toScreens(name, data);
-    if (name != "screens" && name != "update" && name != "lang" && name != "notice" && name != "link" && name != "ptt") link_.broadcast(name, data, t);
+    if (name == "screens") { const Json d = driverPanels(); link_.broadcast("driverPanels", d, dump({{"event", "driverPanels"}, {"data", d}})); return; }
+    if (name != "update" && name != "lang" && name != "notice" && name != "link" && name != "ptt") link_.broadcast(name, data, t);
 }
 
 void App::post(int window, const std::string& text, bool bulk) { if (window >= Link::kStep) link_.answer(window, text, bulk); else host_.post(window, text); }
@@ -202,7 +203,7 @@ static bool starts(const std::string& s, std::initializer_list<const char*> list
 // What the driver's computer does for the engineer. Files, saves, settings and the installation stay in the driver's hands.
 static bool allowedRemotely(const std::string& m) {
     return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" ||
-           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team."});
+           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
 }
 // Requests about this computer itself are never sent to the driver.
 static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo.", "screens.", "panels."}); }
@@ -223,7 +224,7 @@ void App::startLink(const std::string& invite) {
 }
 
 // ---- phones ------------------------------------------------------------------
-static bool knownLayout(const std::string& l) { return l == "race" || l == "revs" || l == "times" || l == "car" || l == "dials"; }
+static bool knownLayout(const std::string& l) { return l == "race" || l == "revs" || l == "times" || l == "car" || l == "dials" || l == "classic"; }
 static Json checkedPanels(const Json& all) {
     if (!all.is_array() || all.size() > 60) throw std::runtime_error("Неверная панель");
     Json out = Json::array();
@@ -231,7 +232,7 @@ static Json checkedPanels(const Json& all) {
         const std::string id = p.at("id"), name = p.at("name");
         const Json& items = p.at("items");
         if (id.empty() || id.size() > 32 || id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789") != std::string::npos || knownLayout(id) || name.empty() || name.size() > 240 || !items.is_array() || items.size() > 80) throw std::runtime_error("Неверная панель");
-        Json q{{"id", id}, {"name", name}, {"w", std::clamp(p.at("w").get<int>(), 160, 7680)}, {"h", std::clamp(p.at("h").get<int>(), 160, 7680)}, {"items", Json::array()}};
+        Json q{{"id", id}, {"name", name}, {"look", p.value("look", "") == "classic" ? "classic" : "modern"}, {"w", std::clamp(p.at("w").get<int>(), 160, 7680)}, {"h", std::clamp(p.at("h").get<int>(), 160, 7680)}, {"items", Json::array()}};
         for (const Json& i : items) {
             const int w = std::clamp(i.at("w").get<int>(), 1, 24), h = std::clamp(i.at("h").get<int>(), 1, 24);
             q["items"].push_back({{"t", i.at("t").get<std::string>().substr(0, 20)}, {"s", i.at("s").get<std::string>().substr(0, 20)}, {"x", std::clamp(i.at("x").get<int>(), 0, 24 - w)}, {"y", std::clamp(i.at("y").get<int>(), 0, 24 - h)}, {"w", w}, {"h", h}});
@@ -278,6 +279,13 @@ Json App::screens() const {
 Json App::panels() const {
     const Json j = Json::parse(readFile(dataDir_ / "panels.json").value_or("[]"), nullptr, false);
     try { return checkedPanels(j); } catch (const std::exception&) { return Json::array(); }
+}
+
+// The pits set up the dashboard in the car through the program of the driver. The address of the phones stays with the driver.
+Json App::driverPanels() const {
+    Json s = screens();
+    s.erase("addresses");
+    return {{"panels", panels()}, {"screens", s}};
 }
 
 void App::showLayout(const std::string& device) {
@@ -676,7 +684,12 @@ void App::onMessage(int window, const std::string& text) {
 // Every window keeps its own copy of the state, so changes made in one must reach the others.
 void App::sync(int from, const std::string& method) {
     const auto group = [&](const char* prefix) { return method.starts_with(prefix); };
-    if (method == "panels.save") { host_.post(0, dump({{"event", "panels"}, {"data", {{"from", from}, {"panels", panels()}}}})); return; }
+    if (method == "panels.save" || method == "driver.panels.save") {
+        host_.post(0, dump({{"event", "panels"}, {"data", {{"from", from}, {"panels", panels()}}}}));
+        const Json d = driverPanels();
+        link_.broadcast("driverPanels", d, dump({{"event", "driverPanels"}, {"data", d}}));
+        return;
+    }
     if (method == "demo.set") { send("reload", {{"from", from}}); return; }
     if (method == "roads.clear") { send("roadsCleared", {{"from", from}}); return; }
     Json d{{"from", from}};
@@ -762,6 +775,13 @@ Json App::call(const std::string& method, const Json& p) {
         if (!all.contains(id) || !(knownLayout(layout) || std::any_of(own.begin(), own.end(), [&](const Json& q) { return q["id"] == layout; }))) throw std::runtime_error("Такого устройства нет");
         all[id]["layout"] = layout; saveConfig(); showLayout(id); send("screens", screens());
         return screens();
+    }
+    if (method.starts_with("driver.")) {                        // only from the engineer, and only these
+        if (!remoteCall_) throw std::runtime_error("Нет связи с пилотом");
+        if (method == "driver.panels") return driverPanels();
+        if (method == "driver.panels.save") return call("panels.save", p);
+        if (method == "driver.screens.layout") { call("screens.layout", p); return driverPanels(); }
+        throw std::runtime_error("Это можно сделать только на компьютере пилота");
     }
     if (method == "panels.save") {
         const Json all = checkedPanels(p.at("panels"));

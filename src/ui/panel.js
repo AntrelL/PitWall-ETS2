@@ -1,7 +1,7 @@
 // ---- panels: widgets on a grid ------------------------------------------------------------------
 // Drawn here for the editor, for windows of the program and for phones. The page of a phone holds nothing but this file and phone.html,
 // so there are no helpers from the rest of the interface and the texts exist here in both languages.
-// A panel is { id, name, w, h, items: [{ t: what, s: 'num' | 'bar' | 'dial' | 'lamps' | 'turn', x, y, w, h }] }, places in cells of a 24 x 24 grid.
+// A panel is { id, name, look: 'modern' | 'classic', w, h, items: [{ t: what, s: 'num' | 'bar' | 'dial' | 'lamps' | 'turn', x, y, w, h }] }, places in cells of a 24 x 24 grid.
 const Panels = (() => {
   const Words = {
     ru: { speed: 'км/ч', rpm: 'об/мин', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', throttle: 'газ, %', brake: 'тормоз, %', lamps: 'лампы', turnLeft: 'поворот влево', turnRight: 'поворот вправо', clock: 'часы' },
@@ -20,13 +20,26 @@ const Panels = (() => {
 .pw .bar .line{width:86%;height:20cqh;background:#0006;border-radius:99px;overflow:hidden;box-shadow:inset 0 1px 3px #000a}.pw .bar .line i{display:block;height:100%;width:100%;border-radius:99px;transform-origin:left;transform:scaleX(0)}.pw .bar>b{font-size:min(36cqh,16cqw);margin-bottom:7cqh}
 .pw .revcell{padding:.5% 0;overflow:visible}.pw .revcell .revs{width:100%;--rh:54cqh;--rf:min(27cqh,5cqw)}
 .pw svg{width:100%;height:100%;display:block}.pw .dial{padding:0;overflow:visible}.pw text{fill:#f3f6f9;text-anchor:middle;dominant-baseline:central;font-weight:600}.pw .soft{fill:#9fb0c1;font-weight:500}
-.pw .lamps{flex-direction:row;gap:0 1.6%}.pw .lamps svg{width:min(11cqw,92cqh);height:min(11cqw,92cqh);padding:min(2.3cqw,19cqh);border-radius:50%;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff1a;color:#6b7b8b;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pw .lamps{flex-direction:row;gap:0 1.6%;overflow:visible}.pw .lamps svg{width:min(10.4cqw,78cqh);height:min(10.4cqw,78cqh);padding:min(2.2cqw,16.5cqh);border-radius:50%;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff1a;color:#6b7b8b;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .pw .lamps svg.on{color:var(--c);background:color-mix(in srgb,var(--c) 20%,transparent);box-shadow:inset 0 0 0 1px var(--c),0 0 min(2cqw,16cqh) color-mix(in srgb,var(--c) 45%,transparent)}
 .pw .turn svg{width:min(88cqw,88cqh);height:min(88cqw,88cqh);overflow:visible;fill:#ffffff12;stroke:#6b7b8b;stroke-width:1.2;stroke-linejoin:round}.pw .turn.on svg{animation:pwblink .76s steps(1) infinite}
 @keyframes pwblink{0%{fill:${Green};stroke:${Green};filter:drop-shadow(0 0 3px ${Green})}50%{fill:#ffffff12;stroke:#6b7b8b;filter:none}}
 .revs{--rh:24px;--rf:18px;display:flex;gap:max(4px,1.4%);padding:0 1%}.revs>div{position:relative;min-width:0;padding-bottom:calc(var(--rf) + 5px);overflow:clip;overflow-clip-margin:12px;--c:${Low}}.revs>.z1{--c:${Green}}.revs>.z2{--c:${Yellow}}.revs>.z3{--c:${Red}}
 .revbar{display:flex;gap:max(2px,.12em);height:var(--rh);transform:skewX(-14deg)}.revbar i{flex:1;border-radius:2px;background:var(--c);opacity:.17}
 .revs span{position:absolute;bottom:0;transform:translateX(-50%);font:700 var(--rf)/1 Bahnschrift,'DIN Alternate',system-ui,sans-serif;color:var(--c)}.revs span.start{transform:none}.revs span.end{transform:none;right:0}`;
+  // The classic look: walnut, chrome, black faces with cream paint. Nothing glows, a lamp is a piece of coloured glass.
+  const wood = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='900' height='600'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.0022 .055' numOctaves='6' seed='4'/><feColorMatrix values='.62 .2 0 0 -.17  .33 .1 0 0 -.115  .17 .05 0 0 -.065  0 0 0 0 1'/></filter><rect width='900' height='600' filter='url(#f)'/></svg>")}")`;
+  css.textContent += `
+.pw.classic{color:#eee3c8;font-family:'Gill Sans','Gill Sans MT','Century Gothic',Futura,'Trebuchet MS',sans-serif;background:linear-gradient(#0000 60%,#0007),${wood} center/cover,#3a2214}
+.classic .num,.classic .bar{background:#0f0d0b;border-radius:5px;box-shadow:inset 0 3px 7px #000,0 0 0 2px #6d6a64,0 0 0 3px #d9d6cd,0 0 0 4px #55524c}.pw.classic>div{padding:min(1.3vmin,10px)}
+.classic .cell>b{font-weight:400;letter-spacing:.02em;font-size:min(50cqh,calc(135cqw / var(--n)))}.classic .cell>span{color:#b5a98c;letter-spacing:.04em}.classic .cell.shift{background:#8f2417}
+.classic .bar .line{border-radius:2px;background:#2a2620;height:15cqh}.classic .bar .line i{border-radius:0}
+.classic .dial{overflow:visible}.classic text{fill:#eee3c8;font-weight:400}.classic .drum{fill:#eee3c8;font-weight:400}
+.classic .revcell .revs{background:#0f0d0b;border-radius:5px;padding:5cqh 1.5%;box-shadow:inset 0 3px 7px #000,0 0 0 2px #6d6a64,0 0 0 3px #d9d6cd;--rh:44cqh}.classic .revbar{transform:none}.classic .revbar i{border-radius:0}
+.classic .revs>.z0{--c:#d8ccae}.classic .revs>.z1{--c:#d8ccae}.classic .revs>.z2{--c:#d9a43a}.classic .revs>.z3{--c:#c63f27}.classic .revs span{font-family:inherit;font-weight:400}
+.classic .lamps svg{background:radial-gradient(circle at 38% 30%,#4a453d,#1b1815 70%);box-shadow:0 0 0 2px #8f8c84,0 0 0 3px #dedbd2,0 0 0 4px #3d3a35,inset 0 2px 5px #000a;color:#8d8371}.pw.classic .lamps{gap:0 2.6%}
+.classic .lamps svg.on{color:#1a120a;background:radial-gradient(circle at 38% 28%,#fff8 0,#fff0 26%),radial-gradient(circle at 50% 45%,var(--c),color-mix(in srgb,var(--c) 55%,#000) 100%);box-shadow:0 0 0 2px #8f8c84,0 0 0 3px #dedbd2,0 0 0 4px #3d3a35,inset 0 -2px 6px #0006}
+.classic .turn svg{fill:#1b1815;stroke:#8f8c84}.classic .turn.on svg{animation-name:pwturn}@keyframes pwturn{0%{fill:#62a83a;stroke:#dedbd2}50%{fill:#1b1815;stroke:#8f8c84}}`;
   document.head.append(css);
 
   // ---- rev counter made of divisions, each of one colour. The zones that matter get more room than their share of the revs, so low revs
@@ -133,10 +146,35 @@ const Panels = (() => {
     return { el: s, d, value, shown: null, to: d.min, move(v) { const at = turn(v, d); needle.setAttribute('transform', `rotate(${at.toFixed(2)} 100 100)`); for (const e of [halo, lit]) e.setAttribute('stroke-dasharray', `${((at + 135) / 270 * full).toFixed(1)} ${full + 9}`); } };
   }
 
-  function widget(it, words) {
+  // The same instrument as it was made in the sixties: chrome ring, matt black face, cream paint, a plain needle on an axle, numbers in a drum.
+  const Paint = { [Green]: '#a9b98a', [Yellow]: '#d9a43a', [Red]: '#c63f27' }, Cream = '#eee3c8';
+  function oldDial(d, label) {
+    const s = svg('svg', { viewBox: '0 0 200 200' }), id = 'old' + ++drawn, put = (t, a, text) => { const e = svg(t, a, text); s.append(e); return e; };
+    const fade = (name, kind, at, stops) => { const g = svg(kind, { id: id + name, ...at }); for (const [o, c, a] of stops) g.append(svg('stop', { offset: o, 'stop-color': c, 'stop-opacity': a == null ? 1 : a })); defs.append(g); }, defs = put('defs', {});
+    fade('chrome', 'linearGradient', { x1: .15, y1: 0, x2: .85, y2: 1 }, [[0, '#fbfaf6'], [.2, '#a9a69e'], [.36, '#f1efe8'], [.52, '#5d5a54'], [.66, '#cfccc3'], [.84, '#6a6760'], [1, '#e9e6de']]);
+    fade('lip', 'linearGradient', { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, '#3b3833'], [1, '#c9c6bd']]);
+    fade('face', 'radialGradient', { cx: .5, cy: .5, r: .55 }, [[0, '#23201c'], [.8, '#171411'], [1, '#0b0908']]);
+    fade('glass', 'linearGradient', { x1: .2, y1: 0, x2: .5, y2: 1 }, [[0, '#fff', .13], [.42, '#fff', .03], [.43, '#fff', 0], [1, '#fff', 0]]);
+    put('circle', { cx: 101, cy: 103, r: 96, fill: '#0008' }); put('circle', { cx: 100, cy: 100, r: 96, fill: `url(#${id}chrome)` }); put('circle', { cx: 100, cy: 100, r: 88.5, fill: `url(#${id}lip)` }); put('circle', { cx: 100, cy: 100, r: 86, fill: `url(#${id}face)` });
+    const arc = (a, b, r, w, colour) => { const p = spot(turn(a, d), r), q = spot(turn(b, d), r); put('path', { d: `M${p}A${r} ${r} 0 ${turn(b, d) - turn(a, d) > 180 ? 1 : 0} 1 ${q}`, fill: 'none', stroke: colour, 'stroke-width': w }); };
+    for (const [a, b, colour] of d.bands || []) if (b > a && colour !== Green) arc(a, b, 78.5, 5, Paint[colour]);
+    const line = (v, len, w) => { const p = spot(turn(v, d), 81), q = spot(turn(v, d), 81 - len); put('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: Cream, 'stroke-width': w }); };
+    const wide = !d.small && d.max < 1000;
+    for (let v = d.min; v <= d.max + 1e-6; v += d.minor) line(v, 6, 1);
+    for (let v = d.min; v <= d.max + 1e-6; v += d.step) { line(v, 11, 2.4); const [x, y] = spot(turn(v, d), d.small ? 56 : wide ? 57 : 59); put('text', { x, y, 'font-size': d.small ? 18 : wide ? 14 : 19 }, d.name(v)); }
+    put('text', { x: 100, y: d.small ? 162 : 68, 'font-size': d.small ? 13 : 10.5, 'letter-spacing': .6 }, label); if (d.top) put('text', { x: 100, y: 79, 'font-size': 8.5 }, d.top);
+    const w = d.small ? 34 : 40, h = d.small ? 21 : 25, y = d.small ? 137 : 136;
+    put('rect', { x: 100 - w / 2, y: y - h / 2, width: w, height: h, rx: 2, fill: '#050403', stroke: '#6d6a64', 'stroke-width': 1.4 });
+    const value = put('text', { x: 100, y: y + .8, class: 'drum', 'font-size': d.small ? 16 : 20 }), shade = svg('g', { opacity: .45 }), needle = svg('g', {}), shape = 'M98.300 121 98.900 24 100 19l1.100 5 .6 97z';
+    shade.append(svg('path', { d: shape, fill: '#000' })); needle.append(svg('path', { d: shape, fill: '#e4572e' }));
+    s.append(shade, needle); put('circle', { cx: 100, cy: 100, r: d.small ? 11 : 9, fill: '#0d0b0a', stroke: '#4a463f', 'stroke-width': 1 }); put('circle', { cx: 98, cy: 97.5, r: 3, fill: '#fff', opacity: .12 }); put('circle', { cx: 100, cy: 100, r: 86, fill: `url(#${id}glass)` });
+    return { el: s, d, value, shown: null, to: d.min, move(v) { const at = turn(v, d).toFixed(2); needle.setAttribute('transform', `rotate(${at} 100 100)`); shade.setAttribute('transform', `translate(1.5 2.500) rotate(${at} 100 100)`); } };
+  }
+
+  function widget(it, words, old) {
     const k = Kinds[it.t], cell = make('cell ' + it.s), label = words[it.t], number = document.createElement('b'), under = document.createElement('span');
     under.textContent = label; cell.style.setProperty('--n', k.n || 1);
-    const say = l => { const v = k.v(l); if (v == null) { if (it.t !== 'time') { write(number, '–'); number.style.color = ''; } else if (!number.textContent) write(number, clock(0)); return null; } if (it.t !== 'time') write(number, k.text(v, l)); number.style.color = k.tone ? k.tone(v, l) : ''; return v; };
+    const say = l => { const v = k.v(l); if (v == null) { if (it.t !== 'time') { write(number, '–'); number.style.color = ''; } else if (!number.textContent) write(number, clock(0)); return null; } if (it.t !== 'time') write(number, k.text(v, l)); const c = k.tone ? k.tone(v, l) : ''; number.style.color = old && Paint[c] || c; return v; };
     if (it.s === 'lamps') {
       const all = Lamps.map(([, , d]) => { const s = svg('svg', { viewBox: '0 0 24 24' }); s.append(svg('path', { d })); return s; });
       cell.append(...all);
@@ -146,13 +184,13 @@ const Panels = (() => {
     if (it.s === 'bar' && it.t === 'rpm') { const r = RevBar(); cell.className = 'cell revcell'; cell.append(r.el); return { cell, live: l => r.update(l) }; }
     if (it.s === 'bar') {
       const fill = document.createElement('i'); cell.append(number, make('line', fill), under);
-      return { cell, live(l) { const v = say(l), d = k.scale(l); if (v == null) return; const band = (d.bands || []).find(b => v >= b[0] && v <= b[1]); fill.style.transform = `scaleX(${limitTo((v - d.min) / (d.max - d.min), 0, 1).toFixed(3)})`; fill.style.background = band ? band[2] : d.colour || Low; } };
+      return { cell, live(l) { const v = say(l), d = k.scale(l); if (v == null) return; const band = (d.bands || []).find(b => v >= b[0] && v <= b[1]); fill.style.transform = `scaleX(${limitTo((v - d.min) / (d.max - d.min), 0, 1).toFixed(3)})`; const c = band ? band[2] : d.colour || Low; fill.style.background = old ? Paint[c] || Cream : c; } };
     }
     if (it.s === 'dial') {
       let now = null, key = '';
       return { cell, live(l) {
         const d = k.scale(l), id = JSON.stringify([d.max, d.bands]), v = k.v(l);
-        if (id !== key) { key = id; const old = now && now.shown; now = dial(d, label, !!k.middle); now.shown = old; cell.replaceChildren(now.el); }
+        if (id !== key) { key = id; const before = now && now.shown; now = old ? oldDial(d, label) : dial(d, label, !!k.middle); now.shown = before; cell.replaceChildren(now.el); }
         now.to = v; write(now.value, k.middle ? k.middle(l) : k.text(v, l));
       }, frame(ms) {
         if (!now) return;
@@ -174,7 +212,8 @@ const Panels = (() => {
     (function frame() { if (!going) return; const now = performance.now(); for (const p of parts) if (p.frame) p.frame(now - before); before = now; requestAnimationFrame(frame); })();
     const live = l => { last = l; if (l.car && l.state) for (const p of parts) p.live(l); };
     return { el, live, show(panel, lang) {
-      parts = panel.items.filter(i => Kinds[i.t] && Kinds[i.t].styles.includes(i.s)).map(i => widget(i, Words[lang] || Words.en));
+      const old = panel.look === 'classic'; el.className = old ? 'pw classic' : 'pw';
+      parts = panel.items.filter(i => Kinds[i.t] && Kinds[i.t].styles.includes(i.s)).map(i => widget(i, Words[lang] || Words.en, old));
       el.replaceChildren(...panel.items.filter(i => Kinds[i.t] && Kinds[i.t].styles.includes(i.s)).map((i, n) => { const box = make('', parts[n].cell); box.style.cssText = `left:${i.x / GRID * 100}%;top:${i.y / GRID * 100}%;width:${i.w / GRID * 100}%;height:${i.h / GRID * 100}%`; return box; }));
       if (last) live(last);
     }, destroy() { going = false; } };
@@ -187,6 +226,8 @@ const Panels = (() => {
     race: { wide: grid(3, ['speed', 'gear', 'delta', 'time', 'sector', 'lap']), tall: grid(2, ['speed', 'gear', 'delta', 'time', 'sector', 'lap'], 3) },
     dials: { wide: items([['rpm', 'dial', 0, 0, 8, 19], ['speed', 'dial', 16, 0, 8, 19], ['turnLeft', 'turn', 8, 1, 2, 4], ['delta', 'num', 10, 1, 4, 4], ['turnRight', 'turn', 14, 1, 2, 4], ['fuel', 'dial', 8, 5, 4, 9], ['water', 'dial', 12, 5, 4, 9], ['time', 'num', 8, 14, 8, 5], ['lamps', 'lamps', 3, 19, 18, 5]]),
       tall: items([['turnLeft', 'turn', 0, 0, 4, 2], ['turnRight', 'turn', 20, 0, 4, 2], ['rpm', 'dial', 4, 0, 16, 9], ['speed', 'dial', 0, 9, 12, 6], ['delta', 'num', 12, 9, 12, 3], ['time', 'num', 12, 12, 12, 3], ['fuel', 'dial', 0, 15, 8, 5], ['water', 'dial', 8, 15, 8, 5], ['oil', 'dial', 16, 15, 8, 5], ['lamps', 'lamps', 0, 20, 24, 4]]) },
+    classic: { look: 'classic', wide: items([['speed', 'dial', 0, 0, 8, 19], ['rpm', 'dial', 8, 0, 8, 19], ['fuel', 'dial', 16, 0, 4, 9], ['water', 'dial', 20, 0, 4, 9], ['oil', 'dial', 16, 9, 4, 9], ['brakes', 'dial', 20, 9, 4, 9], ['turnLeft', 'turn', 0, 19, 2, 5], ['lamps', 'lamps', 2, 19, 11, 5], ['turnRight', 'turn', 13, 19, 2, 5], ['time', 'num', 15, 19, 5, 5], ['delta', 'num', 20, 19, 4, 5]]),
+      tall: items([['turnLeft', 'turn', 0, 0, 4, 2], ['turnRight', 'turn', 20, 0, 4, 2], ['rpm', 'dial', 4, 0, 16, 8], ['speed', 'dial', 0, 8, 12, 6], ['fuel', 'dial', 12, 8, 6, 3], ['water', 'dial', 18, 8, 6, 3], ['oil', 'dial', 12, 11, 6, 3], ['brakes', 'dial', 18, 11, 6, 3], ['time', 'num', 0, 15, 12, 3], ['delta', 'num', 12, 15, 12, 3], ['lamps', 'lamps', 0, 19, 24, 4]]) },
     revs: { wide: grid(2, ['gear', 'speed'], 6), tall: grid(1, ['gear', 'speed'], 3) },
     times: { wide: grid(2, ['delta', 'time', 'sector', 'left']), tall: grid(1, ['delta', 'time', 'sector', 'left'], 3) },
     car: { wide: grid(3, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed']), tall: grid(2, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed'], 3) }

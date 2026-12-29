@@ -75,6 +75,7 @@ private:
     void startScreens();                                                // throws when the port is busy
     Json screens() const;
     Json panels() const;                                                // templates made in the editor
+    Json driverPanels() const;                                          // for the engineer: panels and devices, without the key of the phones
     void showLayout(const std::string& device);                         // empty = all devices
     void toScreens(const std::string& event, const Json& data);
     std::unique_ptr<Screens> screens_;

@@ -49,7 +49,7 @@ function qrPicture(text) {
   return c;
 }
 
-const ScreenLayouts = [['race', 'Гонка'], ['dials', 'Стрелочные приборы'], ['revs', 'Обороты и передача'], ['times', 'Время'], ['car', 'Состояние машины']];
+const ScreenLayouts = [['race', 'Гонка'], ['dials', 'Стрелочные приборы'], ['classic', 'Классика'], ['revs', 'Обороты и передача'], ['times', 'Время'], ['car', 'Состояние машины']];
 let screenAddress = '';
 function screensBlock() {
   const s = S.screens || { on: false, addresses: [], devices: [] }, save = p => act(async () => { S.screens = await rpc('screens.set', p); S.view.refresh(); });
