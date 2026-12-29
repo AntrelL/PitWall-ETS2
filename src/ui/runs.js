@@ -13,7 +13,7 @@ function Progress() {
     list = list.slice().sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
     el.classList.toggle('hidden', list.length < 2);
     if (list.length < 2) return;
-    title.textContent = 'Прогресс: ' + list[0].trackName + (list[0].circuit ? ', ' + plural(list[0].plannedLaps, 'круг', 'круга', 'кругов') : '');
+    setText(title, 'Прогресс: ' + list[0].trackName + (list[0].circuit ? ', ' + plural(list[0].plannedLaps, 'круг', 'круга', 'кругов') : ''));
     draw();
   }
   function draw() {
@@ -32,7 +32,7 @@ function Progress() {
     const record = Math.min(...list.filter(r => r.valid).map(r => r.total));
     for (const [x, y, r] of points) { g.beginPath(); g.arc(x, y, r === over ? 7 : 5, 0, 7); g.fillStyle = r.valid ? (r.total === record ? TIMING.purple : '#eef1f4') : '#171c22'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = r.valid ? '#171c22' : '#77828f'; g.stroke(); }
     g.fillStyle = '#77828f'; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillText(fmtDate(list[0].startedAt), L, hh - 6); g.textAlign = 'right'; g.fillText(fmtDate(list[list.length - 1].startedAt), w - R, hh - 6);
-    note.textContent = over ? `${fmtTime(over.total)}  ${fmtDate(over.startedAt)}${over.valid ? '' : ', не в зачёт'}` : 'Линия показывает рекорд, точка открывает реплей';
+    setText(note, over ? `${fmtTime(over.total)}  ${fmtDate(over.startedAt)}${over.valid ? '' : ', не в зачёт'}` : 'Линия показывает рекорд, точка открывает реплей');
   }
   const hit = e => { const p = points.map(p => [Math.hypot(p[0] - e.offsetX, p[1] - e.offsetY), p[2]]).sort((a, b) => a[0] - b[0])[0]; return p && p[0] < 16 ? p[1] : null; };
   canvas.addEventListener('pointermove', e => { const o = hit(e); if (o !== over) { over = o; canvas.style.cursor = o ? 'pointer' : ''; draw(); } });
@@ -66,7 +66,7 @@ function RunsView() {
   });
   const exportCsv = act(async () => {
     const cell = v => '"' + String(v).replace(/"/g, '""').replace(/^([=+@-])/, "'$1") + '"';
-    const text = '\ufeff' + [columns.map(c => cell(c[1])).join(';'), ...rows().map(r => columns.map(c => cell(c[2](r))).join(';'))].join('\r\n');
+    const text = '\ufeff' + [columns.map(c => cell(L(c[1]))).join(';'), ...rows().map(r => columns.map(c => cell(L(c[2](r)))).join(';'))].join('\r\n');
     if (await rpc('file.save', { name: 'pitwall-runs.csv', text })) toast('Таблица сохранена');
   });
   function renderHead() {
@@ -87,7 +87,7 @@ function RunsView() {
     if (!list.length) { fill(body, h('div.empty', {}, 'Под фильтр ничего не подошло.', h('button', { onclick: () => { Object.assign(st, { track: '', text: '', validOnly: false }); render(); } }, 'Сбросить фильтр'))); return; }
     const all = list.every(r => st.picked.has(r.id));
     fill(body, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, h('input', { type: 'checkbox', checked: all, 'aria-label': 'Выбрать все', onchange: () => { list.forEach(r => all ? st.picked.delete(r.id) : st.picked.add(r.id)); render(); } })),
-      columns.map(([k, n, , num]) => h('th' + (num ? '.num' : ''), { 'aria-sort': st.sort === k ? (st.desc ? 'descending' : 'ascending') : null }, h('button', { onclick: () => { if (st.sort === k) st.desc = !st.desc; else { st.sort = k; st.desc = k === 'startedAt' || k === 'topSpeed'; } renderBody(); } }, n + (st.sort === k ? (st.desc ? ' ↓' : ' ↑') : '')))))),
+      columns.map(([k, n, , num]) => h('th' + (num ? '.num' : ''), { 'aria-sort': st.sort === k ? (st.desc ? 'descending' : 'ascending') : null }, h('button', { onclick: () => { if (st.sort === k) st.desc = !st.desc; else { st.sort = k; st.desc = k === 'startedAt' || k === 'topSpeed'; } renderBody(); } }, L(n) + (st.sort === k ? (st.desc ? ' ↓' : ' ↑') : '')))))),
       h('tbody', {}, list.map(r => h('tr.click', { class: st.picked.has(r.id) ? 'sel' : '', onclick: () => openReplay(r.id) },
         h('td', { onclick: e => e.stopPropagation() }, h('input', { type: 'checkbox', checked: st.picked.has(r.id), 'aria-label': 'Выбрать заезд', onchange: e => { e.target.checked ? st.picked.add(r.id) : st.picked.delete(r.id); render(); } })),
         columns.map(([k, , f, num]) => { const v = f(r); return h('td' + (num ? '.num' : '') + '.ell', { class: k === 'gap' && v === 'рекорд' ? 'purple' : k === 'valid' && !r.valid ? 'yellow' : k === 'total' && !r.finished ? 'dim' : '', title: k === 'valid' ? r.notes.join('; ') : null }, v); }))))));
@@ -107,7 +107,7 @@ function ReplayView({ id, other }) {
   const map = new MapView({
     draw(m) {
       if (!run) return;
-      m.line(run.path, '#36414d', 6);
+      m.track(run.path);
       if (ref) m.line(ref.pts, 'rgba(255,207,64,.45)', 2);
       m.speedTrace(run.trace, run.trace.t.length);
       run.gates.forEach((g, i) => m.gate(g, { start: i === 0 && run.standingStart, label: gateLabel(g, i, run.circuit, run.gates.length) }));
@@ -138,14 +138,14 @@ function ReplayView({ id, other }) {
   const slider = h('input', { type: 'range', min: 0, step: 'any', value: 0, 'aria-label': 'Время', oninput: () => seek(+slider.value) });
   const now = h('span.num', { style: 'width:92px;font-size:17px' }), info = h('span.num.dim', { style: 'min-width:330px;white-space:pre' });
   const playBtn = h('button.primary', { style: 'width:112px', onclick: () => setPlaying(!playing) }, 'Играть');
-  function setPlaying(v) { if (!run) return; playing = v; playBtn.textContent = v ? 'Пауза' : 'Играть'; if (v) { if (time >= run.end) time = 0; lastFrame = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } }
+  function setPlaying(v) { if (!run) return; playing = v; setText(playBtn, v ? 'Пауза' : 'Играть'); if (v) { if (time >= run.end) time = 0; lastFrame = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } }
   function frame(t) { if (!playing) return; time += (t - lastFrame) / 1000 * speed; lastFrame = t; if (time >= run.end) { time = run.end; setPlaying(false); } show(); if (playing) raf = requestAnimationFrame(frame); }
   function seek(t) { time = clamp(t, 0, run.end); show(); }
   function show() {
     const s = sample(run, time);
     slider.value = time; now.textContent = fmtTime(time);
     const d = ref && ref.delta[s.i];
-    info.textContent = `${Math.round(Math.abs(kmh(s.v)))} км/ч   передача ${s.gear < 0 ? 'R' : s.gear || 'N'}   ${Math.round(s.rpm)} об/мин` + (d != null ? `   ${fmtGap(d, 2)} с` : '');
+    setText(info, `${Math.round(Math.abs(kmh(s.v)))} км/ч   передача ${s.gear < 0 ? 'R' : s.gear || 'N'}   ${Math.round(s.rpm)} об/мин` + (d != null ? `   ${fmtGap(d, 2)} с` : ''));
     map.dirty = true; drawChart();
   }
   function drawChart() {

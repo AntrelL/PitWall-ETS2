@@ -10,12 +10,12 @@ function h(tag, props, ...children) {
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else if (k === 'class') e.className += ' ' + v;
     else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'selected') e[k] = v;
-    else e.setAttribute(k, v === true ? '' : v);
+    else e.setAttribute(k, v === true ? '' : k === 'title' || k === 'placeholder' || k === 'aria-label' ? L(String(v)) : v);
   }
-  for (const c of children.flat(9)) if (c != null && c !== false) e.append(c);
+  for (const c of children.flat(9)) if (c != null && c !== false) e.append(typeof c === 'string' ? L(c) : c);
   return e;
 }
-const fill = (e, ...c) => { e.replaceChildren(...c.flat(9).filter(x => x != null && x !== false)); return e; };
+const fill = (e, ...c) => { e.replaceChildren(...c.flat(9).filter(x => x != null && x !== false).map(x => typeof x === 'string' ? L(x) : x)); return e; };
 
 const pending = new Map();
 let rpcId = 0;
@@ -73,11 +73,11 @@ function fmtGap(s, d = 3) {
   const v = Math.abs(s).toFixed(d);
   return (+v === 0 ? '' : s < 0 ? '−' : '+') + v;
 }
-const fmtDate = iso => { const m = /(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(iso || ''); return m ? `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}` : '—'; };
+const fmtDate = iso => { const m = /(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(iso || ''); return m ? (Lang.en ? `${m[1]}-${m[2]}-${m[3]}` : `${m[3]}.${m[2]}.${m[1]}`) + ` ${m[4]}:${m[5]}` : '—'; };
 const kmh = v => v * 3.6;
 const fmtDist = m => m >= 1000 ? (m / 1000).toFixed(2) + ' км' : Math.round(m) + ' м';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const plural = (n, a, b, c) => { const d = n % 10, e = n % 100; return n + ' ' + (d === 1 && e !== 11 ? a : d >= 2 && d <= 4 && (e < 12 || e > 14) ? b : c); };
+const plural = (n, a, b, c) => { if (Lang.en) return n + ' ' + L(n === 1 ? a : c); const d = n % 10, e = n % 100; return n + ' ' + (d === 1 && e !== 11 ? a : d >= 2 && d <= 4 && (e < 12 || e > 14) ? b : c); };
 
 // ---- geometry: same conventions as src/core/geometry.h ---------------------------
 const dirOf = h => [-Math.sin(2 * Math.PI * h), -Math.cos(2 * Math.PI * h)];

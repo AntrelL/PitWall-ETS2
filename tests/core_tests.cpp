@@ -1,7 +1,9 @@
 #include <cstdio>
 #include <cstring>
 #include "demo.h"
+#include "garage.h"
 #include "saves.h"
+#include "sii.h"
 #include "store.h"
 
 using namespace pitwall;
@@ -223,10 +225,107 @@ static void saves(const fs::path& dir) {
     CHECK(cfg == "uset g_console \"1\"\r\nuset r_x \"1\"\r\nuset g_save_format \"2\"\r\n");
 }
 
-int main() {
+// ---- mods ----
+static void archives(const fs::path& dir) {
+    CHECK(cityHash64("") == 0x9ae16a3b2f90404fULL);
+    // Fixed deflate block, "hello hello hello hello\n"; and a damaged copy.
+    const std::string z("\x78\x9c\xcb\x48\xcd\xc9\xc9\x57\xc8\x40\x27\xb9\x00\x70\xbe\x08\xbb", 17);
+    CHECK(inflateZlib(z, 100) == "hello hello hello hello\n");
+    CHECK(!inflateZlib(z, 10));                                      // over the limit
+    for (size_t i = 0; i < z.size(); ++i) { std::string bad = z; bad[i] = char(bad[i] ^ 0x15); CHECK(!inflateZlib(bad, 100)); CHECK(!inflateZlib(z.substr(0, i), 100)); }
+    const std::string zip = makeZip({{"def/a/one.sii", "1"}, {"def/two.sii", ""}, {"top.txt", "text"}});
+    fs::create_directories(dir);
+    CHECK(writeFileAtomic(dir / "t.scs", zip));
+    const auto a = Archive::open(dir / "t.scs"); CHECK(a != nullptr); if (!a) return;
+    CHECK(a->read("def/a/one.sii") == "1" && a->read("def/two.sii") == "" && !a->read("nothing"));
+    CHECK(a->list("").size() == 2 && a->list("def").size() == 2 && a->list("def/a").size() == 1);
+    // Cut or damaged packages must never crash.
+    for (size_t n = 0; n < zip.size(); n += 7) {
+        writeFileAtomic(dir / "cut.scs", zip.substr(0, n)); if (const auto c = Archive::open(dir / "cut.scs")) c->read("top.txt");
+        std::string bad = zip; bad[n] = char(~bad[n]); writeFileAtomic(dir / "bad.scs", bad); if (const auto c = Archive::open(dir / "bad.scs")) { c->list("def"); c->read("def/a/one.sii"); }
+    }
+}
+static void definitions() {
+    std::string t = "SiiNunit\n{\naccessory_engine_data : a.b.engine\n{\n\tname: \"The # one\" # comment torque: 5\n\ttorque: 100\tunlock: 0\n\t/* torque: 7 */\n\ttorque_curve[]: (300, 0.5)\n\ttorque_curve[]: (900, 1) # last\n\ttorque: 200\n}\n}\n";
+    auto a = sii::parse(t);
+    CHECK(sii::value(a, "name") == "The # one" && sii::value(a, "torque") == "200" && sii::value(a, "unlock") == "0");
+    CHECK(sii::values(a, "torque_curve").size() == 2);
+    sii::set(t, "torque", {"350.0"}, false); sii::set(t, "torque_curve", {"(1, 1)", "(2, 2)", "(3, 3)"}, true); sii::set(t, "rpm_limit", {"9000.0"}, false);
+    a = sii::parse(t);
+    CHECK(sii::value(a, "torque") == "350.0" && sii::value(a, "rpm_limit") == "9000.0" && sii::value(a, "unlock") == "0");
+    CHECK(sii::values(a, "torque_curve") == (std::vector<std::string>{"(1, 1)", "(2, 2)", "(3, 3)"}));
+    CHECK(t.find("# comment torque: 5") != std::string::npos && t.find("/* torque: 7 */") != std::string::npos);
+    int n = 0; for (const auto& x : a) n += x.name == "torque"; CHECK(n == 1);
+}
+static void garage(const fs::path& dir) {
+    const auto unit = [](const char* type, const char* body) { return std::string("SiiNunit\n{\n") + type + " : x.y.z\n{\n" + body + "\n}\n}\n"; };
+    const std::string root = "def/vehicle/truck/gt/";
+    const auto manifest = [&](const char* n) { return unit("mod_package", (std::string("display_name: \"") + n + "\"").c_str()); };
+    fs::create_directories(dir);
+    writeFileAtomic(dir / "car.scs", makeZip({{"manifest.sii", manifest("[orange]Fast[normal] GT")}, {root + "data.sii", "3nK\x01 encoded"}, {root + "engine/v8.sii", "3nK\x01 encoded"},
+        {root + "transmission/six.sii", unit("t", "@include \"ratios.sui\"\ndifferential_ratio: 3.5")}, {root + "transmission/ratios.sui", "ratios_forward[0]: 3.0\nratios_forward[1]: 2\n"},
+        {root + "chassis/a.sii", unit("c", "powered_axle[0]: true\npowered_axle[1]: false\nkerb_weight[0]: 800\nkerb_weight[1]: 700.5")}}));
+    writeFileAtomic(dir / "car_def.scs", makeZip({{"manifest.sii", manifest("GT Def")}, {root + "engine/v8.sii", unit("e", "name: \"V8\"\ntorque: 600\nrpm_limit: 7000\ntorque_curve[]: (1000, 0.5)\ntorque_curve[]: (7000, 1)")}}));
+    writeFileAtomic(dir / "helper.scs", makeZip({{"manifest.sii", manifest("Sound fix")}, {"def/vehicle/truck/other/engine/x.sii", unit("e", "torque: 1")}}));
+    writeFileAtomic(dir / "physics.zip", makeZip({{"def/vehicle/physics2.sii", unit("physics_data", "brake_balance: 1.1")}}));
+    writeFileAtomic(dir / "broken.scs", "not a package");
+    Garage g; g.scan({dir, dir / "missing"}, {});
+    CHECK(g.cars().size() == 1 && g.cars().count("gt") && g.unreadable().size() == 1); if (!g.cars().count("gt")) return;
+    const Car& c = g.cars().at("gt");
+    CHECK(c.name == "Fast GT" && c.package == "car.scs" && c.engines.size() == 1 && c.engines[0].readable && c.engines[0].source == "car_def.scs" && c.engines[0].name == "V8");
+    CHECK(c.transmissions[0].values["ratios_forward"] == Json({3.0, 2.0}) && c.chassis[0].values["powered_axle"] == Json({true, false}));
+    CHECK(g.physics() && g.physics()->values["brake_balance"] == 1.1);
+
+    const Json setup{{"engine/v8.sii", {{"torque", 750}, {"rpm_limit", 8000}}}, {"transmission/six.sii", {{"ratios_forward", {3.2, 2.1, 1.4}}, {"differential_ratio", 4.1}}}, {"chassis/a.sii", {{"powered_axle", {false, true}}}}};
+    Garage::validate(setup);
+    const auto refuse = [](const Json& s) { try { Garage::validate(s); } catch (const std::exception&) { return true; } return false; };
+    CHECK(refuse({{"engine/v8.sii", {{"torque", -5}}}}) && refuse({{"engine/v8.sii", {{"torque", "9\n}"}}}}) && refuse({{"engine/v8.sii", {{"sounds", 1}}}}));
+    CHECK(refuse({{"transmission/six.sii", {{"ratios_forward", {2, 3}}}}}) && refuse({{"chassis/a.sii", {{"powered_axle", {false, false}}}}}));
+    const std::string mod = g.build({{"gt", setup}, {"gone", setup}}, {{"brake_balance", 1.3}});
+    CHECK(mod == g.build({{"gt", setup}}, {{"brake_balance", 1.3}}));
+    CHECK(g.build({{"gt", Json::object()}}, Json()).empty());
+
+    // The written package read back like any other mod gives exactly the setup.
+    fs::create_directories(dir / "out"); writeFileAtomic(dir / "out" / "copy.scs", mod);
+    const auto a = Archive::open(dir / "out" / "copy.scs"); CHECK(a != nullptr); if (!a) return;
+    const auto t = sii::parse(a->read(root + "transmission/six.sii").value_or(""));
+    CHECK(sii::values(t, "ratios_forward") == (std::vector<std::string>{"3.2", "2.1", "1.4"}) && sii::value(t, "differential_ratio") == "4.1");
+    const auto e = sii::parse(a->read(root + "engine/v8.sii").value_or(""));
+    CHECK(sii::value(e, "torque") == "750.0" && sii::values(e, "torque_curve").size() == 2 && a->read("def/vehicle/physics2.sii").value_or("").find("1.3") != std::string::npos);
+
+    CHECK(carId("vehicle.gt") == "gt" && carId("gt") == "gt");
+    CHECK(g.compare({"gt", 8000, 4.1, {3.2, 2.1, 1.4}}, setup)["state"] == "setup");
+    CHECK(g.compare({"gt", 7000, 3.5, {3, 2}}, setup)["state"] == "factory");
+    CHECK(g.compare({"gt", 7000, 5, {3, 2}}, setup)["state"] == "other");
+    CHECK(g.compare({"gt", 7000, 3.5, {3, 2}}, Json::object())["state"] == "unknown" && g.compare({"zzz", 1, 1, {}}, setup)["state"] == "unknown");
+    CHECK(g.compare({"gt", 7000, 3.5, {3, 2}}, Json::object())["transmission"] == "six.sii");
+}
+// Hard acceleration at an uneven frame rate, 15 to 60 fps: the time is still right to a fraction of a millisecond.
+static void accuracy() {
+    Rig r(sprint(false));
+    unsigned seed = 1; double t = 0;
+    const auto z = [](double t) { return 100 - 5 * t - 4 * t * t; };                    // 8 m/s2
+    while (r.runs.empty() && t < 30) { seed = seed * 1103515245 + 12345; t += 1 / (15 + double(seed >> 16 & 1023) / 1023 * 45); r.s.t = t; r.s.z = z(t); r.s.speed = float(5 + 8 * t); r.e.feed(r.s); }
+    CHECK(r.runs.size() == 1); if (r.runs.empty()) return;
+    const auto at = [](double d) { return (-5 + std::sqrt(25 + 16 * d)) / 8; };
+    NEAR(r.runs[0].total, at(350) - at(100), 5e-4); NEAR(r.runs[0].passes[0].t, at(200) - at(100), 5e-4);
+}
+static int showGarage(const char* folder) {
+    Garage g; g.scan({folder}, {});
+    for (const auto& [id, c] : g.cars()) {
+        std::printf("%s | %s | %s | icon %zu\n", id.c_str(), c.name.c_str(), c.package.c_str(), c.icon.size());
+        for (const auto* list : {&c.engines, &c.transmissions, &c.chassis}) for (const Part& p : *list) std::printf("  %s (%s) from %s: %s\n", p.file.c_str(), p.name.c_str(), p.source.c_str(), p.readable ? p.values.dump().substr(0, 400).c_str() : "encoded");
+    }
+    if (g.physics()) std::printf("physics from %s: %s\n", g.physics()->source.c_str(), g.physics()->values.dump().c_str());
+    for (const auto& u : g.unreadable()) std::printf("unreadable: %s\n", u.c_str());
+    return 0;
+}
+int main(int argc, char** argv) {
+    if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
+    archives(dir / "c"); definitions(); garage(dir / "d"); accuracy();
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

@@ -10,6 +10,7 @@ class Hud {
 public:
     ~Hud();
     void setEnabled(bool on);
+    void setEnglish(bool on) { english_ = on; }
     bool enabled() const { return enabled_; }
     // Writes the next rendered frame to a PNG; works without showing the window (self-test).
     void saveNextFrame(std::wstring file) { startGraphics(); dump_ = std::move(file); }
@@ -29,5 +30,6 @@ private:
     std::optional<Vec2> target_;
     std::string targetName_;
     std::wstring message_, dump_;
+    bool english_ = false;
 };
 }

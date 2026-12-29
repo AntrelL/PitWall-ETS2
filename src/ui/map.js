@@ -1,16 +1,48 @@
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// ---- smooth lines ----
+// Routes and roads are chains of points. They are drawn as curves that pass exactly through every point, so nothing
+// moves away from the measured place; a real corner (a turn sharper than ~50 degrees at one point) stays a corner.
+function bend(a, b, c) {                                 // direction of the curve in b, null in a corner
+  const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], u = Math.hypot(ux, uy), v = Math.hypot(vx, vy);
+  if (!u || !v || (ux * vx + uy * vy) / (u * v) < .64) return null;
+  // The shorter neighbour weighs more: it knows the direction better.
+  const x = ux / u * v + vx / v * u, y = uy / u * v + vy / v * u, n = Math.hypot(x, y);
+  return [x / n, y / n];
+}
+function curveTo(path, a, b, da, db) {
+  const k = Math.hypot(b[0] - a[0], b[1] - a[1]) / 3;
+  if (!da && !db) path.lineTo(b[0], b[1]);
+  else path.bezierCurveTo(a[0] + (da ? da[0] * k : (b[0] - a[0]) / 3), a[1] + (da ? da[1] * k : (b[1] - a[1]) / 3), b[0] - (db ? db[0] * k : (b[0] - a[0]) / 3), b[1] - (db ? db[1] * k : (b[1] - a[1]) / 3), b[0], b[1]);
+}
+function curve(p, path = new Path2D()) {
+  const n = p.length, closed = n > 3 && p[0][0] === p[n - 1][0] && p[0][1] === p[n - 1][1];
+  if (n < 2) return path;
+  const seam = closed ? bend(p[n - 2], p[0], p[1]) : null;
+  path.moveTo(p[0][0], p[0][1]);
+  for (let i = 1, before = seam; i < n; i++) { const after = i < n - 1 ? bend(p[i - 1], p[i], p[i + 1]) : seam; curveTo(path, p[i - 1], p[i], before, after); before = after; }
+  if (closed) path.closePath();
+  return path;
+}
+
 // ---- map canvas: world x to the right, world z down, so north is up ---------------
 class Roads {
-  constructor(points) { this.path = new Path2D(); this.last = null; this.count = 0; this.box = null; this.pts = []; this.add(points); }
+  constructor(points) { this.path = new Path2D(); this.line = []; this.dir = null; this.last = null; this.count = 0; this.box = null; this.pts = []; this.add(points); }
   add(points) {
     for (const [x, z, start] of points) {
-      if (start || !this.last) this.path.moveTo(x, z); else this.path.lineTo(x, z);
+      // The newest piece waits for the next point, which gives its final direction; tail() draws it meanwhile.
+      if (start || !this.last) { this.tail(this.path); this.line = [[x, z]]; this.dir = null; this.path.moveTo(x, z); }
+      else {
+        const l = this.line;
+        if (l.length === 2) { const d = bend(l[0], l[1], [x, z]); curveTo(this.path, l[0], l[1], this.dir, d); this.dir = d; l.shift(); }
+        l.push([x, z]);
+      }
       this.pts.push([x, z, start]);
       this.last = [x, z]; this.count++;
       const b = this.box ||= [x, z, x, z];
       b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z);
     }
   }
+  tail(path) { const l = this.line; if (l.length === 2) { path.moveTo(l[0][0], l[0][1]); curveTo(path, l[0], l[1], this.dir, null); } }
   // Closest road segment within r metres, used to align new gates.
   near(x, z, r) {
     let best = null;
@@ -28,7 +60,7 @@ class Roads {
 const landPath = (() => { let p = null; return () => {
   if (p) return p;
   p = new Path2D();
-  for (const ring of LAND) { let x = 0, z = 0; for (let i = 0; i < ring.length; i += 2) { x += ring[i]; z += ring[i + 1]; i ? p.lineTo(x * 10, z * 10) : p.moveTo(x * 10, z * 10); } p.closePath(); }
+  for (const ring of LAND) { const pts = []; let x = 0, z = 0; for (let i = 0; i < ring.length; i += 2) { x += ring[i]; z += ring[i + 1]; pts.push([x * 10, z * 10]); } pts.push([...pts[0]]); curve(pts, p); }
   return p;
 }; })();
 const countryLabels = Object.entries(COUNTRY_NAMES).filter(([k]) => k !== 'russia').map(([k, name]) => { const c = CITIES.filter(q => q[1] === k); return { name, n: c.length, x: c.reduce((s, q) => s + q[2], 0) / c.length, z: c.reduce((s, q) => s + q[3], 0) / c.length }; }).sort((a, b) => b.n - a.n);
@@ -137,25 +169,33 @@ class MapView {
     this.scale = clamp(Math.min((w - 110) / Math.max(b[2] - b[0], 60), (hh - 130) / Math.max(b[3] - b[1], 60)), .003, 6);
   }
   render() {
-    const dpr = devicePixelRatio, w = this.w = this.el.clientWidth, hh = this.h = this.el.clientHeight, c = this.canvas;
+    // Twice as many pixels as the screen has: slanted lines come out even instead of stepped.
+    const dpr = devicePixelRatio < 2 ? devicePixelRatio * 2 : devicePixelRatio, w = this.w = this.el.clientWidth, hh = this.h = this.el.clientHeight, c = this.canvas;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hh * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(hh * dpr); }
     const g = this.g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, hh);
     this.backdrop(g, w, hh);
     this.grid(g, w, hh);
-    if (S.roads && MapLayers.roads) this.world(() => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = this.scale < .05 ? '#6b7a8a' : '#303b47'; g.lineWidth = Math.max(9, (this.scale < .05 ? 1.6 : 3) / this.scale); g.stroke(S.roads.path); });
+    if (S.roads && MapLayers.roads) this.world(() => {
+      const far = this.scale < .05, wide = Math.max(9, (far ? 2 : 4) / this.scale), tail = new Path2D(), paint = (color, width) => { g.strokeStyle = color; g.lineWidth = width; g.stroke(S.roads.path); g.stroke(tail); };
+      S.roads.tail(tail); g.lineCap = g.lineJoin = 'round';
+      if (far) paint('#7d8d9e', wide); else { paint('#3d4955', wide + 3 / this.scale); paint('#222b35', wide); }
+    });
     this.names(g, w, hh);
     this.draw(this);
   }
   backdrop(g, w, hh) {
-    g.fillStyle = '#131920'; g.fillRect(0, 0, w, hh);
+    g.fillStyle = '#141b22'; g.fillRect(0, 0, w, hh);
     if (!MapLayers.land || this.scale > .12) return;
     // Coasts are only a few hundred metres exact: fade them out before that shows.
     const k = clamp((.12 - this.scale) / .08, 0, 1);
-    g.fillStyle = `rgba(9,13,18,${k})`; g.fillRect(0, 0, w, hh);
+    g.fillStyle = `rgba(8,13,20,${k})`; g.fillRect(0, 0, w, hh);
     this.world(() => {
-      g.globalAlpha = k; g.fillStyle = '#161d25'; g.fill(landPath()); g.strokeStyle = '#33404d'; g.lineWidth = 1 / this.scale; g.lineJoin = 'round'; g.stroke(landPath());
+      // Shallow water along the coast; the land covers the inner half of these lines.
+      g.globalAlpha = k; g.lineJoin = 'round';
+      for (const [px, a] of [[18, .05], [10, .07], [4, .12]]) { g.strokeStyle = `rgba(95,150,200,${a})`; g.lineWidth = px / this.scale; g.stroke(landPath()); }
+      g.fillStyle = '#18202a'; g.fill(landPath()); g.strokeStyle = '#3b4a59'; g.lineWidth = 1.4 / this.scale; g.stroke(landPath());
     });
   }
   // City names, the larger set first; a name that would cover another one waits for a closer zoom.
@@ -185,7 +225,7 @@ class MapView {
   world(f) { const g = this.g; g.save(); g.translate(this.w / 2, this.h / 2); g.scale(this.scale, this.scale); g.translate(-this.cx, -this.cz); f(); g.restore(); }
   grid(g, w, hh) {
     const step = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].find(s => s * this.scale > 90) || 100000;
-    g.strokeStyle = 'rgba(150,170,190,.055)'; g.lineWidth = 1; g.beginPath();
+    g.strokeStyle = 'rgba(150,170,190,.045)'; g.lineWidth = 1; g.beginPath();
     const x0 = this.cx - w / 2 / this.scale, z0 = this.cz - hh / 2 / this.scale;
     for (let x = Math.ceil(x0 / step) * step; (x - x0) * this.scale < w; x += step) { const p = Math.round((x - x0) * this.scale) + .5; g.moveTo(p, 0); g.lineTo(p, hh); }
     for (let z = Math.ceil(z0 / step) * step; (z - z0) * this.scale < hh; z += step) { const p = Math.round((z - z0) * this.scale) + .5; g.moveTo(0, p); g.lineTo(w, p); }
@@ -198,14 +238,22 @@ class MapView {
     if (!points || points.length < 2) return;
     const g = this.g;
     g.strokeStyle = color; g.lineWidth = width; g.lineCap = g.lineJoin = 'round'; g.setLineDash(dash || []);
-    g.beginPath();
-    points.forEach(([x, z], i) => { const [a, b] = this.toScreen(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); });
-    g.stroke(); g.setLineDash([]);
+    g.stroke(this.path(points)); g.setLineDash([]);
   }
-  // Racing surface: dark asphalt with light edges; parts may be tinted by sector results.
+  path(points) { return curve(points.map(p => this.toScreen(p[0], p[1]))); }
+  // The way just driven, fading out towards its beginning.
+  trail(points, rgb, width) {
+    if (points.length < 2) return;
+    const g = this.g, a = this.toScreen(...points[0]), b = this.toScreen(...points[points.length - 1]), fade = g.createLinearGradient(...a, ...b);
+    fade.addColorStop(0, `rgba(${rgb},0)`); fade.addColorStop(1, `rgba(${rgb},.9)`);
+    this.line(points, fade, width);
+  }
+  // Racing surface: a soft shadow, solid light edges, asphalt; parts may be tinted by sector results.
   track(points, tint) {
-    const wide = clamp(16 * this.scale, 5, 22);
-    this.line(points, '#5a6877', wide + 2.5); this.line(points, '#28313b', wide);
+    if (!points || points.length < 2) return;
+    const g = this.g, wide = clamp(16 * this.scale, 5, 26), edge = clamp(wide * .16, 1.5, 2.5), path = this.path(points);
+    g.lineCap = g.lineJoin = 'round';
+    for (const [color, width] of [['rgba(4,7,10,.28)', wide + edge * 2 + 10], ['rgba(4,7,10,.35)', wide + edge * 2 + 5], ['#8a98a8', wide + edge * 2], ['#2b3540', wide]]) { g.strokeStyle = color; g.lineWidth = width; g.stroke(path); }
     if (tint) for (const [part, color] of tint) this.line(part, color, Math.max(3, wide * .55));
   }
   pin(x, z, name, color = '#eef1f4', big = false) {
@@ -225,7 +273,11 @@ class MapView {
       if (b > 6) { g.beginPath(); g.moveTo(-dz * half, dx * half); g.lineTo(-dz * half - dx * b, dx * half - dz * b); g.lineTo(dz * half - dx * b, -dx * half - dz * b); g.lineTo(dz * half, -dx * half); g.stroke(); }
       g.restore();
     }
-    g.beginPath(); g.moveTo(-dz * half, dx * half); g.lineTo(dz * half, -dx * half); g.stroke();
+    if (start && half > 6 && !selected) {               // chequered line, two rows across the road
+      g.save(); g.rotate(Math.atan2(dx, -dz)); const n = Math.max(6, Math.round(half * 2 / 4)), s = half * 2 / n;
+      for (let i = 0; i < n; i++) for (const row of [0, 1]) { g.fillStyle = (i + row) % 2 ? '#0c0f12' : color; g.fillRect(-half + i * s, (row - 1) * 3.5, s + .3, 3.5); }
+      g.restore();
+    } else { g.beginPath(); g.moveTo(-dz * half, dx * half); g.lineTo(dz * half, -dx * half); g.stroke(); }
     g.fillStyle = color; g.beginPath();                 // direction tick
     g.moveTo(dx * 11, dz * 11); g.lineTo(-dz * 5 + dx * 2, dx * 5 + dz * 2); g.lineTo(dz * 5 + dx * 2, -dx * 5 + dz * 2); g.fill();
     if (label) {
@@ -240,9 +292,9 @@ class MapView {
   car(c, color, ring) {
     const g = this.g, [x, y] = this.toScreen(c.x, c.z);
     g.save(); g.translate(x, y); g.rotate(-c.h * 2 * Math.PI);
+    if (ring) { g.globalAlpha = .16; g.fillStyle = color; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill(); g.globalAlpha = 1; }
     g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath();
     g.lineWidth = 4; g.strokeStyle = '#0c0f12'; g.lineJoin = 'round'; g.stroke(); g.fillStyle = color; g.fill();
-    if (ring) { g.beginPath(); g.arc(0, 0, 19, 0, 7); g.lineWidth = 1.5; g.strokeStyle = color; g.stroke(); }
     g.restore();
   }
   // Trace coloured by speed: slow is red, fast is green.

@@ -33,13 +33,18 @@
 | `saves.apply` | `path`, `money`, `level` | профили |
 | `pit.target` | `x`, `z`, `name`, пусто — отменить | `true` |
 | `markers.save` | `markers`: `id, name, x, z` | `true` |
-| `ui.set` | `layers`, `phrases` | `true`. Поля дополняют сохранённые |
+| `ui.set` | `layers`, `phrases`, `wheels` | `true`. Поля дополняют сохранённые |
 | `update.check` / `update.install` | — | состояние / оно же, ход виден в событии `update` |
 | `window.page` | `page`, `title` | `true`. Окно сообщает, что в нём открыто |
 | `window.open` | `page` | id окна |
 | `window.arrange` | `page` для второго монитора | `true` |
 | `window.fullscreen` / `window.close` | — | `true` или `false` |
 | `window.list` | — | `windows`, `monitors` |
+| `garage.state` / `garage.scan` | — | Машины, пределы полей, папки, настройки, состояние мода. `scan` перечитывает файлы |
+| `garage.addFolder` / `garage.removeFolder` | — / `path` | то же |
+| `garage.save` | `car`, `active`, `setups` | то же. Все настройки одной машины |
+| `garage.install` | `car` | то же. Собирает `pitwall_setup.scs` |
+| `lang.set` | `lang`: `ru` или `en` | `true`, событие `lang` всем окнам |
 | `demo.set` | `on` | новое состояние |
 | `roads.clear` | — | `true` |
 | `file.save` / `file.open` | `name`, `text` / — | `true` / текст |

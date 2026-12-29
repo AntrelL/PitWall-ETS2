@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include "demo.h"
+#include "garage.h"
 #include "hud.h"
 #include "updater.h"
 #include "store.h"
@@ -27,6 +28,7 @@ public:
     void tick(double seconds);                                          // seconds since the previous tick
 
     // Positions and pages of all windows, owned by the host.
+    bool english() const { return config_.value("lang", "") == "en"; }
     Json layout() const { return config_.value("windows", Json::array()); }
     void setLayout(Json windows) { if (config_.value("windows", Json()) != windows) { config_["windows"] = std::move(windows); saveConfig(); } }
 
@@ -48,6 +50,12 @@ private:
     Json trackList() const;
     Json markers() const;
     Json updateState() const;
+    std::vector<fs::path> modFolders() const;                           // the first one belongs to the game
+    void scanGarage();
+    Json garageState() const;
+    std::string setupPackage() const;                                   // what the installed mod must contain
+    void vehicleChanged();
+    void demoLoadsMods();
     void setTarget(std::optional<Vec2> at, const std::string& name);
     void updatePlugin();                                                // after an update of the program
 
@@ -71,6 +79,11 @@ private:
     Connection connection_ = Connection::Offline;
     Snapshot snapshot_{};
     MotionSample car_{};
+    std::unique_ptr<Garage> garage_;                                    // null until somebody needs it
+    Json setups_ = Json::object();                                      // garage.json
+    Fitted fitted_;                                                     // the vehicle the game reports
+    std::string vehicleName_;
+    Json comparison_ = Json::object();
     double drift_ = 0;                                                  // degrees between the nose and the movement, positive = nose to the left
     std::string pinnedReference_;                                       // chosen by the engineer
     double demoDebt_ = 0, sincePush_ = 0, sinceFlush_ = 0;

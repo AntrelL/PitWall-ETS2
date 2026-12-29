@@ -99,6 +99,9 @@ SCSAPI_VOID onConfiguration(const scs_event_t, const void* const info, const scs
     if (std::strcmp(cfg->id, SCS_TELEMETRY_CONFIG_truck) != 0) return;
     g_now.wheelCount = 0;
     std::memset(g_now.wheels, 0, sizeof g_now.wheels);
+    g_now.gearCount = 0; g_now.differentialRatio = 0; g_now.rpmLimit = 0; g_now.fuelCapacity = 0;
+    std::memset(g_now.gearRatios, 0, sizeof g_now.gearRatios);
+    g_now.vehicleBrand[0] = g_now.vehicleName[0] = g_now.vehicleId[0] = 0;      // no attributes: no vehicle
     for (const scs_named_value_t* a = cfg->attributes; a->name; ++a) {
         const auto is = [a](const char* name, scs_value_type_t type) {
             return a->value.type == type && std::strcmp(a->name, name) == 0;
@@ -111,6 +114,11 @@ SCSAPI_VOID onConfiguration(const scs_event_t, const void* const info, const scs
         else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_rpm_limit, SCS_VALUE_TYPE_float))     g_now.rpmLimit = a->value.value_float.value;
         else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_count, SCS_VALUE_TYPE_u32))
             g_now.wheelCount = a->value.value_u32.value < kMaxWheels ? a->value.value_u32.value : kMaxWheels;
+        else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_differential_ratio, SCS_VALUE_TYPE_float)) g_now.differentialRatio = a->value.value_float.value;
+        else if (is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_forward_ratio, SCS_VALUE_TYPE_float) && a->index < kMaxGears) {
+            g_now.gearRatios[a->index] = a->value.value_float.value;
+            if (g_now.gearCount <= a->index) g_now.gearCount = a->index + 1;
+        }
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_radius, SCS_VALUE_TYPE_float))   g_now.wheels[a->index].radius = a->value.value_float.value;
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_powered, SCS_VALUE_TYPE_bool))   g_now.wheels[a->index].powered = a->value.value_bool.value;
         else if (wheel && is(SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_steerable, SCS_VALUE_TYPE_bool)) g_now.wheels[a->index].steerable = a->value.value_bool.value;

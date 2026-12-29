@@ -9,6 +9,7 @@ namespace pitwall {
 class DemoDriver {
 public:
     explicit DemoDriver(uint32_t seed = 1);
+    static std::string demoMod();                     // package with the demo car, like a downloaded one
     static Track demoTrack();
     static Track rallyTrack();                        // a stage from A to B on the same road
     // Advances the simulation. wantStart: the engine waits for a start; go: driving is allowed.

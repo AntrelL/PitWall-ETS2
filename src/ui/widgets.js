@@ -9,7 +9,7 @@ function shownRun(l) {
   const r = S.lastRun && runById(S.lastRun);
   return r && r.trackId === S.selectedTrack ? r : null;
 }
-function setText(e, v) { if (e.textContent !== v) e.textContent = v; }
+function setText(e, v) { v = L(v); if (e.textContent !== v) e.textContent = v; }
 
 // Pieces of the route between neighbouring gates, used to colour the track by sector.
 const sectorCache = new WeakMap();
@@ -54,7 +54,7 @@ function SectorBar() {
       const p = passes.find(p => p.lap === lap && p.gate === g), r = ref && (ref.find(q => q.lap === lap && q.gate === g && !q.missed) || ref.find(q => q.gate === g && !q.missed));
       const cls = p ? sectorClass(p, t.gates.length, ref, race.bestSectors) : '', next = race.run && race.run.nextGate === g;
       return h('div.sector', { class: (cls ? 'done ' + cls : '') + (next ? ' next' : ''), title: gateLabel(t.gates[g], g, t.circuit, t.gates.length) },
-        cells.length <= 8 && h('span', {}, 'С' + (i + 1)), h('b', {}, p ? (p.missed ? 'пропуск' : p.segment.toFixed(cells.length > 6 ? 1 : 3)) : r ? r.segment.toFixed(cells.length > 6 ? 1 : 3) : '—'));
+        cells.length <= 8 && h('span', {}, (Lang.en ? 'S' : 'С') + (i + 1)), h('b', {}, p ? (p.missed ? 'пропуск' : p.segment.toFixed(cells.length > 6 ? 1 : 3)) : r ? r.segment.toFixed(cells.length > 6 ? 1 : 3) : '—'));
     }));
   } };
 }
@@ -170,7 +170,7 @@ function SlipView() {
     const s = l.car.slip || 0, now = performance.now(), text = Math.abs(a) > 9 ? `Занос ${Math.round(Math.abs(a))}°` : s > .15 ? `Пробуксовка ${Math.round(s * 100)}%` : s < -.15 ? `Блокировка ${Math.round(-s * 100)}%` : '';
     if (text) { held = text; until = now + 600; }
     setText(label, now < until ? held : 'Сцепление есть');
-    label.className = 'sliptext ' + (now >= until ? 'dim' : held[0] === 'Б' ? 'red' : 'yellow');
+    label.className = 'sliptext ' + (now >= until ? 'dim' : held.startsWith('Блок') ? 'red' : 'yellow');
   } };
 }
 function CarStatus() {

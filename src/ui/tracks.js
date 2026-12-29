@@ -1,7 +1,7 @@
 // ---- track editor -------------------------------------------------------------------
 const Draft = { track: null, dirty: false, undo: [], redo: [] };
 const uid = () => 'g' + Math.random().toString(36).slice(2, 9);
-const newTrack = () => ({ id: '', name: 'Новая трасса', notes: '', circuit: true, standingStart: true, laps: 3, gates: [], path: [] });
+const newTrack = () => ({ id: '', name: L('Новая трасса'), notes: '', circuit: true, standingStart: true, laps: 3, gates: [], path: [] });
 
 function TracksView() {
   let mode = 'select', sel = -1, grab = null, ghost = null, drawing = null;
@@ -186,7 +186,7 @@ function TracksView() {
   function renderBar(live) {
     const rec = S.live && S.live.recording, connected = S.live && S.live.connection === 'live';
     const key = [mode, rec, connected, !!Draft.track, Draft.undo.length > 0, Draft.redo.length > 0].join();
-    hint.textContent = rec ? `Идёт запись маршрута, точек: ${S.live.recordedPoints}` : Draft.track ? hints[mode] : '';
+    setText(hint, rec ? `Идёт запись маршрута, точек: ${S.live.recordedPoints}` : Draft.track ? hints[mode] : '');
     if (live && key === barKey) return;
     barKey = key;
     fill(bar, Draft.track && [

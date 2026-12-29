@@ -8,7 +8,7 @@ function RaceView() {
         m.track(closedPath(t), sectorTint(t, l));
         t.gates.forEach((g, i) => m.gate(g, { start: i === 0, label: gateLabel(g, i, t.circuit, t.gates.length), color: race && race.run && race.run.nextGate === i ? '#ffcf40' : '#eef1f4' }));
       }
-      m.line(trail, 'rgba(95,179,255,.75)', 3);
+      m.trail(trail, '95,179,255', 4);
       if (l && l.car) m.car(l.car, l.connection === 'live' ? '#5fb3ff' : '#77828f', true);
     }
   });
@@ -106,9 +106,9 @@ function RaceView() {
     clock.update(l); sectors.update(l); records.update(l);
     lights.classList.toggle('hidden', race.phase !== 'lights' && race.phase !== 'staged');
     [...lights.children].forEach((e, i) => e.classList.toggle('on', i < (race.lights || 0)));
-    hint.textContent = l.connection !== 'live' ? offline[l.connection] : race.problem ? race.problem : race.phase === 'noTrack' ? 'Выберите трассу'
+    const state = l.connection !== 'live' ? offline[l.connection] : race.problem ? race.problem : race.phase === 'noTrack' ? 'Выберите трассу'
       : race.phase === 'idle' ? 'Хронометраж выключен' : race.phase === 'lights' ? 'Ждём погасания огней' : race.staging && race.phase !== 'running' ? race.staging.hint : '';
-    hint.classList.toggle('hidden', !hint.textContent);
+    setText(hint, state || ''); hint.classList.toggle('hidden', !state);
     drawBox(race.phase !== 'running' && race.phase !== 'idle' && l.car ? race.staging : null, t);
     rearm.firstChild.checked = race.autoRearm;
     drawButtons(race); drawRows(l);

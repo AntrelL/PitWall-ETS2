@@ -10,10 +10,10 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-features=CalculateNative
 # Client sizes are those of the target station: 16:9 at 1920x1080 and a 1280x1024 screen, without taskbar and title.
 $parts = @(
     @('race', 1880, 990), @('editor', 1280, 930), @('archive', 1880, 990),
-    @('map', 1880, 990), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
+    @('map', 1880, 990), @('garage', 1880, 990), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
 $failed = 0
 # All at once on a big processor; on a small one three at a time, otherwise the timing checks become unreliable.
-$batch = if ([Environment]::ProcessorCount -ge 16) { 6 } else { 3 }
+$batch = if ([Environment]::ProcessorCount -ge 16) { 8 } else { 3 }
 for ($i = 0; $i -lt $parts.Count; $i += $batch) {
     $jobs = foreach ($p in $parts[$i..($i + $batch - 1)]) {
         @{ Part = $p[0]; Process = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--selftest', $p[0], '--size', $p[1], $p[2], '--data', "`"$base\$($p[0])`"" -PassThru }

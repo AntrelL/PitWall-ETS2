@@ -9,7 +9,7 @@ function PitView() {
   map.content = () => { const t = trackById(S.selectedTrack); return t && [...t.path, ...t.gates.map(g => [g.x, g.z])]; };
   map.scale = .55; map.fitted = true;
   const clock = Clock(), sectors = SectorBar(), records = Records(), log = h('div.log.grow', { 'aria-label': 'Журнал' });
-  const standard = ['Бокс, бокс', 'Темп хороший', 'Прибавь', 'Береги машину', 'Последний круг', 'Береги топливо', 'Жёлтые флаги', 'Стоп, заезд окончен'];
+  const standard = ['Бокс, бокс', 'Темп хороший', 'Прибавь', 'Береги машину', 'Последний круг', 'Береги топливо', 'Жёлтые флаги', 'Стоп, заезд окончен'].map(L);
   const phrases = h('div.stack');
   let editing = false;
   function renderPhrases() {
@@ -27,7 +27,7 @@ function PitView() {
   function render() {
     const g = S.game;
     fill(world, h('h2', {}, 'Мир игры'),
-      h('p.dim', {}, 'Команды вводятся в консоль игры на этом компьютере: окно игры на секунду выходит вперёд. Отправляйте их, когда машина стоит. Настройки двигателя и коробки на ходу пока недоступны.'),
+      h('p.dim', {}, 'Команды вводятся в консоль игры на этом компьютере: окно игры на секунду выходит вперёд. Отправляйте их, когда машина стоит.'),
       !g.console ? h('div.note.warn.row', {}, h('span.grow', {}, g.hasConfig ? 'Консоль игры выключена.' : 'Игра ещё ни разу не запускалась, файла настроек нет.'), g.hasConfig && h('button', { onclick: act(async () => { S.game = await rpc('game.configure', { console: true }); render(); toast('Консоль включена. Запустите игру'); }) }, 'Включить консоль')) : null,
       h('div.worldrow', {}, h('span.dim', {}, 'Время'), h('div.row.wrap', {}, time, h('button', { disabled: !g.console, onclick: () => command(`g_set_time ${time.value} 0`)() }, 'Установить'), [['Рассвет', 6], ['Полдень', 12], ['Закат', 19], ['Ночь', 0]].map(([n, v]) => h('button', { disabled: !g.console, onclick: command(`g_set_time ${v} 0`) }, n)))),
       h('div.worldrow', {}, h('span.dim', {}, 'Погода'), h('div.row.wrap', {}, h('button', { disabled: !g.console, onclick: command('g_set_weather 0') }, 'Ясно'), h('button', { disabled: !g.console, onclick: command('g_set_weather 1') }, 'Дождь'))),
@@ -65,7 +65,7 @@ function profileCards() {
       h('div.card', {}, h('h2', {}, 'Формат сохранений'), h('p.dim', {}, g.textSaves ? 'Текстовый формат включён. Каждое новое сохранение можно изменить.' : 'Чтобы сохранения можно было менять, игра должна писать их текстом. Включите формат, запустите игру и сохранитесь.'),
         h('div.row', {}, !g.textSaves && h('button', { disabled: !g.hasConfig, onclick: act(async () => { S.game = await rpc('game.configure', { textSaves: true }); render(); toast('Готово. Сохранитесь в игре и вернитесь сюда'); }) }, 'Включить текстовый формат'), h('button', { onclick: load }, 'Обновить список'))),
       h('div.card.flush', {}, h('h2', {}, 'Сохранения'), all.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Профиль'), h('th', {}, 'Сохранение'), h('th', {}, 'Когда'), h('th.num', {}, 'Деньги'), h('th.num', {}, 'Уровень'))),
-        h('tbody', {}, all.map(s => h('tr', { class: !s.text ? 'next' : 'click' + (s.path === path ? ' sel' : ''), onclick: () => { if (s.text) { path = s.path; render(); } } }, h('td.ell', {}, s.profile.name), h('td.ell', {}, s.folder), h('td', {}, age(s.ageMinutes)), h('td.num', {}, s.text && s.money != null ? s.money.toLocaleString('ru') + ' €' : ''), h('td.num', {}, s.text ? String(s.level ?? '') : 'зашифровано')))))
+        h('tbody', {}, all.map(s => h('tr', { class: !s.text ? 'next' : 'click' + (s.path === path ? ' sel' : ''), onclick: () => { if (s.text) { path = s.path; render(); } } }, h('td.ell', {}, s.profile.name), h('td.ell', {}, s.folder), h('td', {}, age(s.ageMinutes)), h('td.num', {}, s.text && s.money != null ? s.money.toLocaleString(Lang.en ? 'en' : 'ru') + ' €' : ''), h('td.num', {}, s.text ? String(s.level ?? '') : 'зашифровано')))))
         : h('p.dim', {}, 'Пусто. Когда игра будет установлена, создайте в ней профиль и сохранитесь. Все сохранения появятся в этой таблице.')));
   }
   load();
@@ -96,6 +96,7 @@ function SettingsView() {
       h('div.card', {}, h('h2', {}, 'Экраны'), h('p.dim', {}, 'Любой раздел можно открыть в отдельном окне кнопкой в шапке. Программа запомнит, где стояло каждое окно, и откроет их так же.'),
         screens && h('div.monitors', {}, screens.monitors.map((m, i) => h('div.monitor', { style: `aspect-ratio:${m.w}/${m.h}` }, h('b.num', {}, `${m.w} × ${m.h}`), h('span.dim', {}, i ? 'второе окно' : 'главное окно')))),
         screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Развернуть станцию'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, 'Сейчас подключён один монитор.')),
+      h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Язык'), h('div.row', {}, [['ru', 'Русский'], ['en', 'English']].map(([id, n]) => h('button', { 'aria-pressed': String(Lang.en === (id === 'en')), onclick: act(() => rpc('lang.set', { lang: id })) }, n))))),
       h('div.card', {}, h('h2', {}, 'Обновления'), updateBlock()),
       h('div.card', {}, h('h2', {}, 'Демо-режим'), h('p.dim', {}, 'Виртуальный гонщик ездит по встроенной трассе. Данные демо хранятся отдельно от настоящих.'), h('div', {}, h('button', { onclick: () => setDemo(!S.demo) }, S.demo ? 'Выключить демо' : 'Включить демо'))),
       h('div.card', {}, h('h2', {}, 'Карта дорог'), h('p.dim', {}, `Дороги рисуются там, где гонщик уже проехал, поэтому подходят для любых модов карт. Точек сейчас: ${S.roads.count}. Города взяты из игры, берега и границы реальные и сходятся с игрой приблизительно.`), h('div', {}, h('button.danger', { disabled: !S.roads.count, onclick: act(async () => { if (await ask({ title: 'Стереть карту дорог?', text: 'Её придётся проехать заново. Трассы и заезды останутся.', ok: 'Стереть', danger: true })) { await rpc('roads.clear'); S.roads = new Roads([]); render(); } }) }, 'Стереть карту'))),

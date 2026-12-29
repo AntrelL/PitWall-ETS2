@@ -10,6 +10,7 @@
 #include <chrono>
 #include "WebView2.h"
 #include "app.h"
+#include "lang.h"
 #include "resources.h"
 
 using namespace pitwall;
@@ -74,7 +75,7 @@ private:
     std::atomic<ULONG> refs_{0};
 };
 
-void fatal(const wchar_t* text) { MessageBoxW(GetActiveWindow(), text, L"PitWall ETS2", MB_ICONERROR); PostQuitMessage(1); }
+void fatal(const wchar_t* text, const wchar_t* russian) { MessageBoxW(GetActiveWindow(), systemIsRussian() ? russian : text, L"PitWall", MB_ICONERROR); PostQuitMessage(1); }
 
 fs::path fileDialog(bool save, bool folder, const std::string& name) {
     IFileDialog* d = nullptr;
@@ -172,7 +173,7 @@ void attachView(Window& w) {
         new Handler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, IID_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT, ICoreWebView2Controller*>([id](HRESULT hr, ICoreWebView2Controller* c) {
             Window* w = find(id);
             if (!w) { if (c) c->Close(); return S_OK; }          // closed before the view was ready
-            if (FAILED(hr) || !c) { fatal(L"Не удалось создать окно WebView2."); return S_OK; }
+            if (FAILED(hr) || !c) { fatal(L"Could not create the WebView2 window.", L"Не удалось создать окно WebView2."); return S_OK; }
             w->controller = c; c->AddRef();
             c->get_CoreWebView2(&w->view);
             ICoreWebView2Controller2* c2 = nullptr;
@@ -196,7 +197,7 @@ void attachView(Window& w) {
             std::string html = resource(RES_HTML);
             const auto put = [&html](const std::string& mark, const std::string& text) { const size_t p = html.find(mark); if (p != std::string::npos) html.replace(p, mark.size(), text); };
             put("/*CSS*/", resource(RES_CSS));
-            put("/*BOOT*/", "const BOOT=" + Json{{"id", id}, {"main", w->main}, {"page", w->page}, {"params", w->params}}.dump() + ";");
+            put("/*BOOT*/", "const BOOT=" + Json{{"id", id}, {"main", w->main}, {"page", w->page}, {"params", w->params}, {"lang", g_app->english() ? "en" : "ru"}}.dump() + ";");
             put("/*JS*/", resource(RES_JS));
             resize(*w);
             w->view->NavigateToString(wide(html).c_str());
@@ -229,7 +230,7 @@ Window& openWindow(const std::string& page, const Json& params, const Json& plac
         maximized = place.value("maximized", false);
         fullscreen = place.value("fullscreen", false);
     }
-    w.hwnd = CreateWindowExW(0, L"PitWallMain", L"PitWall ETS2", WS_OVERLAPPEDWINDOW, x, y, cx, cy, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    w.hwnd = CreateWindowExW(0, L"PitWallMain", L"PitWall", WS_OVERLAPPEDWINDOW, x, y, cx, cy, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     const BOOL dark = TRUE;
     DwmSetWindowAttribute(w.hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof dark);
     ShowWindow(w.hwnd, !g_options.selftest.empty() ? SW_SHOWNOACTIVATE : maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
@@ -292,7 +293,7 @@ Json windowCall(int id, const std::string& method, const Json& p) {
     if (!w) return nullptr;
     if (method == "window.page") {
         w->page = p.at("page");
-        SetWindowTextW(w->hwnd, wide(p.at("title").get<std::string>() + " — PitWall ETS2").c_str());
+        SetWindowTextW(w->hwnd, wide(p.at("title").get<std::string>() + " - PitWall").c_str());
         saveLayout();
         return true;
     }
@@ -351,17 +352,17 @@ void startEnvironment() {
     const HMODULE dll = LoadLibraryW(file.c_str());
     using Create = HRESULT(STDAPICALLTYPE*)(PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*);
     const auto create = dll ? reinterpret_cast<Create>(reinterpret_cast<void*>(GetProcAddress(dll, "CreateCoreWebView2EnvironmentWithOptions"))) : nullptr;
-    if (!create) return fatal(L"Не удалось загрузить WebView2Loader.dll");
+    if (!create) return fatal(L"Could not load WebView2Loader.dll", L"Не удалось загрузить WebView2Loader.dll");
     const HRESULT hr = create(nullptr, (g_options.data / "webview").c_str(), nullptr,
         new Handler<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, IID_ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment*>([](HRESULT hr, ICoreWebView2Environment* env) {
-            if (FAILED(hr) || !env) { fatal(L"Не удалось запустить WebView2. Обновите Microsoft Edge."); return S_OK; }
+            if (FAILED(hr) || !env) { fatal(L"Could not start WebView2. Update Microsoft Edge.", L"Не удалось запустить WebView2. Обновите Microsoft Edge."); return S_OK; }
             g_environment = env; env->AddRef();
             for (auto& w : g_windows) attachView(*w);
             g_lastTick = std::chrono::steady_clock::now();
             if (mainWindow()) SetTimer(mainWindow()->hwnd, 1, 15, nullptr);
             return S_OK;
         }));
-    if (FAILED(hr)) fatal(L"Не найден WebView2 Runtime. Обновите Microsoft Edge.");
+    if (FAILED(hr)) fatal(L"WebView2 Runtime is missing. Update Microsoft Edge.", L"Не найден WebView2 Runtime. Обновите Microsoft Edge.");
 }
 }
 
@@ -395,6 +396,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
     wc.lpfnWndProc = windowProc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hIcon = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0));
+    wc.hIconSm = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
     wc.hbrBackground = CreateSolidBrush(RGB(14, 17, 21));
     wc.lpszClassName = L"PitWallMain";
     RegisterClassExW(&wc);

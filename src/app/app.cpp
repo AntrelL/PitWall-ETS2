@@ -1,6 +1,8 @@
 #include "app.h"
 #include "game.h"
+#include "lang.h"
 #include "saves.h"
+#include <tuple>
 
 namespace pitwall {
 
@@ -15,6 +17,8 @@ App::App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::str
     if (!config_.contains("gamePath")) config_["gamePath"] = pathUtf8(game::locate());
     engine_.onEvent = [this](const EngineEvent& e) { if (!seeding_) send("race", {{"type", e.type}, {"text", e.text}}); };
     engine_.onRun = [this](Run&& r) { finishRun(std::move(r)); };
+    if (const std::string l = config_.value("lang", ""); l != "ru" && l != "en") config_["lang"] = !selftest_.empty() || systemIsRussian() ? "ru" : "en";
+    hud_.setEnglish(english());
     engine_.autoRearm = config_.value("autoRearm", true);
     hud_.setEnabled(config_.value("hud", false));
     openLibrary(demo || config_.value("demo", false));
@@ -36,6 +40,100 @@ Json App::updateState() const {
     return {{"status", names[int(s.status)]}, {"version", s.version}, {"notes", clean(s.notes)}, {"error", clean(s.error)}};
 }
 
+static std::string base64(const std::string& d) {
+    static constexpr char abc[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (size_t i = 0; i < d.size(); i += 3) {
+        const uint32_t v = uint32_t(uint8_t(d[i])) << 16 | (i + 1 < d.size() ? uint32_t(uint8_t(d[i + 1])) << 8 : 0) | (i + 2 < d.size() ? uint8_t(d[i + 2]) : 0);
+        out += abc[v >> 18]; out += abc[v >> 12 & 63]; out += i + 1 < d.size() ? abc[v >> 6 & 63] : '='; out += i + 2 < d.size() ? abc[v & 63] : '=';
+    }
+    return out;
+}
+
+std::vector<fs::path> App::modFolders() const {
+    if (demo_) return {store_->root() / "mod"};
+    std::vector<fs::path> out{game::documents() / "mod"};
+    for (const Json& f : config_.value("modFolders", Json::array())) out.push_back(pathFromUtf8(f));
+    return out;
+}
+
+void App::scanGarage() {
+    auto g = std::make_unique<Garage>();
+    g->scan(modFolders(), demo_ ? fs::path() : pathFromUtf8(config_.value("gamePath", "")));
+    garage_ = std::move(g);
+    vehicleChanged();
+}
+
+static Json activeValues(const Json& setups, const std::string& car) {
+    const Json none = Json::object();
+    if (!setups.contains("cars") || !setups["cars"].contains(car)) return none;
+    const Json& c = setups["cars"][car];
+    for (const Json& s : c["setups"]) if (s["id"] == c["active"]) return s["values"];
+    return none;
+}
+
+std::string App::setupPackage() const {
+    std::map<std::string, Json> cars;
+    const Json all = setups_.value("cars", Json::object());
+    for (const auto& [id, c] : all.items()) if (Json v = activeValues(setups_, id); !v.empty()) cars[id] = std::move(v);
+    const Json own = activeValues(setups_, setups_.value("physicsCar", ""));
+    return garage_->build(cars, own.value("physics", Json::object()));
+}
+
+Json App::garageState() const {
+    Json cars = Json::array(), folders = Json::array(), fields = Json::array();
+    const auto parts = [](const std::vector<Part>& list) {
+        Json a = Json::array();
+        for (const Part& p : list) a.push_back({{"file", p.file.substr(p.file.rfind('/') + 1)}, {"name", clean(p.name)}, {"source", p.source}, {"readable", p.readable}, {"values", p.values}});
+        return a;
+    };
+    for (const auto& [id, c] : garage_->cars())
+        cars.push_back({{"id", id}, {"name", clean(c.name)}, {"package", c.package}, {"icon", c.icon.empty() ? "" : "data:image/jpeg;base64," + base64(c.icon)},
+                        {"engine", parts(c.engines)}, {"transmission", parts(c.transmissions)}, {"chassis", parts(c.chassis)}});
+    bool first = true;
+    for (const fs::path& f : modFolders()) { std::error_code ec; folders.push_back({{"path", pathUtf8(f)}, {"own", first}, {"exists", fs::is_directory(f, ec)}}); first = false; }
+    for (const Field& f : setupFields()) fields.push_back({{"part", f.part}, {"key", f.key}, {"kind", int(f.kind)}, {"min", f.min}, {"max", f.max}});
+    // Compared by content: also true when the file was replaced or the car mod has been updated.
+    std::string status = "none", error;
+    try {
+        const std::string mod = setupPackage();
+        const auto now = readFile(modFolders().front() / Garage::kPackage);
+        status = mod.empty() && !now ? "none" : now && *now == mod ? "installed" : "changed";
+    } catch (const std::exception& e) { status = "changed"; error = e.what(); }
+    Json out{{"cars", cars}, {"fields", fields}, {"folders", folders}, {"unreadable", garage_->unreadable()}, {"setups", setups_.value("cars", Json::object())},
+             {"physicsCar", setups_.value("physicsCar", "")}, {"status", status}, {"error", error}, {"physics", nullptr}};
+    if (const auto& p = garage_->physics()) out["physics"] = {{"source", p->source}, {"values", p->values}};
+    return out;
+}
+
+// The driver has changed the car, or the game has loaded it with other parts.
+void App::vehicleChanged() {
+    if (fitted_.id.empty()) { vehicleName_.clear(); comparison_ = Json::object(); return; }
+    if (!garage_) { scanGarage(); return; }                             // comes back here
+    const auto it = garage_->cars().find(fitted_.id);
+    std::string name = it != garage_->cars().end() ? clean(it->second.name) : clean(std::string(snapshot_.vehicleBrand) + (snapshot_.vehicleBrand[0] ? " " : "") + snapshot_.vehicleName);
+    if (name != vehicleName_) {
+        vehicleName_ = std::move(name);
+        engine_.setVehicle(vehicleName_);
+        send("race", {{"type", "info"}, {"text", "Гонщик в машине: " + vehicleName_}});
+    }
+    comparison_ = garage_->compare(fitted_, activeValues(setups_, fitted_.id));
+}
+
+void App::demoLoadsMods() {
+    if (!garage_) garage_ = std::make_unique<Garage>(), garage_->scan(modFolders(), {});
+    const auto it = garage_->cars().find(fitted_.id);
+    if (it == garage_->cars().end()) return;
+    Json engine = it->second.engines.at(0).values, box = it->second.transmissions.at(0).values;
+    std::error_code ec;
+    if (fs::exists(modFolders().front() / Garage::kPackage, ec)) {
+        const Json v = activeValues(setups_, fitted_.id);
+        engine.update(v.value("engine/" + fs::path(it->second.engines[0].file).filename().string(), Json::object()));
+        box.update(v.value("transmission/" + fs::path(it->second.transmissions[0].file).filename().string(), Json::object()));
+    }
+    fitted_.rpmLimit = engine["rpm_limit"]; fitted_.differential = box["differential_ratio"]; fitted_.ratios = box["ratios_forward"].get<std::vector<double>>();
+}
+
 void App::saveConfig() { writeFileAtomic(dataDir_ / "config.json", dump(config_)); }
 
 void App::send(const char* event, const Json& data) { host_.post(0, "{\"event\":\"" + std::string(event) + "\",\"data\":" + dump(data) + "}"); }
@@ -53,6 +151,10 @@ void App::openLibrary(bool demo) {
     store_ = std::make_unique<Store>(root);
     roads_ = std::make_unique<RoadMap>(root / "roads.bin");
     driver_ = demo ? std::make_unique<DemoDriver>(std::random_device{}()) : nullptr;
+    garage_.reset(); fitted_ = {}; vehicleName_.clear(); comparison_ = Json::object();
+    setups_ = Json::parse(readFile(root / "garage.json").value_or("{}"), nullptr, false);
+    if (!setups_.is_object()) setups_ = Json::object();
+    if (demo) writeFileAtomic(root / "mod" / "demo_gt.scs", DemoDriver::demoMod());
     if (demo && store_->tracks().empty() && store_->runs().empty()) seedDemo();
     selectTrack(config_.value(demo ? "demoTrack" : "track", ""));
 }
@@ -129,14 +231,25 @@ void App::tick(double seconds) {
             const bool wait = ownTrack && engine_.track()->standingStart && (p == Phase::Approach || p == Phase::Staged || p == Phase::Lights);
             feed(driver_->step(1 / 60.0, wait, !wait));
         }
+        // The demo game "loads" the setup mod at once, the real one does it only on start.
+        const auto [limit, differential, ratios] = std::tuple(fitted_.rpmLimit, fitted_.differential, fitted_.ratios);
         snapshot_ = driver_->snapshot();
+        if (limit > 0) snapshot_.rpmLimit = float(limit);
+        snapshot_.differentialRatio = float(differential);
+        snapshot_.gearCount = uint32_t(std::min<size_t>(ratios.size(), kMaxGears));
+        for (uint32_t i = 0; i < snapshot_.gearCount; ++i) snapshot_.gearRatios[i] = float(ratios[i]);
         connection_ = Connection::Live;
+        if (fitted_.id.empty()) { fitted_.id = carId(snapshot_.vehicleId); demoLoadsMods(); vehicleChanged(); }
     } else {
         const Connection was = connection_;
         connection_ = source_.poll(samples, snapshot_);
         if (connection_ == Connection::Offline && was != Connection::Offline) { engine_.connectionLost(); roads_->breakLine(); }
         if (connection_ == Connection::Live || connection_ == Connection::Paused)
-            engine_.setVehicle(clean(std::string(snapshot_.vehicleBrand) + (snapshot_.vehicleBrand[0] ? " " : "") + snapshot_.vehicleName));
+        {
+            const Snapshot& s = snapshot_;
+            Fitted f{carId(clean(s.vehicleId)), s.rpmLimit, s.differentialRatio, {s.gearRatios, s.gearRatios + std::min(s.gearCount, kMaxGears)}};
+            if (f.id != fitted_.id || f.rpmLimit != fitted_.rpmLimit || f.differential != fitted_.differential || f.ratios != fitted_.ratios) { fitted_ = std::move(f); vehicleChanged(); }
+        }
         for (const MotionSample& s : samples) feed(s);
         if (connection_ == Connection::Live || connection_ == Connection::Paused) car_ = snapshot_.motion;
     }
@@ -177,7 +290,7 @@ void App::pushLive() {
         const MotionSample& m = car_;
         j["car"] = {{"x", m.x}, {"y", m.y}, {"z", m.z}, {"h", m.heading}, {"speed", m.speed}, {"rpm", m.rpm}, {"gear", m.gear},
                     {"throttle", m.throttle}, {"brake", m.brake}, {"clutch", m.clutch}, {"slip", m.slip}, {"drift", drift_}, {"steer", m.steer}, {"fuel", m.fuel}, {"damage", m.damage}};
-        j["state"] = {{"vehicle", clean(std::string(s.vehicleBrand) + " " + s.vehicleName)}, {"rpmLimit", s.rpmLimit}, {"fuelCapacity", s.fuelCapacity},
+        j["state"] = {{"vehicle", vehicleName_}, {"carId", fitted_.id}, {"setup", comparison_}, {"rpmLimit", s.rpmLimit}, {"fuelCapacity", s.fuelCapacity},
                       {"speedLimit", s.speedLimit}, {"fuelRange", s.fuelRange}, {"fuelAverage", s.fuelAverage}, {"odometer", s.odometer}, {"accel", {s.accelX, s.accelY, s.accelZ}},
                       {"oilPressure", s.oilPressure}, {"oilTemp", s.oilTemp}, {"waterTemp", s.waterTemp}, {"brakeTemp", s.brakeTemp},
                       {"airPressure", s.airPressure}, {"battery", s.battery}, {"gameMinutes", s.gameMinutes},
@@ -188,7 +301,7 @@ void App::pushLive() {
         Json wheels = Json::array();
         for (uint32_t i = 0; i < std::min(s.wheelCount, kMaxWheels); ++i) {
             const WheelState& w = s.wheels[i];
-            wheels.push_back({{"ground", !!w.onGround}, {"powered", !!w.powered}, {"suspension", w.suspension}, {"slip", wheelSlip(w, m.speed)}});
+            wheels.push_back({{"ground", !!w.onGround}, {"powered", !!w.powered}, {"suspension", w.suspension}, {"slip", wheelSlip(w, m.speed)}, {"radius", w.radius}});
         }
         j["state"]["wheels"] = std::move(wheels);
     }
@@ -215,7 +328,7 @@ Json App::gameState() const {
 Json App::state() const {
     Json roads = Json::array();
     for (const auto& p : roads_->points()) roads.push_back({p.x, p.z, p.start ? 1 : 0});
-    return {{"version", PITWALL_VERSION}, {"demo", demo_}, {"hud", hud_.enabled()}, {"dataDir", pathUtf8(dataDir_)}, {"selftest", selftest_},
+    return {{"version", PITWALL_VERSION}, {"demo", demo_}, {"hud", hud_.enabled()}, {"dataDir", pathUtf8(dataDir_)}, {"selftest", selftest_}, {"lang", config_.value("lang", "ru")},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
             {"markers", markers()}, {"ui", config_.value("ui", Json::object())}, {"update", updateState()}};
@@ -261,6 +374,7 @@ void App::sync(int from, const std::string& method) {
         if (group("runs.")) d["runs"] = runList();
     } else if (method == "markers.save") d["markers"] = markers();
     else if (method == "ui.set") d["ui"] = config_.value("ui", Json::object());
+    else if (group("garage.") && method != "garage.state") d["garage"] = garageState();
     else if (method == "pit.hud") d["hud"] = hud_.enabled();
     else if (method == "game.setPath" || method == "game.installPlugin" || method == "game.removePlugin" || method == "game.configure") d["game"] = gameState();
     else return;
@@ -327,6 +441,57 @@ Json App::call(const std::string& method, const Json& p) {
         return {{"runs", runList()}, {"tracks", trackList()}};
     }
     if (method == "runs.comment") { if (!store_->setComment(p.at("id"), p.at("text"))) throw std::runtime_error("Не удалось сохранить комментарий"); return true; }
+
+    // ---- cars and setups
+    if (method == "garage.state") { if (!garage_) scanGarage(); return garageState(); }
+    if (method == "garage.scan") { scanGarage(); return garageState(); }
+    if (method == "garage.addFolder") {
+        const fs::path f = host_.pickFolder();
+        if (f.empty()) return garageState();
+        Json list = config_.value("modFolders", Json::array());
+        if (std::find(list.begin(), list.end(), Json(pathUtf8(f))) == list.end()) list.push_back(pathUtf8(f));
+        config_["modFolders"] = list; saveConfig(); scanGarage();
+        return garageState();
+    }
+    if (method == "garage.removeFolder") {
+        Json list = Json::array();
+        for (const Json& f : config_.value("modFolders", Json::array())) if (f != p.at("path")) list.push_back(f);
+        config_["modFolders"] = list; saveConfig(); scanGarage();
+        return garageState();
+    }
+    if (method == "garage.save") {                             // all setups of one car
+        Json list = Json::array();
+        const std::string active = p.value("active", "");
+        bool found = active.empty();
+        for (const Json& s : p.at("setups")) {
+            Garage::validate(s.at("values"));
+            list.push_back({{"id", s.at("id").get<std::string>()}, {"name", s.at("name").get<std::string>()}, {"values", s.at("values")}});
+            found |= s["id"] == active;
+        }
+        Json next = setups_;
+        next["cars"][p.at("car").get<std::string>()] = {{"active", found ? active : ""}, {"setups", list}};
+        if (!writeFileAtomic(store_->root() / "garage.json", dump(next))) throw std::runtime_error("Не удалось сохранить настройки машины");
+        setups_ = std::move(next);
+        vehicleChanged();
+        return garageState();
+    }
+    if (method == "garage.install") {
+        if (!garage_) scanGarage();
+        if (!demo_ && game::isRunning()) throw std::runtime_error("Закройте игру: настройки машин она читает только при запуске");
+        const fs::path folder = modFolders().front();
+        std::error_code ec;
+        if (!demo_ && !fs::is_directory(folder.parent_path(), ec)) throw std::runtime_error("Запустите игру один раз, чтобы она создала свою папку в документах");
+        const std::string before = setups_.value("physicsCar", "");
+        if (p.contains("car")) setups_["physicsCar"] = p["car"];
+        try {
+            const std::string mod = setupPackage();
+            const fs::path file = folder / Garage::kPackage;
+            if (mod.empty() ? (fs::remove(file, ec), bool(ec)) : !writeFileAtomic(file, mod)) throw std::runtime_error("Не удалось записать мод с настройками. Закройте игру и повторите");
+        } catch (...) { setups_["physicsCar"] = before; throw; }
+        writeFileAtomic(store_->root() / "garage.json", dump(setups_));
+        if (demo_) { demoLoadsMods(); vehicleChanged(); }
+        return garageState();
+    }
 
     // ---- pit
     if (method == "pit.message") {
@@ -412,6 +577,14 @@ Json App::call(const std::string& method, const Json& p) {
         if (updater_.state().status == Updater::Status::Ready) { updater_.replaceAndRestart(); host_.quit(0); return true; }
         updater_.download();
         return updateState();
+    }
+
+    if (method == "lang.set") {
+        const std::string l = p.at("lang");
+        if (l != "ru" && l != "en") throw std::runtime_error("Неизвестный язык");
+        config_["lang"] = l; saveConfig(); hud_.setEnglish(english());
+        send("lang", {{"lang", l}});
+        return true;
     }
 
     // ---- misc

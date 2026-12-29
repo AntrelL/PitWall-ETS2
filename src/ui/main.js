@@ -1,5 +1,5 @@
 // ---- shell -------------------------------------------------------------------------------------
-const Views = { race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
+const Views = { race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
 S.log = [];
 const connEl = h('div.conn', {}, h('i'), h('span', {}, 'Нет связи'));
 const trackSelect = h('select', { 'aria-label': 'Трасса', onchange: act(() => selectTrack(trackSelect.value)) });
@@ -15,8 +15,8 @@ function showUpdate(u) {
   S.update = u;
   updateBtn.classList.toggle('hidden', !['available', 'downloading', 'ready'].includes(u.status));
   updateBtn.disabled = u.status === 'downloading';
-  updateBtn.textContent = u.status === 'downloading' ? 'Обновляю…' : 'Обновить';
-  updateBtn.title = 'Новая версия ' + u.version;
+  setText(updateBtn, u.status === 'downloading' ? 'Обновляю…' : 'Обновить');
+  updateBtn.title = L('Новая версия ' + u.version);
   if (S.viewName === 'settings') S.view.refresh();
 }
 on('update', showUpdate);
@@ -29,7 +29,7 @@ function go(name, params) {
   fill($('#view'), S.view.el);
   if (S.live) S.view.live(S.live);
   const page = name === 'replay' ? 'runs' : name;
-  rpc('window.page', { page, title: Views[page][0] }).catch(() => {});
+  rpc('window.page', { page, title: L(Views[page][0]) }).catch(() => {});
   document.querySelectorAll('nav button').forEach(b => b.dataset.view === (name === 'replay' ? 'runs' : name) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
 }
 function updateTop() {
@@ -55,7 +55,7 @@ on('live', l => {
     S.hist.push({ t, v: Math.abs(kmh(c.speed)), rpm: c.rpm, limit: l.state.rpmLimit, thr: c.throttle, brk: c.brake, clu: c.clutch, slip: c.slip || 0, gear: c.gear, steer: c.steer, gx: -a[0] / 9.81, gz: a[2] / 9.81 * -1 });
     while (S.hist[0].t < t - HISTORY - 1) S.hist.shift();
   }
-  connEl.className = 'conn ' + l.connection; connEl.lastChild.textContent = names[l.connection];
+  connEl.className = 'conn ' + l.connection; setText(connEl.lastChild, names[l.connection]);
   if (S.view) S.view.live(l);
 });
 on('race', e => {
@@ -79,14 +79,23 @@ on('reload', act(async d => { if (d.from === BOOT.id) return; const page = S.vie
 on('roadsCleared', d => { if (d.from !== BOOT.id) { S.roads = new Roads([]); if (S.view) S.view.refresh(); } });
 on('runs', d => { S.runs = d.runs; S.lastRun = d.added; if (S.view) S.view.refresh(); });
 
-async function boot() {
+function buildTop() {
+  document.documentElement.lang = Lang.en ? 'en' : 'ru';
+  setText(demoBadge, 'Демо'); trackSelect.setAttribute('aria-label', L('Трасса'));
   fill($('#top'), h('div.brand', {}, 'PitWall'), h('nav', { 'aria-label': 'Разделы' }, Object.entries(Views).filter(([, v]) => v[0]).map(([k, v]) => h('button', { 'data-view': k, onclick: () => go(k) }, v[0]))),
     h('div.right', {}, updateBtn, demoBadge, trackSelect, connEl,
       h('div.row', { style: 'gap:2px' }, h('button.quiet.icon', { title: 'Открыть этот раздел в новом окне', 'aria-label': 'В новом окне', onclick: act(() => rpc('window.open', { page: S.viewName === 'replay' ? 'runs' : S.viewName })) }, icon('M6 3H3v10h10v-3M9 2.5h4.5V7M13.2 2.8 7.5 8.5')),
         h('button.quiet.icon', { title: 'На весь экран (F11)', 'aria-label': 'На весь экран', onclick: act(() => rpc('window.fullscreen')) }, icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10')))));
+}
+on('lang', d => {
+  Lang.set(d.lang === 'en'); S.lang = d.lang; buildTop(); updateTop(); showUpdate(S.update);
+  if (S.viewName !== 'replay') go(S.viewName); else go('runs');
+});
+async function boot() {
+  buildTop();
   document.addEventListener('keydown', e => {
     if (e.key === 'F11') { e.preventDefault(); rpc('window.fullscreen'); }
-    if (e.altKey && /^Digit[1-7]$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); go(Object.keys(Views)[e.code[5] - 1]); }
+    if (e.altKey && /^Digit[1-8]$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); go(Object.keys(Views)[e.code[5] - 1]); }
   });
   apply(await rpc('state')); showUpdate(S.update);
   go(Views[BOOT.page] ? BOOT.page : 'race');

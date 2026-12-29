@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PitWall-ETS2 VERSION 0.4.0 LANGUAGES CXX RC)
+project(PitWall-ETS2 VERSION 0.5.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,7 +26,8 @@ target_include_directories(ets2-pitwall SYSTEM PRIVATE thirdparty/scs-sdk/includ
 # Race logic and storage: no windows, no UI.
 add_library(core STATIC
     src/core/track.cpp src/core/run.cpp src/core/race_engine.cpp src/core/files.cpp
-    src/core/store.cpp src/core/saves.cpp src/core/demo.cpp)
+    src/core/store.cpp src/core/saves.cpp src/core/demo.cpp
+    src/core/archive.cpp src/core/sii.cpp src/core/garage.cpp)
 target_include_directories(core PUBLIC src/core src/shared)
 target_include_directories(core SYSTEM PUBLIC thirdparty/nlohmann)
 
@@ -34,18 +35,18 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
     # The single executable carries the UI, the plugin and the WebView2 loader as resources.
     add_executable(PitWall-ETS2 WIN32
         src/app/main.cpp src/app/app.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
-        src/app/updater.cpp
+        src/app/updater.cpp src/app/lang.cpp
         src/app/resources.rc)
     target_include_directories(PitWall-ETS2 PRIVATE src/app)
     target_include_directories(PitWall-ETS2 SYSTEM PRIVATE thirdparty/webview2)
     target_link_libraries(PitWall-ETS2 PRIVATE core ole32 shell32 shlwapi gdiplus comdlg32 uuid dwmapi winhttp bcrypt)
-    set(UI_JS base.js land.js cities.js map.js widgets.js race.js board.js atlas.js tracks.js runs.js pages.js selftest.js main.js)
+    set(UI_JS i18n.js base.js land.js cities.js map.js widgets.js race.js board.js garage.js atlas.js tracks.js runs.js pages.js selftest.js main.js)
     list(TRANSFORM UI_JS PREPEND "${CMAKE_SOURCE_DIR}/src/ui/")
     add_custom_command(OUTPUT app.bundle.js COMMAND ${CMAKE_COMMAND} -E cat ${UI_JS} > app.bundle.js DEPENDS ${UI_JS} VERBATIM)
     set(UI_FILES ${CMAKE_SOURCE_DIR}/src/ui/index.html ${CMAKE_SOURCE_DIR}/src/ui/app.css ${CMAKE_BINARY_DIR}/app.bundle.js)
     set_source_files_properties(src/app/resources.rc PROPERTIES
-        COMPILE_FLAGS "-I${CMAKE_BINARY_DIR} -I${CMAKE_SOURCE_DIR}"
-        OBJECT_DEPENDS "${UI_FILES};${CMAKE_BINARY_DIR}/ets2-pitwall.dll")
+        COMPILE_FLAGS "-DPITWALL_NUMBERS=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0 -I${CMAKE_BINARY_DIR} -I${CMAKE_SOURCE_DIR}"
+        OBJECT_DEPENDS "${UI_FILES};${CMAKE_SOURCE_DIR}/assets/pitwall.ico;${CMAKE_BINARY_DIR}/ets2-pitwall.dll")
     add_dependencies(PitWall-ETS2 ets2-pitwall)
 endif()
 

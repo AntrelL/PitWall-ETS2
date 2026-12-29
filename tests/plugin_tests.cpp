@@ -47,11 +47,14 @@ int main(int, char** argv) {
     std::vector<MotionSample> samples; Snapshot snap{};
     CHECK(source.poll(samples, snap) == Connection::Waiting);
 
-    scs_named_value_t a[5] = {};
+    scs_named_value_t a[9] = {};
     a[0].name = SCS_TELEMETRY_CONFIG_ATTRIBUTE_name; a[0].index = SCS_U32_NIL; a[0].value.type = SCS_VALUE_TYPE_string; a[0].value.value_string.value = "Кавычка \" GT";
     a[1].name = SCS_TELEMETRY_CONFIG_ATTRIBUTE_rpm_limit; a[1].index = SCS_U32_NIL; a[1].value.type = SCS_VALUE_TYPE_float; a[1].value.value_float.value = 7000;
     a[2].name = SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_radius; a[2].index = 3; a[2].value.type = SCS_VALUE_TYPE_float; a[2].value.value_float.value = 0.35f;
     a[3].name = SCS_TELEMETRY_CONFIG_ATTRIBUTE_wheel_count; a[3].index = SCS_U32_NIL; a[3].value.type = SCS_VALUE_TYPE_u32; a[3].value.value_u32.value = 4;
+    for (int i = 0; i < 2; ++i) { a[4 + i].name = SCS_TELEMETRY_CONFIG_ATTRIBUTE_forward_ratio; a[4 + i].index = scs_u32_t(i); a[4 + i].value.type = SCS_VALUE_TYPE_float; a[4 + i].value.value_float.value = 3.0f - float(i); }
+    a[6].name = SCS_TELEMETRY_CONFIG_ATTRIBUTE_differential_ratio; a[6].index = SCS_U32_NIL; a[6].value.type = SCS_VALUE_TYPE_float; a[6].value.value_float.value = 3.55f;
+    a[7].name = SCS_TELEMETRY_CONFIG_ATTRIBUTE_id; a[7].index = SCS_U32_NIL; a[7].value.type = SCS_VALUE_TYPE_string; a[7].value.value_string.value = "vehicle.gt";
     scs_telemetry_configuration_t cfg{SCS_TELEMETRY_CONFIG_truck, a};
     events[SCS_TELEMETRY_EVENT_configuration](SCS_TELEMETRY_EVENT_configuration, &cfg, nullptr);
     events[SCS_TELEMETRY_EVENT_started](SCS_TELEMETRY_EVENT_started, nullptr, nullptr);
@@ -73,7 +76,7 @@ int main(int, char** argv) {
     CHECK(source.poll(samples, snap) == Connection::Live);
     CHECK(samples.size() == 100);
     if (samples.size() == 100) { CHECK(samples[41].x == 42 && samples[41].z == -7 && samples[41].speed == 42 && samples[41].fuel == 33); CHECK(std::abs(samples[59].t - 1.00002) < 1e-6); }
-    CHECK(snap.rpmLimit == 7000 && snap.wheels[3].radius == 0.35f && std::abs(snap.motion.slip - 0.5f) < 0.01f && std::strcmp(snap.vehicleName, "Кавычка \" GT") == 0);
+    CHECK(snap.rpmLimit == 7000 && snap.wheels[3].radius == 0.35f && snap.gearCount == 2 && snap.gearRatios[1] == 2.0f && snap.differentialRatio == 3.55f && std::string(snap.vehicleId) == "vehicle.gt" && std::abs(snap.motion.slip - 0.5f) < 0.01f && std::strcmp(snap.vehicleName, "Кавычка \" GT") == 0);
 
     samples.clear(); source.poll(samples, snap); CHECK(samples.empty());
     for (int i = 1; i <= 5000; ++i) frame(i * 16667ull, i, i == 1 ? 1 : 0);   // ring overrun

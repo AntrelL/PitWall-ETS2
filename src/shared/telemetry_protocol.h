@@ -13,9 +13,10 @@ namespace pitwall {
 
 constexpr char     kSharedMemoryName[] = "Local\\PitWallETS2Data";
 constexpr uint32_t kProtocolMagic      = 0x4C575450; // "PTWL"
-constexpr uint32_t kProtocolVersion    = 4;
+constexpr uint32_t kProtocolVersion    = 5;
 constexpr uint32_t kRingCapacity       = 4096;       // over a minute at 60 fps
 constexpr uint32_t kMaxWheels          = 14;
+constexpr uint32_t kMaxGears           = 32;
 
 struct MotionSample {
     double  t;                 // s, physics time; stands still while the game is paused
@@ -68,6 +69,10 @@ struct Snapshot {
 
     uint32_t   wheelCount;
     WheelState wheels[kMaxWheels];
+
+    uint32_t gearCount;                  // forward gears
+    float    gearRatios[kMaxGears];
+    float    differentialRatio;
 
     char     vehicleBrand[64];
     char     vehicleName[64];

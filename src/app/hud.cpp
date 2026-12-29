@@ -1,4 +1,5 @@
 #include "hud.h"
+#include "lang.h"
 #define NOMINMAX
 #include <windows.h>
 #include <objidl.h>
@@ -14,6 +15,11 @@ static std::wstring wide(const std::string& s) {
     std::wstring w(MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), w.data(), int(w.size()));
     return w;
+}
+static std::string narrow(const std::wstring& w) {
+    std::string s(WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), nullptr, 0, nullptr, nullptr), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), s.data(), int(s.size()), nullptr, nullptr);
+    return s;
 }
 static std::wstring time(double t) {
     wchar_t b[32];
@@ -71,7 +77,8 @@ void Hud::update(const RaceEngine& e, const MotionSample& car, bool live) {
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetTextRenderingHint(TextRenderingHintAntiAlias);
     const Color ink(255, 240, 243, 246), dim(255, 160, 168, 178), red(255, 255, 70, 60), green(255, 60, 220, 130), amber(255, 255, 190, 60);
-    const auto text = [&](const std::wstring& s, float size, RectF r, Color c, StringAlignment align = StringAlignmentNear) {
+    const auto text = [&](const std::wstring& source, float size, RectF r, Color c, StringAlignment align = StringAlignmentNear) {
+        const std::wstring s = english_ ? wide(english(narrow(source))) : source;
         Font font(L"Segoe UI", size, FontStyleBold, UnitPixel);
         SolidBrush brush(c);
         StringFormat f;

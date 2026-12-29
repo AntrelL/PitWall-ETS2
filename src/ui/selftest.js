@@ -5,7 +5,7 @@ async function selftest(part) {
   const report = [], sleep = ms => new Promise(r => setTimeout(r, ms));
   const check = (name, ok, extra) => report.push({ name, ok: !!ok, extra: extra === undefined ? null : extra, at: Math.round(performance.now() - begin) });
   const shot = async name => { await sleep(350); await rpc('dev.capture', { name }); };
-  const click = text => { const b = [...document.querySelectorAll('button')].find(b => (b.textContent.trim() === text || b.getAttribute('aria-label') === text) && !b.disabled); if (!b) throw new Error('Нет кнопки ' + text); b.click(); };
+  const click = source => { const text = L(source), b = [...document.querySelectorAll('button')].find(b => (b.textContent.trim() === text || b.getAttribute('aria-label') === text) && !b.disabled); if (!b) throw new Error('Нет кнопки ' + text); b.click(); };
   const overflow = () => [...document.querySelectorAll('#top *,#view *')].filter(e => !e.closest('.ell') && !/SELECT|OPTION|INPUT|TEXTAREA|CANVAS/.test(e.tagName) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth > 0 && getComputedStyle(e).display !== 'inline').slice(0, 5).map(e => e.tagName + '.' + e.className);
   window.addEventListener('error', e => check('js error', false, e.message));
   window.addEventListener('unhandledrejection', e => check('rejection', false, String(e.reason)));
@@ -28,7 +28,53 @@ async function selftest(part) {
     }
     if (kind === 'screens') {
       click('Ждать старт'); await until(() => S.live.race.phase === 'running', 45000); await sleep(1500); await shot('launch'); await sleep(10500);
-      for (const k of ['race', 'board', 'map', 'pit', 'tracks', 'runs', 'settings']) await page(k);
+      for (const k of ['race', 'board', 'garage', 'map', 'pit', 'tracks', 'runs', 'settings']) await page(k);
+    }
+    if (kind === 'garage') {
+      go('garage'); const v = S.view.api; await until(() => GarageState.data, 3000);
+      const d = () => GarageState.data, id = 'demo.gt', file = 'transmission/seq6.sii';
+      check('demo car found', d().cars.length === 1 && d().cars[0].id === id && S.live.state.carId === id, d().cars.map(c => c.id));
+      check('nothing installed', d().status === 'none' && S.live.state.setup.state === 'unknown', [d().status, S.live.state.setup]);
+      await v.store({ active: 'a', setups: [{ id: 'a', name: 'Дождь', values: {} }] }); v.render();
+      const input = name => document.querySelector(`.garage input[aria-label="${name}"]`), type = async (e, x) => { e.value = x; e.dispatchEvent(new Event('change')); await sleep(300); };
+      await type(input('Главная пара'), 4.4); check('value stored', d().setups[id].setups[0].values[file].differential_ratio === 4.4 && d().status === 'changed', d().setups);
+      await type(input('Крутящий момент'), 1e9); check('limited to the allowed range', d().setups[id].setups[0].values['engine/flat6.sii'].torque === 20000, d().setups[id]); await type(input('Крутящий момент'), 3100);
+      await type(input('Перевес тормозов вперёд'), 1.3);
+      let refused = false; try { await rpc('garage.save', { car: id, active: 'a', setups: [{ id: 'a', name: 'x', values: { [file]: { differential_ratio: 'a }' } } }] }); } catch { refused = true; } check('bad value refused', refused);
+      check('game still factory', await until(() => S.live.state.setup.state === 'factory', 1000), S.live.state.setup);
+      // A point of the curve follows the mouse.
+      const c = $('.powerchart'); check('chart has a curve', c.height > 100); await shot('garage-changed');
+      click('Установить в игру'); check('installed', await until(() => d().status === 'installed', 3000), [d().status, d().error]);
+      check('confirmed by the game', await until(() => S.live.state.setup.state === 'setup', 1000), S.live.state.setup); await shot('garage-installed');
+      check('garage overflow', !overflow().length, overflow());
+      await v.store({ ...v.stored(), active: '' }); v.render(); await sleep(200); click('Установить в игру'); check('mod removed', await until(() => d().status === 'none', 3000), d().status);
+    }
+    if (kind === 'mods') {
+      // Not a part of the usual run: put real mods into <data>/demo/mod first. Every car gets a setup and goes into the mod.
+      go('garage'); const v = S.view.api; await until(() => GarageState.data, 10000);
+      for (const c of GarageState.data.cars) {
+        const values = {};
+        for (const kind of ['engine', 'transmission', 'chassis']) for (const p of c[kind].filter(p => p.readable)) {
+          const q = p.values, out = values[`${kind}/${p.file}`] = {};
+          if (q.torque) out.torque = Math.round(q.torque * 1.1); if (q.differential_ratio) out.differential_ratio = +(q.differential_ratio * 1.05).toFixed(3); if (q.ratios_forward) out.ratios_forward = q.ratios_forward.map(r => +(r * 1.01).toFixed(3)); if (q.kerb_weight) out.kerb_weight = q.kerb_weight.map(w => Math.round(w * .9));
+        }
+        v.setCar(c.id); await sleep(200); await shot('car-' + c.id + '-factory');
+        await v.store({ active: 'a', setups: [{ id: 'a', name: 'Проба', values }] }); v.render(); await sleep(200); await shot('car-' + c.id);
+        GarageState.data = await rpc('garage.install', { car: c.id }); check(c.name + ' installed', GarageState.data.status === 'installed' && !GarageState.data.error, GarageState.data.error);
+        check(c.id + ' overflow', !overflow().length, overflow());
+      }
+    }
+    if (kind === 'english') {
+      // Every page in English; a text without a translation fails the check.
+      const race = () => until(() => S.live && S.live.race.phase === 'running', 45000);
+      await rpc('lang.set', { lang: 'en' }); check('switched', await until(() => Lang.en && $('nav button').textContent === 'Race', 2000)); Lang.missing.clear();
+      const runs = S.runs.filter(r => r.finished); await rpc('race.arm');
+      for (const k of ['race', 'board', 'garage', 'map', 'pit', 'tracks', 'runs', 'settings']) { go(k); await sleep(700); check(k + ' overflow', !overflow().length, overflow()); await shot(k); }
+      await S.view.api?.ready; openReplay(runs[0].id, runs[1].id); await S.view.api.ready; S.view.api.seek(30); await shot('replay');
+      go('race'); check('running', await race()); await sleep(1500); await rpc('dev.hud', { name: 'hud-running', message: 'Box' }); await sleep(300); await shot('running');
+      const left = () => [...document.querySelectorAll('body *')].flatMap(e => [...e.childNodes].filter(n => n.nodeType === 3 && /[А-Яа-я]/.test(n.data) && e.tagName !== 'SCRIPT').map(n => n.data)).filter(t => t !== 'Русский');
+      check('no Russian text', !left().length && !Lang.missing.size, [...left(), ...Lang.missing].slice(0, 20));
+      await rpc('lang.set', { lang: 'ru' }); check('switched back', await until(() => $('nav button').textContent === 'Гонка', 2000));
     }
     if (kind === 'map') {
       go('map'); await sleep(300); const v = S.view, m = v.map;
