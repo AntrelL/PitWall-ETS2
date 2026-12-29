@@ -13,13 +13,14 @@ const Panels = (() => {
   const svg = (t, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; return e; };
   const write = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   const css = document.createElement('style');
-  css.textContent = `.pw{position:relative;width:100%;height:100%;font-variant-numeric:tabular-nums;font-family:system-ui,'Segoe UI',sans-serif;color:#eef1f4}
-.pw>div{position:absolute;padding:.6vmin}.pw .cell{width:100%;height:100%;container-type:size;overflow:hidden;white-space:nowrap;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center}.pw .num,.pw .bar{background:#11151a}
-.pw .cell>b{font-weight:700;line-height:1;font-size:min(62cqh,calc(150cqw / var(--n)))}.pw .cell>span{color:#a3adb9;font-size:min(16cqh,10cqw);margin-top:3cqh}.pw .cell.shift{background:${Red}}
-.pw .bar .line{width:90%;height:26cqh;background:#232b34;border-radius:4px;overflow:hidden}.pw .bar .line i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0)}.pw .bar>b{font-size:min(36cqh,16cqw);margin-bottom:5cqh}
-.pw .revcell{padding:2cqh 0}.pw .revcell .revs{width:100%;--rh:62cqh;--rf:min(26cqh,5cqw)}
-.pw svg{width:100%;height:100%}.pw text{fill:#eef1f4;text-anchor:middle;dominant-baseline:central;font-weight:700}.pw .soft{fill:#a3adb9;font-weight:500}.pw .needle{stroke:${Red};stroke-width:4;stroke-linecap:round}
-.pw .lamps{flex-direction:row;flex-wrap:wrap;gap:1.4cqw;align-content:center}.pw .lamps svg{width:min(10cqw,80cqh);height:min(10cqw,80cqh);color:#2a323c;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  css.textContent = `.pw{position:relative;width:100%;height:100%;overflow:hidden;font-variant-numeric:tabular-nums;font-family:Bahnschrift,'DIN Alternate',Roboto,system-ui,'Segoe UI',sans-serif;color:#f3f6f9;background:radial-gradient(120% 90% at 50% 0,#26323f 0,#141b23 45%,#090c10 100%)}
+.pw,.pw *{box-sizing:border-box}.pw>div{position:absolute;padding:min(.7vmin,6px)}.pw .cell{width:100%;height:100%;container-type:size;overflow:hidden;white-space:nowrap;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pw .num,.pw .bar{background:linear-gradient(#ffffff14,#ffffff06);box-shadow:inset 0 0 0 1px #ffffff14,inset 0 1px 0 #ffffff1c}
+.pw .cell>b{font-weight:700;line-height:1;font-size:min(58cqh,calc(150cqw / var(--n)))}.pw .cell>span{color:#9fb0c1;font-size:min(15cqh,9cqw);margin-top:5cqh}.pw .cell.shift{background:linear-gradient(#ff6a5e,#d92f24)}.pw .cell.shift>span{color:#fff}
+.pw .bar .line{width:86%;height:20cqh;background:#0006;border-radius:99px;overflow:hidden;box-shadow:inset 0 1px 3px #000a}.pw .bar .line i{display:block;height:100%;width:100%;border-radius:99px;transform-origin:left;transform:scaleX(0)}.pw .bar>b{font-size:min(36cqh,16cqw);margin-bottom:7cqh}
+.pw .revcell{padding:.5% 0;overflow:visible}.pw .revcell .revs{width:100%;--rh:54cqh;--rf:min(27cqh,5cqw)}
+.pw svg{width:100%;height:100%;display:block}.pw .dial{padding:0;overflow:visible}.pw text{fill:#f3f6f9;text-anchor:middle;dominant-baseline:central;font-weight:600}.pw .soft{fill:#9fb0c1;font-weight:500}
+.pw .lamps{flex-direction:row;gap:0 3%}.pw .lamps svg{width:min(8.5cqw,74cqh);height:min(8.5cqw,74cqh);color:#3a4652;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .revs{--rh:24px;--rf:18px;display:flex;gap:max(4px,1.4%);padding:0 1%}.revs>div{position:relative;min-width:0;padding-bottom:calc(var(--rf) + 5px);overflow:clip;overflow-clip-margin:12px;--c:${Low}}.revs>.z1{--c:${Green}}.revs>.z2{--c:${Yellow}}.revs>.z3{--c:${Red}}
 .revbar{display:flex;gap:max(2px,.12em);height:var(--rh);transform:skewX(-14deg)}.revbar i{flex:1;border-radius:2px;background:var(--c);opacity:.17}
 .revs span{position:absolute;bottom:0;transform:translateX(-50%);font:700 var(--rf)/1 Bahnschrift,'DIN Alternate',system-ui,sans-serif;color:var(--c)}.revs span.start{transform:none}.revs span.end{transform:none;right:0}`;
@@ -49,7 +50,7 @@ const Panels = (() => {
           const mark = (v, cls, at) => { const s = document.createElement('span'); s.className = cls; if (at != null) s.style.left = at + '%'; s.textContent = String(Math.round(v / 10) / 100); part.append(s); };
           for (let v = Math.ceil(p.from / step) * step; r && v < p.to; v += step) {
             const at = r.at(v); if ((at - last) / r.n < .045 || (r.n - at) / r.n < .075) continue;
-            last = at; mark(v, v ? '' : 'start', (at - p.at) / p.room * 100);
+            last = at; mark(v, v ? '' : 'start', (v ? limitTo(at - p.at, .7, p.room - .7) : 0) / p.room * 100);
           }
           if (r && p.to === limit) mark(limit, 'end');
           return part;
@@ -76,7 +77,7 @@ const Panels = (() => {
     speed: { styles: ['num', 'dial', 'bar'], n: 3, v: l => Math.abs(l.car.speed * 3.6), text: v => String(Math.round(v)), scale(l) { while (Math.abs(l.car.speed * 3.6) > topSpeed) topSpeed += 80; return { min: 0, max: topSpeed, step: 40, minor: 10, name: String }; } },
     gear: { styles: ['num'], n: 2, v: l => l.car.gear, text: v => v > 0 ? String(v) : v < 0 ? 'R' : 'N', shift: l => l.state.rpmLimit > 0 && l.car.rpm >= zonesOf(l.state)[2] },
     time: { styles: ['num'], n: 7, v: l => run(l) ? run(l).elapsed : null, text: clock },
-    delta: { styles: ['num'], n: 6, v: l => run(l) ? l.race.delta : null, text: v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2), tone: v => v > 0 ? Yellow : Green },
+    delta: { styles: ['num'], n: 6, v: l => run(l) ? l.race.delta : null, text: v => (v >= .005 ? '+' : v <= -.005 ? '−' : '') + Math.abs(v).toFixed(2), tone: v => v >= .005 ? Yellow : Green },
     sector: { styles: ['num'], n: 7, v: l => { const p = run(l) && run(l).passes.at(-1); return p && !p.missed ? p.segment : null; }, text: v => v.toFixed(2) },
     lap: { styles: ['num'], n: 5, v: l => run(l) ? run(l).lap : null, text: (v, l) => run(l).plannedLaps ? v + '/' + run(l).plannedLaps : String(v) },
     left: { styles: ['num'], n: 5, v: l => run(l) && run(l).left != null ? run(l).left / 1000 : null, text: v => v.toFixed(1) },
@@ -95,16 +96,30 @@ const Panels = (() => {
   // ---- a round instrument: a needle over 270 degrees
   const turn = (v, d) => (limitTo(v, d.min, d.max) - d.min) / (d.max - d.min) * 270 - 135;
   const spot = (deg, r) => { const a = deg * Math.PI / 180; return [100 + r * Math.sin(a), 100 - r * Math.cos(a)].map(v => +v.toFixed(1)); };
+  let drawn = 0;
   function dial(d, label, big) {
-    const s = svg('svg', { viewBox: '0 0 200 184' }), arc = (a, b, colour) => { const p = spot(turn(a, d), 94), q = spot(turn(b, d), 94); s.append(svg('path', { d: `M${p}A94 94 0 ${turn(b, d) - turn(a, d) > 180 ? 1 : 0} 1 ${q}`, stroke: colour, 'stroke-width': 6, fill: 'none' })); };
-    arc(d.min, d.max, '#2a323c'); for (const [a, b, colour] of d.bands || []) if (b > a) arc(a, b, colour);
-    const line = (v, len, w) => { const p = spot(turn(v, d), 89), q = spot(turn(v, d), 89 - len); s.append(svg('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#eef1f4', 'stroke-width': w })); };
-    for (let v = d.min; v <= d.max + 1e-6; v += d.minor) line(v, 6, 1.5);
-    for (let v = d.min; v <= d.max + 1e-6; v += d.step) { line(v, 12, 3); const [x, y] = spot(turn(v, d), d.small ? 60 : 62); s.append(svg('text', { x, y, 'font-size': d.small ? 24 : 17 }, d.name(v))); }
-    const needle = svg('line', { x1: 100, y1: d.small ? 112 : 100, x2: 100, y2: 20, class: 'needle' }), value = svg('text', { x: 100, y: d.small ? 142 : 100, 'font-size': d.small ? 26 : big ? 46 : 32 });
-    if (d.top) s.append(svg('text', { x: 100, y: 150, class: 'soft', 'font-size': 12 }, d.top));
-    s.append(needle, svg('circle', { cx: 100, cy: 100, r: d.small ? 8 : 34, fill: d.small ? '#a3adb9' : '#11151a' }), value, svg('text', { x: 100, y: 172, class: 'soft', 'font-size': d.small ? 18 : 14 }, label));
-    return { el: s, d, needle, value, shown: null, to: d.min };
+    const s = svg('svg', { viewBox: '0 0 200 200' }), id = 'dial' + ++drawn, full = 2 * Math.PI * 81 * .75;
+    const fade = (name, kind, at, stops) => { const g = svg(kind, { id: id + name, ...at }); for (const [o, c, a] of stops) g.append(svg('stop', { offset: o, 'stop-color': c, 'stop-opacity': a == null ? 1 : a })); return g; };
+    const defs = svg('defs', {}), glow = svg('filter', { id: id + 'glow', x: '-60%', y: '-60%', width: '220%', height: '220%' }); glow.append(svg('feGaussianBlur', { stdDeviation: 2.6 }));
+    defs.append(fade('rim', 'linearGradient', { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, '#8b9aaa'], [.35, '#3a4551'], [.7, '#1a2027'], [1, '#56636f']]), fade('face', 'radialGradient', { cx: .5, cy: .42, r: .62 }, [[0, '#222c37'], [.7, '#10151b'], [1, '#080a0d']]),
+      fade('hub', 'linearGradient', { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, '#2f3b48'], [1, '#12181f']]), glow);
+    const arc = (a, b, r, at) => { const p = spot(turn(a, d), r), q = spot(turn(b, d), r); return svg('path', { d: `M${p}A${r} ${r} 0 ${turn(b, d) - turn(a, d) > 180 ? 1 : 0} 1 ${q}`, fill: 'none', ...at }); };
+    s.append(defs, svg('circle', { cx: 100, cy: 100, r: 96.5, fill: `url(#${id}face)`, stroke: `url(#${id}rim)`, 'stroke-width': 4 }), arc(d.min, d.max, 81, { stroke: '#ffffff12', 'stroke-width': 6 }));
+    for (const [a, b, colour] of d.bands || []) if (b > a) s.append(arc(a, b, 88.5, { stroke: colour, 'stroke-width': 3.5 }));
+    // The way of the needle lights up behind it.
+    const way = { 'stroke-dasharray': `0 ${full + 9}`, 'stroke-width': 6, stroke: '#4fa8ff' }, halo = arc(d.min, d.max, 81, { ...way, filter: `url(#${id}glow)`, opacity: .7 }), lit = arc(d.min, d.max, 81, way);
+    s.append(halo, lit);
+    const line = (v, r, len, w, colour) => { const p = spot(turn(v, d), r), q = spot(turn(v, d), r - len); s.append(svg('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: colour, 'stroke-width': w, 'stroke-linecap': 'round' })); };
+    const wide = !d.small && d.max < 1000;                          // numbers of three digits
+    const tone = v => { const b = (d.bands || []).find(b => b[2] === Red && v >= b[0] && b[0] > d.min); return b ? '#ff7a70' : '#f3f6f9'; };
+    for (let v = d.min; v <= d.max + 1e-6; v += d.minor) line(v, 75, 4, 1.2, '#8c9aa8');
+    for (let v = d.min; v <= d.max + 1e-6; v += d.step) { line(v, 75, 8, 2.6, tone(v)); const [x, y] = spot(turn(v, d), d.small ? 54 : wide ? 53 : 56); const t = svg('text', { x, y, 'font-size': d.small ? 19 : wide ? 13.5 : 18 }, d.name(v)); t.style.fill = tone(v); s.append(t); }
+    const needle = svg('g', {}), hub = d.small ? 27 : 34;
+    needle.append(svg('path', { d: 'M98 74 99.300 17h1.400L102 74z', fill: Red, filter: `url(#${id}glow)`, opacity: .8 }), svg('path', { d: 'M97.800 74 99.200 16.500h1.600L102.200 74z', fill: '#ff5f54' }));
+    const value = svg('text', { x: 100, y: 101, 'font-size': d.small ? 29 : big ? 50 : 34 });
+    s.append(needle, svg('circle', { cx: 100, cy: 100, r: hub, fill: `url(#${id}hub)`, stroke: '#0a0d11', 'stroke-width': 3 }), svg('circle', { cx: 100, cy: 100, r: hub + 1.5, fill: 'none', stroke: '#ffffff1f', 'stroke-width': 1 }), value);
+    s.append(svg('text', { x: 100, y: d.small ? 165 : 158, class: 'soft', 'font-size': d.small ? 17 : 12.5 }, label)); if (d.top) s.append(svg('text', { x: 100, y: 172, class: 'soft', 'font-size': 10 }, d.top));
+    return { el: s, d, value, shown: null, to: d.min, move(v) { const at = turn(v, d); needle.setAttribute('transform', `rotate(${at.toFixed(2)} 100 100)`); for (const e of [halo, lit]) e.setAttribute('stroke-dasharray', `${((at + 135) / 270 * full).toFixed(1)} ${full + 9}`); } };
   }
 
   function widget(it, words) {
@@ -130,7 +145,7 @@ const Panels = (() => {
       }, frame(ms) {
         if (!now) return;
         now.shown = now.shown == null ? now.to : now.shown + (now.to - now.shown) * (1 - Math.exp(-ms / 45));          // needles have a little weight
-        now.needle.setAttribute('transform', `rotate(${turn(now.shown, now.d).toFixed(2)} 100 100)`);
+        now.move(now.shown);
       } };
     }
     let base = null, at = 0, moving = false;                      // the clock runs by itself between two messages
@@ -157,8 +172,8 @@ const Panels = (() => {
   const grid = (cols, list, top = 5) => items([['rpm', 'bar', 0, 0, 24, top], ...list.map((t, i) => { const rows = Math.ceil(list.length / cols), w = 24 / cols, y = r => top + Math.round((24 - top) * r / rows), r = Math.floor(i / cols); return [t, 'num', i % cols * w, y(r), w, y(r + 1) - y(r)]; })]);
   const Ready = {
     race: { wide: grid(3, ['speed', 'gear', 'delta', 'time', 'sector', 'lap']), tall: grid(2, ['speed', 'gear', 'delta', 'time', 'sector', 'lap'], 3) },
-    dials: { wide: items([['rpm', 'dial', 0, 0, 9, 21], ['speed', 'dial', 15, 0, 9, 21], ['delta', 'num', 9, 0, 6, 5], ['fuel', 'dial', 9, 5, 6, 8], ['water', 'dial', 9, 13, 6, 8], ['lamps', 'lamps', 4, 21, 16, 3]]),
-      tall: items([['rpm', 'dial', 0, 0, 24, 8], ['speed', 'dial', 0, 8, 24, 8], ['fuel', 'dial', 0, 16, 12, 4], ['water', 'dial', 12, 16, 12, 4], ['delta', 'num', 0, 20, 24, 2], ['lamps', 'lamps', 0, 22, 24, 2]]) },
+    dials: { wide: items([['rpm', 'dial', 0, 1, 8, 19], ['speed', 'dial', 16, 1, 8, 19], ['delta', 'num', 8, 1, 8, 5], ['fuel', 'dial', 8, 6, 4, 9], ['water', 'dial', 12, 6, 4, 9], ['time', 'num', 8, 15, 8, 5], ['lamps', 'lamps', 5, 21, 14, 3]]),
+      tall: items([['rpm', 'dial', 0, 0, 24, 10], ['speed', 'dial', 0, 10, 12, 6], ['delta', 'num', 12, 10, 12, 3], ['time', 'num', 12, 13, 12, 3], ['fuel', 'dial', 0, 16, 8, 5], ['water', 'dial', 8, 16, 8, 5], ['oil', 'dial', 16, 16, 8, 5], ['lamps', 'lamps', 0, 21, 24, 3]]) },
     revs: { wide: grid(2, ['gear', 'speed'], 6), tall: grid(1, ['gear', 'speed'], 3) },
     times: { wide: grid(2, ['delta', 'time', 'sector', 'left']), tall: grid(1, ['delta', 'time', 'sector', 'left'], 3) },
     car: { wide: grid(3, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed']), tall: grid(2, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed'], 3) }

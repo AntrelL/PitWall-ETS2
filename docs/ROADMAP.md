@@ -3,10 +3,10 @@
 ## Next
 
 1. **The first session with the real game**, step by step: [GAME-CHECK.md](GAME-CHECK.md). Everything below builds on what it shows.
-2. The real sound of the game behind the driver's voice — [plan](PLANS.md#radio).
-3. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).
-4. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
-5. Routes by points along these roads; along driven roads they work already — [plan](PLANS.md#routes-by-points).
+2. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop, so that routes lead to places nobody has driven to yet. The game tells the plugin only where the car is, not the roads (asked for by the owner on 2026-12-29).
+3. Routes by points along these roads; along driven roads they work already — [plan](PLANS.md#routes-by-points).
+4. The real sound of the game behind the driver's voice — [plan](PLANS.md#radio).
+5. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).
 6. Car mods for 1.62.4.2 and tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
 7. Pit stop: repair, fuel and setups only there, money, recovery, bases — [plan](PLANS.md#pit-stop).
 8. Weather forecast and rain map — [plan](PLANS.md#weather).

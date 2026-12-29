@@ -35,7 +35,7 @@ they come back in their places next time.
 A panel is a window of any size with only the instruments you want. "Settings" → "Your own panels" → "Open the editor".
 
 1. "New panel": take a template (race, dials and others, wide or vertical) or an empty one.
-2. Add instruments on the right, drag them with the mouse and pull the corner to resize. Arrow keys move, Delete removes.
+2. Add instruments on the right, drag them with the mouse and pull the corner to resize. Arrow keys move, Delete removes. Instruments never cover each other: a new one takes a free place.
 3. An instrument can be a number, a bar or a dial: select it and choose. "Lamps" are the warning lamps of the car.
 4. Set the size in pixels, or take the size of a connected phone.
 

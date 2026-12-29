@@ -29,31 +29,36 @@ function PanelsView() {
     box.onpointermove = m => {
       const dx = Math.round((m.clientX - e.clientX) / r.width * G), dy = Math.round((m.clientY - e.clientY) / r.height * G), next = resize ? { w: clamp(was.w + dx, 2, G - it.x), h: clamp(was.h + dy, 2, G - it.y) } : { x: clamp(was.x + dx, 0, G - it.w), y: clamp(was.y + dy, 0, G - it.h) };
       if (Object.keys(next).every(k => it[k] === next[k])) return;
-      Object.assign(it, next); moved = true; place(box, it); place(view.el.children[i], it);
+      Object.assign(it, next); moved = true; box.classList.toggle('bad', clash(it, it)); place(box, it); place(view.el.children[i], it);
     };
-    box.onpointerup = box.onpointercancel = () => { box.onpointermove = null; if (moved) changed(); };
+    box.onpointerup = box.onpointercancel = () => { box.onpointermove = null; if (!moved) return; if (clash(it, it)) { Object.assign(it, was); paint(); toast('Там уже стоит другой прибор'); } else changed(); };
   }
+  // Instruments never cover each other.
+  const clash = (it, own) => now().items.some(i => i !== own && it.x < i.x + i.w && i.x < it.x + it.w && it.y < i.y + i.h && i.y < it.y + it.h);
   const place = (e, it) => { if (e) for (const [k, n] of [['left', 'x'], ['top', 'y'], ['width', 'w'], ['height', 'h']]) e.style[k] = it[n] / Panels.GRID * 100 + '%'; };
   function paint() {
     const p = now(); paper.hidden = !p; if (!p) return;
     view.show(p, panelLang()); view.live(panelData()); fit();
     fill(boxes, p.items.map((it, i) => { const b = h('div.p-box' + (i === Panel.pick ? '.on' : ''), { onpointerdown: e => drag(e, i, false) }, h('i', { onpointerdown: e => drag(e, i, true) })); place(b, it); return b; }));
   }
-  function free(w, d) {                                             // the first empty place, otherwise the corner
-    const G = Panels.GRID, its = now().items;
-    for (let y = 0; y + d <= G; y++) for (let x = 0; x + w <= G; x++) if (!its.some(i => x < i.x + i.w && i.x < x + w && y < i.y + i.h && i.y < y + d)) return { x, y };
-    return { x: 0, y: 0 };
+  function free(w, d) {                                             // the first empty place
+    const G = Panels.GRID;
+    for (let y = 0; y + d <= G; y++) for (let x = 0; x + w <= G; x++) if (!clash({ x, y, w, h: d })) return { x, y, w, h: d };
+    return null;
   }
   function insert(t) {
-    const s = Panels.Kinds[t].styles[0], [w, d] = t === 'rpm' ? [24, 5] : t === 'lamps' ? [16, 3] : [8, 8];
-    now().items.push({ t, s, ...free(w, d), w, h: d }); Panel.pick = now().items.length - 1; changed(); render(true);
+    const s = Panels.Kinds[t].styles[0], sizes = t === 'rpm' ? [[24, 5], [16, 5], [12, 4], [8, 3]] : t === 'lamps' ? [[16, 3], [12, 3], [8, 2]] : [[8, 8], [8, 5], [6, 6], [6, 4], [4, 4], [4, 3], [3, 3]];
+    let spot = null; for (const [w, d] of sizes) if (spot = free(w, d)) break;
+    if (!spot) { toast('Нет свободного места: уменьшите или уберите другой прибор'); return; }
+    now().items.push({ t, s, ...spot }); Panel.pick = now().items.length - 1; changed(); render(true);
   }
   const removeItem = () => { now().items.splice(Panel.pick, 1); Panel.pick = -1; changed(); render(true); };
   function key(e) {
     const p = now(), it = p && p.items[Panel.pick]; if (!it || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || $('#dialog').open) return;
     if (e.key === 'Delete') { removeItem(); return; }
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
-    e.preventDefault(); it.x = clamp(it.x + d[0], 0, Panels.GRID - it.w); it.y = clamp(it.y + d[1], 0, Panels.GRID - it.h); changed();
+    e.preventDefault(); const to = { ...it, x: clamp(it.x + d[0], 0, Panels.GRID - it.w), y: clamp(it.y + d[1], 0, Panels.GRID - it.h) };
+    if (!clash(to, it)) { Object.assign(it, to); changed(); }
   }
   function render(onlyProps) {
     if (!now()) { Panel.id = S.panels.length ? S.panels[0].id : ''; Panel.pick = -1; }
