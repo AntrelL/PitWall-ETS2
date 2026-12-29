@@ -23,6 +23,19 @@ Done, see [RADIO.md](RADIO.md). Left:
   - The same capture gives the sound for the video recording and the live camera.
 - With several drivers: channels of a team, and one of the race control for all. See [Teams](#teams-and-what-a-rival-may-see).
 
+### Edge of the range
+
+The owner listened to the sample on 2026-12-29: at the edge of the range (the 4th take of `build/radio-demo/radio-demo-2.wav`, `weak` 0.9 at 52 m/s)
+the voice is cut off in an artificial way. The probable cause is the squelch in `Set.next()` of `radio.js`: it follows the fast fading, so it
+switches several times a second, and between the switches there is complete silence. To try:
+
+- a squelch with a hang time of 150–250 ms and more distance between closing and opening; it judges the average signal, not every fade;
+- before it closes the noise rises and swallows the voice, then the short burst, as at the end of a transmission;
+- slow shadowing (hills, buildings, some seconds long) on top of the fast flutter: fewer but longer dropouts, with a readable voice between them;
+- a softer way from "noisy" to "gone" over the distance, so most of the range has hiss and clicks and only the last part breaks up.
+
+Compare with recordings of real FM sets, render the four takes again (`.tools/checks/voice/run.py`) and let the owner listen before a release.
+
 ## Extra screens: phones, tablets, small displays
 
 The driver puts a phone behind the wheel and sees a dashboard; the engineer may use any spare screen the same way.
