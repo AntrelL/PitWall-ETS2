@@ -67,7 +67,8 @@ async function selectTrack(id) {
   S.selectedTrack = id; S.pinnedReference = ''; S.lastRun = null; updateTop();
   if (S.view && S.view.trackChanged) S.view.trackChanged();
 }
-function apply(state) { loadLayers((state.ui || {}).layers); Object.assign(S, state, { hist: [], roads: new Roads(state.roads), live: null, lastRun: null, log: [] }); Draft.track = null; Draft.dirty = false; Draft.undo = []; Draft.redo = []; RunsState.picked.clear(); RunsState.track = ''; updateTop(); }
+const clockFormat = () => { Panels.format.h12 = !!(S.ui && S.ui.h12); };
+function apply(state) { loadLayers((state.ui || {}).layers); Object.assign(S, state, { hist: [], roads: new Roads(state.roads), live: null, lastRun: null, log: [] }); Draft.track = null; Draft.dirty = false; Draft.undo = []; Draft.redo = []; RunsState.picked.clear(); RunsState.track = ''; clockFormat(); updateTop(); }
 const setDemo = act(async on => { apply(await rpc('demo.set', { on })); go('race'); });
 
 const names = { offline: 'Нет связи с игрой', waiting: 'Игра загружается', paused: 'Пауза', live: 'На связи', wrongVersion: 'Обновите плагин' };
@@ -99,7 +100,7 @@ on('sync', d => {
   Object.assign(S, rest); updateTop();
   if (rest.ui && rest.ui.layers) { loadLayers(rest.ui.layers); if (S.view && S.view.map) { S.view.map.paintLayers(); S.view.map.dirty = true; } }
   if (was !== S.selectedTrack) { S.lastRun = null; if (S.view && S.view.trackChanged) S.view.trackChanged(); }
-  if (rest.ui) { volume.paint(); Radio.apply().catch(() => {}); }
+  if (rest.ui) { clockFormat(); volume.paint(); Radio.apply().catch(() => {}); }
   if (S.view) S.view.refresh();
 });
 on('reload', act(async d => { if (d.from === BOOT.id) return; const page = S.viewName === 'replay' ? 'runs' : S.viewName, draft = Draft.dirty ? { ...Draft } : null;

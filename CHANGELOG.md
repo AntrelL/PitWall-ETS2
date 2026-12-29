@@ -11,6 +11,7 @@
 - Your own panels: an editor for windows of any size with numbers, bars, dials, indicators and warning lamps. Shown as a window on this computer or on a phone. Instruments never cover each other.
 - A phone or tablet as a dashboard: scan the QR code in the settings, or type the address. Ready layouts, one of them with needles like in a real car, or your own panel, chosen for every device. Nothing is installed.
 - Russian: "пилот" instead of "гонщик" everywhere.
+- Race: time of day on the map, on this computer and in the game, 24 or 12 hours. The clock is also an instrument for panels.
 - Map: coordinates can be typed into the search and copied from any place.
 
 ## 0.9.4 — 2026-12-29

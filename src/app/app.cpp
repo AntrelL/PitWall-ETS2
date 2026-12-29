@@ -286,7 +286,7 @@ void App::showLayout(const std::string& device) {
     for (const auto& [id, d] : config_["screens"]["devices"].items()) {
         if (!device.empty() && device != id) continue;
         const std::string layout = d.value("layout", "race");
-        Json m{{"layout", knownLayout(layout) ? layout : "race"}, {"lang", english() ? "en" : "ru"}};
+        Json m{{"layout", knownLayout(layout) ? layout : "race"}, {"lang", english() ? "en" : "ru"}, {"h12", config_.value("ui", Json::object()).value("h12", false)}};
         for (const Json& p : own) if (p["id"] == layout) m["panel"] = p;
         screens_->send(id, dump(m));
     }
@@ -996,7 +996,7 @@ Json App::call(const std::string& method, const Json& p) {
         if (!writeFileAtomic(store_->root() / "team.json", dump(t))) throw std::runtime_error("Не удалось сохранить журнал команды");
         return team();
     }
-    if (method == "ui.set") { if (!config_["ui"].is_object()) config_["ui"] = Json::object(); config_["ui"].update(p); saveConfig(); readTalkButton(); return true; }
+    if (method == "ui.set") { if (!config_["ui"].is_object()) config_["ui"] = Json::object(); config_["ui"].update(p); saveConfig(); readTalkButton(); if (p.contains("h12")) showLayout(""); return true; }
     if (method == "ui.learn") { if ((learning_ = p.at("on").get<bool>())) input::startLearning(); return true; }
 
     // ---- updates

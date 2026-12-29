@@ -161,6 +161,8 @@ Events of the race and short lines typed by the engineer or the driver, the same
 
 ## Race
 
+The corner of the map shows the time of day on this computer and in the game. 24 or 12 hours: "Settings" → "Clock".
+
 1. Choose the track at the top right and press "Wait for start".
 2. The driver follows the hints to the start. **Standing** start: stop straight in the grid slot. The drawing on the
    right shows the engineer where the car is relative to the slot: metres left, side and angle. The driver's own HUD and page show what to do instead.

@@ -4,8 +4,8 @@
 // A panel is { id, name, w, h, items: [{ t: what, s: 'num' | 'bar' | 'dial' | 'lamps' | 'turn', x, y, w, h }] }, places in cells of a 24 x 24 grid.
 const Panels = (() => {
   const Words = {
-    ru: { speed: 'км/ч', rpm: 'об/мин', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', throttle: 'газ, %', brake: 'тормоз, %', lamps: 'лампы', turnLeft: 'поворот влево', turnRight: 'поворот вправо' },
-    en: { speed: 'km/h', rpm: 'rpm', gear: 'gear', time: 'time', delta: 'to reference', lap: 'lap', left: 'to finish, km', sector: 'sector', fuel: 'fuel, l', water: 'water, °C', oil: 'oil, °C', brakes: 'brakes, °C', damage: 'damage, %', throttle: 'throttle, %', brake: 'brake, %', lamps: 'lamps', turnLeft: 'left turn', turnRight: 'right turn' }
+    ru: { speed: 'км/ч', rpm: 'об/мин', gear: 'передача', time: 'время', delta: 'к эталону', lap: 'круг', left: 'до финиша, км', sector: 'сектор', fuel: 'топливо, л', water: 'вода, °C', oil: 'масло, °C', brakes: 'тормоза, °C', damage: 'повреждения, %', throttle: 'газ, %', brake: 'тормоз, %', lamps: 'лампы', turnLeft: 'поворот влево', turnRight: 'поворот вправо', clock: 'часы' },
+    en: { speed: 'km/h', rpm: 'rpm', gear: 'gear', time: 'time', delta: 'to reference', lap: 'lap', left: 'to finish, km', sector: 'sector', fuel: 'fuel, l', water: 'water, °C', oil: 'oil, °C', brakes: 'brakes, °C', damage: 'damage, %', throttle: 'throttle, %', brake: 'brake, %', lamps: 'lamps', turnLeft: 'left turn', turnRight: 'right turn', clock: 'clock' }
   };
   const GRID = 24, Green = '#3ddc84', Yellow = '#ffcf40', Red = '#ff5449', Low = '#a9b8c8';
   const limitTo = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -66,6 +66,11 @@ const Panels = (() => {
     } };
   }
 
+  // Time of day, 24 or 12 hours as chosen in the settings.
+  const format = { h12: false };
+  const dayTime = (h, m) => (format.h12 ? h % 12 || 12 : String(h).padStart(2, '0')) + ':' + String(m).padStart(2, '0') + (format.h12 ? h < 12 ? ' AM' : ' PM' : '');
+  const nowText = () => { const d = new Date(); return dayTime(d.getHours(), d.getMinutes()); };
+
   // ---- what can be shown: v = value, text, n = characters to leave room for, scale for bars and dials, tone = colour of the number
   const run = l => l.race && l.race.run, hot = (v, a) => v >= a ? Red : '';
   const heat = (name, from, to, step, red) => ({ styles: ['num', 'bar', 'dial'], n: 4, v: l => l.state[name], text: v => String(Math.round(v)), tone: v => hot(v, red), scale: () => ({ min: from, max: to, step, minor: step / 2, small: true, name: String, bands: [[red, to, Red]] }) });
@@ -90,6 +95,7 @@ const Panels = (() => {
     damage: { styles: ['num', 'bar'], n: 4, v: l => Math.max(...l.state.wear) * 100, text: v => v.toFixed(1), tone: v => v > 10 ? Yellow : '', scale: () => ({ min: 0, max: 100, colour: Yellow }) },
     // The game tells that the indicator is switched on, the blinking is made here. Hazard lights are both of them.
     turnLeft: { styles: ['turn'], on: l => l.state.leftBlinker || l.state.hazard, d: 'M11 3 2 12l9 9v-5.500h11v-7H11z' }, turnRight: { styles: ['turn'], on: l => l.state.rightBlinker || l.state.hazard, d: 'M13 3l9 9-9 9v-5.500H2v-7h11z' },
+    clock: { styles: ['num'], n: 5 },
     lamps: { styles: ['lamps'] }
   };
   const Lamps = [
@@ -154,6 +160,7 @@ const Panels = (() => {
         now.move(now.shown);
       } };
     }
+    if (it.t === 'clock') { cell.append(number, under); return { cell, live() {}, frame() { const t = nowText(); if (number.textContent !== t) { number.textContent = t; cell.style.setProperty('--n', t.length); } } }; }
     let base = null, at = 0, moving = false;                      // the clock runs by itself between two messages
     cell.append(number, under);
     return { cell, live(l) { const v = say(l); if (k.shift) cell.classList.toggle('shift', k.shift(l)); if (it.t === 'time') { if (v == null) { base = null; return; } base = v; at = performance.now(); moving = l.connection === 'live'; } },
@@ -184,5 +191,5 @@ const Panels = (() => {
     times: { wide: grid(2, ['delta', 'time', 'sector', 'left']), tall: grid(1, ['delta', 'time', 'sector', 'left'], 3) },
     car: { wide: grid(3, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed']), tall: grid(2, ['fuel', 'water', 'oil', 'brakes', 'damage', 'speed'], 3) }
   };
-  return { View, RevBar, zonesOf, Kinds, Words, Ready, GRID };
+  return { View, format, dayTime, nowText, RevBar, zonesOf, Kinds, Words, Ready, GRID };
 })();

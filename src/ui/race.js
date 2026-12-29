@@ -17,6 +17,10 @@ function RaceView() {
   map.compass = true;
   map.content = () => { const t = trackById(S.selectedTrack); return t && [...t.path, ...t.gates.map(g => [g.x, g.z])]; };
 
+  // Time of day next to the layers button: of this computer, and in the game.
+  const dayNow = h('b.num'), dayGame = h('span.dim'), day = h('div.daytime', { title: 'Время на этом компьютере и в игре' }, dayNow, dayGame);
+  const showDay = () => { const m = S.live && S.live.state && S.live.state.gameMinutes; setText(dayNow, Panels.nowText()); setText(dayGame, m == null ? '' : 'в игре ' + Panels.dayTime(Math.floor(m / 60) % 24, m % 60)); };
+  map.el.append(day); showDay(); const dayTimer = setInterval(showDay, 1000);
   const clock = Clock(), sectors = SectorBar(), records = Records(), revs = RevBar(), car = CarStatus(), hint = h('div.hint');
   const lights = h('div.lights.hidden', {}, [0, 1, 2, 3, 4].map(() => h('i')));
   const guide = { fn: h('span'), f: h('b.num'), sn: h('span'), s: h('b.num'), an: h('span'), a: h('b.num') }, canvas = h('canvas'), boxEl = h('div.startbox.hidden', {}, canvas, h('div.guide', {}, h('div', {}, guide.fn, guide.f), h('div', {}, guide.sn, guide.s), h('div', {}, guide.an, guide.a))), box = canvas;
@@ -168,5 +172,5 @@ function RaceView() {
   }
   function refreshLog() { fill(log, S.log.map(logRow)); }
   fillReference(); refreshLog();
-  return { el, live, refresh() { rowsKey = ''; fillReference(); map.dirty = true; }, trackChanged() { trail.length = 0; map.fitted = false; map.fit(); this.refresh(); }, log: refreshLog, destroy: () => { dead = true; map.destroy(); }, map };
+  return { el, live, refresh() { rowsKey = ''; fillReference(); map.dirty = true; }, trackChanged() { trail.length = 0; map.fitted = false; map.fit(); this.refresh(); }, log: refreshLog, destroy: () => { dead = true; clearInterval(dayTimer); map.destroy(); }, map };
 }

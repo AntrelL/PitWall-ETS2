@@ -44,7 +44,7 @@ function open() {
   stream = new EventSource(`/events?k=${encodeURIComponent(key)}&id=${id}&name=${encodeURIComponent(name)}&w=${Math.round(innerWidth * d)}&h=${Math.round(innerHeight * d)}`);
   stream.onmessage = e => {
     const m = JSON.parse(e.data); heard = performance.now();
-    if (m.layout) { words = Words[m.lang] || Words.en; shown = m; document.documentElement.lang = m.lang; build(); }
+    if (m.layout) { words = Words[m.lang] || Words.en; shown = m; Panels.format.h12 = !!m.h12; document.documentElement.lang = m.lang; build(); }
     if (m.say != null) say(m.say);
     if (m.live) { note(m.live.connection === 'live' ? '' : words[m.live.connection] || ''); view.live(m.live); }
   };
