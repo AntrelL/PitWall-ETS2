@@ -2,7 +2,7 @@
 // Works in the main window. Voice is 8 kHz mu-law in frames of 40 ms: a real set carries no more than 3 kHz anyway.
 // The sound of the set is made where it is heard; only a clean compressed voice travels.
 const RADIO = { on: false, channel: 0, memory: [446, 446.1, 446.2, 446.3, 446.4, 446.5], volume: .8, noise: .35, cabin: .5, squelch: true, distance: true, roger: false, scan: false, prompts: true, voice: false, mic: '', key: BOOT.os === 'linux' ? 'x11:105' : 'key:163', keyName: 'Right Ctrl' };
-const RadioNames = { off: 'Выключена', idle: 'Свободно', tx: 'Передача', rx: 'Приём', busy: 'Занято' };
+const RadioNames = { off: 'Выключена', idle: 'Свободно', tx: 'Идёт передача', rx: 'Приём', busy: 'Занято' };
 const radioSet = () => ({ ...RADIO, ...(S.ui && S.ui.radio) });
 // The common volume of the program, 0 to 1. Squared, because the ear hears loudness that way.
 const masterVolume = () => S.ui && S.ui.volume !== undefined ? S.ui.volume : .5, loudness = () => masterVolume() ** 2;
@@ -138,14 +138,23 @@ const Radio = {
     this.cabin(); this.show('idle'); await this.microphone(r.mic);
   },
   async microphone(id) {
+    const turn = this.micTurn = (this.micTurn || 0) + 1;         // a newer request wins
     this.micId = id; this.error = ''; if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.source.disconnect(); this.stream = null; }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: id ? { exact: id } : undefined, echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
-      if (!this.ctx) { stream.getTracks().forEach(t => t.stop()); return; }
+      if (!this.ctx || turn !== this.micTurn) { stream.getTracks().forEach(t => t.stop()); return; }
+      stream.getAudioTracks()[0].addEventListener('ended', () => this.unplugged(stream));
       this.stream = stream; this.source = this.ctx.createMediaStreamSource(stream); this.source.connect(this.input);
-    } catch (e) { this.error = e.name === 'NotAllowedError' ? BOOT.os === 'linux' ? 'Браузер не даёт доступ к микрофону' : 'Windows не даёт доступ к микрофону' : 'Микрофон не найден'; }
+    } catch (e) { if (turn !== this.micTurn) return; this.error = e.name === 'NotAllowedError' ? BOOT.os === 'linux' ? 'Браузер не даёт доступ к микрофону' : 'Windows не даёт доступ к микрофону' : 'Микрофон не найден'; }
     this.show();
   },
+  // The microphone was pulled out: end the transmission, take the one the system offers now. Plugged in again, the chosen one returns.
+  unplugged(stream) {
+    if (stream !== this.stream) return;
+    if (this.state === 'tx') this.release();
+    this.source.disconnect(); this.stream = null; this.error = 'Микрофон не найден'; this.show(); this.plugged();
+  },
+  plugged() { clearTimeout(this.plugging); this.plugging = setTimeout(async () => { if (!this.ctx || this.stream) return; await this.microphone(radioSet().mic); if (!this.stream && radioSet().mic) await this.microphone(''); }, 700); },
   // Sound of the car around the driver's microphone, from the telemetry. An engine of six cylinders fires three times a turn.
   cabin() {
     if (!this.ctx || !this.car) return;
@@ -248,6 +257,7 @@ const Radio = {
     this.tone(name === 'ready' ? [[440, .09], [0, .07], [440, .09]] : name === 'go' ? [[1000, .55]] : [[620, .14]], Math.max(0, due - (this.ctx.outputLatency || this.ctx.baseLatency || 0)));
   }
 };
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (!Radio.ctx) return; if (Radio.stream && Radio.micId !== radioSet().mic) Radio.microphone(radioSet().mic).then(() => { if (!Radio.stream) Radio.plugged(); }); else Radio.plugged(); });
 // A browser may keep the sound off until the first click.
 document.addEventListener('pointerdown', () => { if (Radio.ctx && Radio.ctx.state === 'suspended') Radio.ctx.resume(); });
 on('radio', d => { if (d.from !== BOOT.id && Radio.here) Radio.receive(d); });

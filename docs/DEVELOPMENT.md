@@ -10,7 +10,9 @@ build.bat -NoTests     only build
 build.bat -Clean       from scratch
 ```
 
-The compiler is llvm-mingw (clang), the build is CMake and Ninja. Versions are fixed in `scripts/bootstrap.ps1`.
+For Linux run `scripts\build-linux.ps1` afterwards: `build\linux\PitWall-ETS2-linux`, `car`, `core-tests`, `link-tests`.
+
+The compiler is llvm-mingw (clang), for Linux Zig; the build is CMake and Ninja. Versions are fixed in `scripts/bootstrap.ps1`.
 
 ## Checks
 
@@ -20,12 +22,17 @@ The compiler is llvm-mingw (clang), the build is CMake and Ninja. Versions are f
 | `link-tests` | `build.bat` | Encrypted channel: keys, rubbish, large messages, a lost connection |
 | `plugin-tests` | `build.bat` | Loads the DLL like the game and compares the shared memory |
 | Translations | `python scripts\check_lang.py` | Whether every text exists in English |
-| End to end | `scripts\selftest.ps1` | Starts the program with demo data and walks through every screen, about 45 s |
+| End to end | `scripts\selftest.ps1` | Starts the program with demo data and walks through every screen, 1 to 1.5 minutes |
+| Update | `scripts\test-update.ps1` | A copy named 0.0.1 updates itself from GitHub |
 
 Screenshots of the end-to-end check are in `build\selftest\<part>\shots`. Look at them after changing the interface.
+`scripts\make-images.ps1` takes the screenshots of the README in both languages.
 The parts are independent and run side by side: `race`, `editor`, `archive`, `map`, `garage`, `grid`, `link`, `radio`, `library`, `english`,
 `screens-wide`, `screens-square`. The part `map` takes both monitors for a couple of seconds to check the layout of windows.
 `link`, `radio` and `library` talk to two more copies of the program that play the driver.
+
+The self-test uses a generated microphone and `--mute-audio`. **`--mute-audio` does not silence the voice of the system**, so checks must never turn on
+the computer voice. `core-tests` and `link-tests` for Linux run in WSL: `wsl ./build/linux/core-tests`.
 
 ## Command line
 

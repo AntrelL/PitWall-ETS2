@@ -2,20 +2,21 @@
 
 ## Next
 
-1. Linux on the driver's computer: check with the real game — [LINUX.md](LINUX.md#checked).
-2. Routes by points, like a navigator — [plan](PLANS.md#routes-by-points).
-3. Extra screens: a phone as a dashboard — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
-4. Pit stop: repair and setups only there, recovery — [plan](PLANS.md#pit-stop).
-5. Weather forecast and rain map — [plan](PLANS.md#weather).
-6. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
-7. Everything in the list "To check in the real game" below.
-8. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
-9. Connection over Steam — [STEAM.md](STEAM.md).
-10. Archives with a `.scs` inside: add a mod straight from them.
-11. Tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
-12. Texts in the code: English instead of Russian, with Russian in the dictionary.
-13. Several drivers at once, in one team or in rival ones — [plan](PLANS.md#several-drivers).
-14. Race events: solo or several drivers, laps, track, places and gaps, replay with the data and camera of every driver ([plan](PLANS.md#race-events)).
+1. **The first session with the real game**, step by step: [GAME-CHECK.md](GAME-CHECK.md). Everything below builds on what it shows.
+2. The real sound of the game behind the driver's voice — [plan](PLANS.md#radio).
+3. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).
+4. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
+5. Routes by points, like a navigator, along these roads — [plan](PLANS.md#routes-by-points).
+6. Car mods for 1.50.4.1 and tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
+7. Pit stop: repair, fuel and setups only there, money, recovery, bases — [plan](PLANS.md#pit-stop).
+8. Weather forecast and rain map — [plan](PLANS.md#weather).
+9. Extra screens: a phone as a dashboard, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
+10. Team accounting: drivers, their cars, presets, money and experience — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
+11. Several drivers at once, in one team or in rival ones, settings of a team shared with its pits — [plan](PLANS.md#several-drivers).
+12. Race events: solo or several drivers, laps, places and gaps, replay with the data and camera of every driver — [plan](PLANS.md#race-events).
+13. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
+14. Connection over Steam — [STEAM.md](STEAM.md).
+15. Smaller things: archives with a `.scs` inside, texts in the code in English instead of Russian.
 
 ## To check in the real game 1.50.4.1
 
@@ -40,6 +41,10 @@ The game is not on the development computer yet, so this was only simulated:
 
 ## Done
 
+- **0.9.3** Radio follows a microphone that is pulled out or plugged in, documentation revised
+- **0.9.2** Radio as a calculated FM link, car noise, helmet microphone
+- **0.9.1** Lines crossed by the front axle, new slip calculation, common volume and log, new look of the map marks, separate start texts for engineer and driver
+- **0.9.0** Linux, signal loss with distance, listening to all channels, exact start signals
 - **0.8.0** Radio with push to talk, voice prompts for the driver, driver mode, car setups from the command line
 - **0.7.0** Starting grid with a guide, rev zones for every car, calm numbers, compass, marker types, name and colour of the driver
 - **0.6.0** Driver and engineer on different computers by IP, public repository under MIT, percentages of pedals and steering

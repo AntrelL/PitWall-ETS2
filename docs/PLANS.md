@@ -6,13 +6,13 @@ What the owner has asked for and how to do it. Order and status: [ROADMAP.md](RO
 
 Works since 0.9.0, see [LINUX.md](LINUX.md). Left:
 
-- a window over the game (HUD) through X11; until then the radio prompts do this work;
+- a window over the game (HUD) through X11; until then the engineer on the radio does this work;
 - typing commands into the game console;
 - a test on the driver's computer: real Steam with Proton, Zen Browser, wheel, microphone.
 
 ## Radio
 
-Done for Windows in 0.8.0: [RADIO.md](RADIO.md). Left:
+Done, see [RADIO.md](RADIO.md). Left:
 
 - **The real sound of the game behind the driver's voice** (asked for by the owner on 2026-12-29). The microphone in the car should pick up what
   the driver hears: the engine of the chosen car, tyres, wind, rain. Now `Radio.cabin()` makes engine and wind from the telemetry; that stays only
@@ -70,6 +70,9 @@ Last rows and the speed trap are a proposal. Consequences for the design:
 - So there are two links: a full one inside the team (as today), and a public one to the **race control**, the program that holds the race. It gets
   position and times of every car and sends the public table back.
 - One clock and one timing for all: every driver's own program times the crossings (that is exact to the frame), race control only compares them.
+- Settings of a team (drivers, cars, presets, pits, radio channels and key, quick messages) are one record with a revision. Every program of the team keeps
+  a copy and works without the others; changes are merged as tracks are today ([REMOTE.md](REMOTE.md#the-engineers-copy-of-the-library)): the newer one wins,
+  two different changes are both kept and shown.
 - A pit belongs to a team. Repair, fuel and setups work only in the own one. Two cars of one team share it: the second one waits, as in reality.
 - Radio channels are kept apart by a key of the team, not only by frequency. Listening to rivals could be an option of the race, as it is in some series.
 - Race control sets the rules before the start: teams, laps, track, which data is public.

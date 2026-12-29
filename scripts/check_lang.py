@@ -57,5 +57,9 @@ for f in sorted([*(root / 'src/ui').glob('*.js'), *(root / 'src/core').glob('*.c
         if all(not RU.search(p) or p.strip(' :,.«»') in pieces | squeezed for p in re.split(r'\{\}|   |, |: ', text)): continue
         print(f'{f.name}: {text}')
         bad += 1
+# The same Russian word with two meanings needs two texts: the dictionary would silently keep the last one.
+seen = {}
+for key, value in re.findall(r"'((?:[^'\\]|\\.)+)': '((?:[^'\\]|\\.)*)'", (root / 'src/ui/i18n.js').read_text(encoding='utf8')):
+    if seen.setdefault(key, value) != value: print(f'two translations: {key}: {seen[key]} / {value}'); bad += 1
 print('texts without translation:', bad)
 sys.exit(bad > 0)

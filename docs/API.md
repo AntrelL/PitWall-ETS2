@@ -1,6 +1,6 @@
 # API between the interface and the core
 
-Transport: WebView2 messages, JSON. Implementation: `App::call` in `src/app/app.cpp`, client: `rpc()` in `src/ui/base.js`.
+Transport: WebView2 messages, on Linux a WebSocket, JSON. Implementation: `App::call` in `src/app/app.cpp`, client: `rpc()` in `src/ui/base.js`.
 
 Request: `{"id":1,"method":"tracks.select","params":{"id":"..."}}`
 Answer: `{"id":1,"result":...}` or `{"id":1,"error":"text for the user"}`
@@ -29,6 +29,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `pit.message` | `text`, `seconds`, `from`: `engineer` or `driver` | `true`; a line in the common log, from the engineer also on the HUD |
 | `pit.target` | `x`, `z`, `name`; nothing = cancel | `true` |
 | `game.state` | — | Folder, plugin, console, save format |
+| `game.timing` | — | `frames`, `frameMs`, `errorMs`, `longestGapMs`: accuracy measured in the game |
 | `game.browse` / `game.detect` | — | path |
 | `game.setPath` | `path` | state of the game |
 | `game.installPlugin` / `game.removePlugin` | — | state of the game |
@@ -42,7 +43,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `garage.save` | `car`, `active`, `setups`, `zones` (three numbers or nothing) | the same. All setups of one car |
 | `garage.install` | `car` | the same. Builds `pitwall_setup.scs` |
 | `markers.save` | `markers`: `id, name, kind, x, z`; kind is empty, `pit`, `fuel`, `service` or `danger` | `true` |
-| `ui.set` | `layers`, `phrases`, `wheels`, `calm`, `drivers` (`name, color`), `role`, `radio` | `true`. Added to the stored fields |
+| `ui.set` | `layers`, `phrases`, `wheels`, `calm`, `drivers` (`name, color`), `role`, `radio`, `volume` | `true`. Added to the stored fields |
 | `lang.set` | `lang`: `en` or `ru` | `true`, event `lang` to every window |
 | `link.listen` | `mode`: `off`, `pc`, `net`; `newKey` | `remote`, `listen`, `invites`, `engineers`, `error`. Disconnects from a driver |
 | `link.connect` | `invite` | `remote`, `ready`, `delay`, `invite`, `error` |
@@ -62,8 +63,11 @@ Error texts are Russian in the code; the interface translates them when it shows
 ## Events
 
 - `live`, 20 times a second: `connection`, `car`, `state`, `race`, new points `roads`, the flag `recording`.
-  `state.revZones` is where green, yellow and red begin; `race.staging` has `forward`, `side`, `headingError` relative to the place `x`, `z`.
+  `state.revZones` is where green, yellow and red begin; `race.staging` has `forward`, `side`, `headingError` relative to the place `x`, `z`,
+  and `hint`, the instruction for the driver. The engineer's words are made in `race.js`. `race.countdown` has the seconds to the first light and to the start.
 - `race`: `type` (`phase`, `gate`, `lap`, `finish`, `warning`, `info`, `pit`) and `text`.
+- `radio`: a message of `radio.send` from another side with `from`. `ptt`: `down`, or `learned` and `name` after `ui.learn`.
+- `lang`: the language was changed.
 - `runs`: the full list after a new run, `added` is its id.
 - `sync`: what another window has changed, `from` is its id. `reload`, `roadsCleared`: another library, erased map.
 - `update`: `status` (`idle`, `checking`, `upToDate`, `available`, `downloading`, `ready`, `failed`), `version`, `notes`, `error`.

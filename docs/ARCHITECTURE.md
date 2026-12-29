@@ -18,10 +18,15 @@ eurotrucks2.exe                         PitWall-ETS2.exe
 | `src/plugin` | DLL inside the game: copies SDK channels to the shared memory | shared, SCS SDK |
 | `src/core` | Tracks, timing, storage, save editing, mod archives and car setups, demo driver | shared, nlohmann/json |
 | `src/app` | Windows, WebView2, HUD, the installed game, network link, API for the interface | core, Monocypher |
+| `src/linux` | The same for Linux: browser instead of WebView2, X11, Proton | app, core |
+| `src/tools` | `car`: car setups from the command line | core |
 | `src/ui` | Interface: HTML, CSS, JS without a bundler or libraries | API |
 | `tests` | Tests of the core, the plugin and the network channel | core, plugin, app |
 
 `src/core` knows nothing about windows and the interface. All race logic lives there and is covered by tests.
+
+The drawing shows Windows. On Linux `src/linux` replaces the files of `src/app` that have the same name: the interface runs in the user's browser over
+a WebSocket, telemetry comes through a file. See [LINUX.md](LINUX.md).
 
 ## Data flow
 
@@ -31,7 +36,8 @@ eurotrucks2.exe                         PitWall-ETS2.exe
 4. 20 times a second `App::pushLive` sends the event `live` to the interface and the HUD is redrawn.
 5. A finished run goes to `Store`, the reference and the best sectors are recalculated.
 
-The program has one thread. Exceptions: typing into the game console (`game::sendConsole`) and updates.
+The program has one thread. Exceptions: typing into the game console (`game::sendConsole`), updates, and the sound of the radio, which the browser
+engine runs in its audio thread (`RADIO_WORKLET` in `radio.js`).
 `Updater` works in its own thread and only offers its state, which `App::tick` picks up.
 
 There may be several windows (`Window` in `main.cpp`). Each has its own WebView2 with the whole interface, the core is one.
@@ -42,9 +48,15 @@ After a request that changes data `App::sync` sends the event `sync` to the othe
 `Link` carries the requests of the engineer's windows to the driver's `App` and the events back. The engineer's `App` does not read
 the game and does not take time. Details: [REMOTE.md](REMOTE.md).
 
+## Radio
+
+Voice is recorded and played by the interface, only in the main window. The core passes the messages on (`radio.send`, event `radio`) and reads the talk
+button (`src/app/input.cpp`). Details: [RADIO.md](RADIO.md).
+
 ## Time
 
 `paused_simulation_time` of the SDK is used, the time of the game physics. It stands during a pause and does not depend on FPS.
+Lines are crossed by the front axle; the moment is calculated between two frames: [RACE-RULES.md](RACE-RULES.md#lines).
 If the game restarts the clock (a save is loaded), the plugin increases `epoch` and the current run is aborted.
 
 ## Coordinates
@@ -78,6 +90,7 @@ are translated too. HUD texts are in `src/app/lang.cpp`. `scripts/check_lang.py`
 | `land.js`, `cities.js` | Map data. `land.js` is made by `scripts/make_land.py` |
 | `widgets.js` | Common parts: clock, sectors, revs, G-force, charts |
 | `race.js`, `atlas.js`, `board.js`, `garage.js`, `tracks.js`, `runs.js`, `pages.js` | Sections |
+| `radio.js` | Radio: microphone, FM link, start signals, its page |
 | `selftest.js` | End-to-end check |
 | `main.js` | Menu, events, start |
 

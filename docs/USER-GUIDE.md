@@ -83,24 +83,10 @@ the finish is the last line.
 - "Split into sectors" spreads the lines evenly along the route. This is the fastest way.
 - "Place line": click the road and the line turns across it by itself. Drag to set the direction by hand.
 - "Line at the car" places a line where the driver stands, with the heading and height of the car. Use it on bridges and junctions.
-- A line can be dragged, the circle in front of it turns it. The triangle shows the driving direction.
+- A line can be dragged, the circle in front of it turns it. The small arrow shows the driving direction.
 
 Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, Delete removes a line.
 Changing the lines of a saved track starts its records over: old times cannot be compared with new ones.
-
-**Radio.** Turn it on in "Radio" on both computers and choose the same frequency. Hold the talk button (right Ctrl, can be changed to
-any key or wheel button), speak, release. While somebody talks to you the channel is busy. "Test" plays your own voice as the radio sounds.
-"Listen to all channels" hears all six; for 6 seconds after a call you answer on the channel it came from. With a "Pits" marker on the map
-the signal gets weaker with distance; this can be turned off.
-
-The speaker at the top right is the common volume.
-
-**Log.** Events of the race and short lines typed by the engineer or the driver, the same on both sides.
-
-**Start by ear.** A double low beep means get ready, five short ones are the lights, a long high one is the start.
-
-**Driver.** The driver starts the same program and chooses "Driver" in "Settings". One screen then shows what is missing, the invitation for the
-engineer and the radio.
 
 **Starting grid.** One place is enough for solo runs. Places, distance to the line, accuracy and spacing are set for each track.
 With several places choose the driver's one in "Race" before the start.
@@ -109,6 +95,35 @@ With several places choose the driver's one in "Race" before the start.
 "Reverse track" turns the stage around.
 
 "To file" and "From file" move a track to another computer.
+
+## Driver
+
+The driver starts the same program and chooses "Driver" in "Settings". One screen shows what is still missing: plugin, game, access for the engineer,
+radio. It also has the invitation for the engineer, the talk button and the log. The program can be minimised while driving.
+
+## Radio
+
+1. Turn it on in "Radio" on both computers and choose the same frequency. Six channels keep their frequencies.
+2. Hold the talk button, speak, release. It is right Ctrl; "Assign" takes any key, mouse button or wheel button, and it works inside the game.
+3. While somebody talks to you the channel is busy: two cannot talk at once. A transmission ends after 60 seconds.
+
+| Setting | What it does |
+|---|---|
+| Listen to all channels | Hears all six. For 6 seconds after a call you answer on the channel it came from |
+| Interference | Hiss of the set, from clean to rough |
+| Car noise | Only for the driver: engine and wind behind the voice, following revs, throttle and speed. 0 turns it off |
+| Squelch | Silence between transmissions. Without it the air hisses |
+| Signal weakens away from the pits | Needs a "Pits" marker on the map: clear up to 800 m, breaks up towards 6 km |
+| Beep at the end | Tells the other side that you have finished. Racing teams do without it |
+| Start signals | A double low beep means get ready, five short ones are the lights, a long high one is the start |
+| Computer voice | For trying things alone, off by default. In a race only live people are heard |
+
+"Test" plays your own voice the way the radio sounds. If the microphone is pulled out, the program takes the system one and returns to yours later.
+The speaker at the top right is the common volume of the program. How it works inside: [RADIO.md](RADIO.md).
+
+## Log
+
+Events of the race and short lines typed by the engineer or the driver, the same on both sides. A line of the engineer is also shown on the HUD.
 
 ## Race
 
@@ -138,7 +153,7 @@ Charts are drawn over distance, so you see where on the track time was lost.
 
 The HUD is drawn over the game, so the game must run in a borderless window. It does not catch the mouse.
 
-World commands are typed into the console of the game like on the keyboard. Close the game first and press "Enable console":
+On Linux there is no HUD and no world commands yet. World commands are typed into the console of the game like on the keyboard. Close the game first and press "Enable console":
 `g_developer 1` and `g_console 1` appear in `config.cfg`, the old file stays as `config.cfg.pitwall.bak`.
 
 ## Money and level
@@ -165,4 +180,4 @@ The plugin in the game is updated by itself when the game is closed.
 
 ## Where the data is
 
-`%LOCALAPPDATA%\PitWall-ETS2`. Copy this folder to move everything to another computer.
+`%LOCALAPPDATA%\PitWall-ETS2`, on Linux `~/.local/share/PitWall-ETS2`. Copy this folder to move everything to another computer.

@@ -1,10 +1,10 @@
 # Data formats
 
-Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, another one is set with `--data <folder>`.
+Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, on Linux `$XDG_DATA_HOME/PitWall-ETS2` (usually `~/.local/share/PitWall-ETS2`); another one is set with `--data <folder>`.
 
 | Path | Contents |
 |---|---|
-| `config.json` | Game folder, chosen track, HUD, demo, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `windows` (layout), `ui` (map layers, quick messages, wheel sizes) |
+| `config.json` | Game folder, chosen track, HUD, demo, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `windows` (layout), `ui` (map layers, quick messages, `drivers`, `role`, `volume` 0–1, `radio`: `on, channel, memory, volume, noise, cabin, squelch, distance, roger, scan, prompts, voice, mic, key, keyName`) |
 | `garage.json` | Car setups: `cars.<id>.{active, setups[{id, name, values}], zones}`, `physicsCar` |
 | `markers.json` | Map markers: `id, name, kind, x, z` |
 | `update/` | Downloaded update |
@@ -33,7 +33,9 @@ Crossed lines are in `passes`: `lap, gate, t, segment, speed, missed`.
 
 ## Shared memory
 
-`Local\PitWallETS2Data`, structures in `src/shared/telemetry_protocol.h`, protocol version 5 (gear ratios and final drive added).
+`Local\PitWallETS2Data`, structures in `src/shared/telemetry_protocol.h`, protocol version 6.
+Under Wine it is the file `ets2-pitwall.shm` next to the plugin, see [LINUX.md](LINUX.md#telemetry-from-proton).
+Version 5 added gear ratios and final drive, version 6 the place of every wheel (`ahead`, `side`), its `slip` and the learned rolling radius `trim`.
 
 - The snapshot is protected by the counter `seq`: odd means it is being written, the reader tries again.
 - Ring buffer of 4096 samples, `ringCount` is how many were written in total.

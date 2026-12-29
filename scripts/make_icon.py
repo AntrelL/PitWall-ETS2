@@ -23,4 +23,5 @@ sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 images = [draw(n) for n in sizes]
 out = Path(__file__).parent.parent / 'assets' / 'pitwall.ico'
 images[-1].save(out, sizes=[(n, n) for n in sizes], append_images=images[:-1])
+images[-1].save(Path(__file__).parent.parent / 'docs' / 'images' / 'logo.png')
 print(out, out.stat().st_size)

@@ -59,6 +59,10 @@ network, nor the refresh rate of the interface, nor the sound can change them. T
 The microphone and the audio thread exist only on secure pages. `main.cpp` therefore answers `https://pitwall.invalid/` itself; nothing goes to the network.
 Only the microphone permission is granted. It is opened when the radio is turned on, and closed when it is turned off.
 
+## Changes of the microphone
+
+`Radio.unplugged()` ends a transmission when the microphone disappears, `Radio.plugged()` takes the chosen one when it is there, otherwise the one of the system.
+
 ## Not checked
 
 Two real computers, a real wheel, a real microphone. The self-test uses a generated microphone and a second copy of the program.

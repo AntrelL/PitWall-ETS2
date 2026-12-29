@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.3 — 2026-12-29
+
+- Radio: a microphone that is pulled out or plugged in while the radio is on is noticed. The transmission ends, the chosen microphone comes back by itself.
+- Radio page uses the whole width of a wide monitor.
+- English: the chart of the gear is called "Gear" again, not "Transmitting".
+- User guide: own sections for the radio, the driver and the log. A step-by-step plan for the first session with the real game.
+
 ## 0.9.2 — 2026-12-29
 
 - Radio: the way through the air is calculated like a real FM link. A weak signal hisses, clicks, flutters with the speed of the car and breaks up

@@ -37,6 +37,20 @@ shows exactly what to say: metres forward, metres aside, degrees.
 **Radio without a codec library.** Mu-law at 8 kHz needs 64 kbit/s, nothing beside a video stream, and a real set sounds no better.
 It works the same in every browser, so also on Linux.
 
+**The FM link of the radio is calculated, not imitated with noise samples.** Voice, carrier, fading, noise and discriminator cost little at 24 kHz,
+and hiss, clicks and flutter come out right for every distance and speed without tuning each of them by ear.
+
+**Only live voices.** No synthetic and no pre-recorded phrases in a race. It is the owner's decision for the sake of realism.
+
+**The engineer reads the state, the driver the command.** "1.5 m to the right of the place" for the pit wall, "Move left" for the driver.
+
+**The front axle crosses the lines.** Real light beams see the nose of a car, not its middle, and cars of different length must be timed alike.
+
+**The rolling radius of a tyre is learned while driving.** The files of a car name the radius of an unloaded tyre; with it every wheel would seem to slip a little.
+
+**The browser of the user on Linux.** A window of our own would need GTK and WebKit of the right versions on every distribution. A browser is always there,
+and the program stays one static file.
+
 **The drawn car is about 0.1 s late.** `Glide` in `map.js` draws it between two received positions. Predicting ahead would be faster but shows
 places where the car never was. Timing and numbers are not delayed.
 
