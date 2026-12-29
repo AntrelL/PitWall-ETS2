@@ -18,7 +18,7 @@ function AtlasView() {
       }
       m.marks();
       if (sel && (sel.kind !== 'marker' || !MapLayers[markLayer(sel.type)])) { const [x, y] = m.toScreen(sel.x, sel.z); m.g.strokeStyle = '#eef1f4'; m.g.lineWidth = 2; m.g.beginPath(); m.g.arc(x, y, 10, 0, 7); m.g.stroke(); }
-      if (l && l.target) { const c = shownCar(); if (c) m.line([[c.x, c.z], [l.target.x, l.target.z]], '#5fb3ff', 2, [7, 7]); m.pin(l.target.x, l.target.z, l.target.name, '#5fb3ff', true); }
+      if (l && l.target) { m.guide(l.target); m.pin(l.target.x, l.target.z, l.target.name, '#5fb3ff', true); }
       if (ruler) { m.line(ruler, '#eef1f4', 2, [2, 6]); for (const [x, z] of ruler) { const [a, b] = m.toScreen(x, z); m.g.fillStyle = '#eef1f4'; m.g.beginPath(); m.g.arc(a, b, 4, 0, 7); m.g.fill(); } }
       m.drivers();
     },
@@ -68,11 +68,11 @@ function AtlasView() {
   function showInfo(live) {
     const l = S.live, target = l && l.target, c = car(), q = sel;
     const dist = q && c ? fmtDist(Math.hypot(q.x - c.x, q.z - c.z)) : '';
-    const key = JSON.stringify([q, target, ruler, dist]);
+    const key = JSON.stringify([q, target && { ...target, left: target.left && fmtDist(target.left) }, ruler, dist]);
     if (live && key === infoKey) return;
     infoKey = key;
     fill(info,
-      target && h('div.guiding', {}, h('div.grow', {}, h('div.dim', {}, 'Гонщик едет к точке'), h('b', {}, target.name)), h('button', { onclick: () => guide(null) }, 'Отменить')),
+      target && h('div.guiding', {}, h('div.grow', {}, h('div.dim', {}, 'Гонщик едет к точке'), h('b', {}, target.name), target.left && h('div.num', {}, 'По дороге ' + fmtDist(target.left))), h('button', { onclick: () => guide(null) }, 'Отменить')),
       ruler ? [h('h3', {}, 'Линейка'), h('div.num.dist', {}, fmtDist(pathLength(ruler))), h('p.dim', {}, 'Щёлкайте по карте, чтобы добавить точки. Расстояние считается по прямой.'), h('div.row', {}, h('button', { disabled: !ruler.length, onclick: () => { ruler.pop(); map.dirty = true; showInfo(); } }, 'Убрать точку'), h('button', { onclick: () => setRuler(false) }, 'Готово'))]
       : q ? [h('div', {}, h('h2', {}, q.name), h('div.dim', {}, [q.country, q.mod && 'из ProMods или нового DLC'].filter(Boolean).join(', ') || `x ${Math.round(q.x)}, z ${Math.round(q.z)}`)),
         q.kind === 'track' && trackById(q.id) && (() => { const t = trackById(q.id), best = runById(t.bestRun); return h('div.kv', { style: 'grid-template-columns:auto 1fr' }, t.path.length > 1 && [h('span', {}, 'Длина'), h('b', {}, fmtDist(pathLength(closedPath(t))))], h('span', {}, 'Тип'), h('b', {}, t.circuit ? 'Кольцо' : 'Из А в Б'), h('span', {}, 'Линий'), h('b', {}, String(t.gates.length)), h('span', {}, 'Рекорд'), h('b', {}, best ? fmtTime(best.total) : '—')); })(),
@@ -80,7 +80,7 @@ function AtlasView() {
         dist && h('div.dim', {}, 'От машины по прямой ', h('b.num', { style: 'color:var(--ink)' }, dist)),
         h('div.row.wrap', {}, h('button.primary', { disabled: !c, onclick: () => guide(q) }, 'Направить гонщика'), q.kind === 'marker'
           ? [h('button', { onclick: act(async () => { const name = await ask({ title: 'Название метки', ok: 'Сохранить', input: q.name }); if (name) { await saveMarkers(S.markers.map(m => m.id === q.id ? { ...m, name } : m)); select({ ...q, name }); } }) }, 'Переименовать'), h('select', { style: 'width:auto', 'aria-label': 'Тип метки', onchange: act(async e => { const type = e.target.value; if (!MapLayers[markLayer(type)]) setLayer(markLayer(type), true); await saveMarkers(S.markers.map(m => m.id === q.id ? { ...m, kind: type } : m)); select({ ...q, type }); }) }, Object.entries(MarkerKinds).map(([k, [n]]) => h('option', { value: k, selected: k === (q.type || '') }, n))), h('button.danger', { onclick: () => { const old = S.markers; sel = null; saveMarkers(old.filter(m => m.id !== q.id)); toast('Метка удалена', { action: 'Вернуть', onaction: () => saveMarkers(old) }); } }, 'Удалить')]
-          : h('button', { onclick: () => addMarker(q.x, q.z, q.kind === 'city' ? q.name : '') }, 'Поставить метку'))]
+          : null, h('button', { title: 'Их можно вставить в поиск', onclick: act(async () => { await navigator.clipboard.writeText(`${Math.round(q.x)}; ${Math.round(q.z)}`); toast('Координаты скопированы'); }) }, 'Скопировать координаты'), q.kind !== 'marker' && h('button', { onclick: () => addMarker(q.x, q.z, q.kind === 'city' ? q.name : '') }, 'Поставить метку'))]
       : h('p.dim', {}, 'Щёлкните по карте или найдите место. Правая кнопка мыши сразу ставит метку.'));
   }
   function setRuler(on) { ruler = on ? [] : null; sel = null; tools(); showInfo(); map.dirty = true; }
@@ -95,6 +95,8 @@ function AtlasView() {
     const marks = S.markers.filter(q => hit(q.name)).map(q => item(markPlace(q), (MarkerKinds[q.kind] || MarkerKinds[''])[0]));
     const tracks = S.tracks.filter(t => t.gates.length && hit(t.name)).map(t => item({ kind: 'track', id: t.id, name: t.name, x: t.gates[0].x, z: t.gates[0].z }, 'Трасса'));
     const cities = CITIES.filter(c => hit(c[0]) || hit(COUNTRY_NAMES[c[1]])).sort((a, b) => a[0].localeCompare(b[0])).map(c => item(cityPlace(c), COUNTRY_NAMES[c[1]]));
+    const xz = /^\s*x?\s*([-−]?\d+(?:\.\d+)?)\s*[;,\s]\s*z?\s*([-−]?\d+(?:\.\d+)?)\s*$/i.exec(query), num = s => +s.replace('−', '-');
+    if (xz) marks.unshift(item({ kind: 'point', name: 'Точка на карте', x: num(xz[1]), z: num(xz[2]) }, `x ${num(xz[1])}, z ${num(xz[2])}`));
     const all = [...marks, ...tracks, ...cities];
     fill(results, all.length ? all : h('p.dim.pad', {}, 'Ничего не найдено.'));
   }

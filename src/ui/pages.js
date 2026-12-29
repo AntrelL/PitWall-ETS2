@@ -4,6 +4,7 @@ function PitView() {
     const t = trackById(S.selectedTrack), l = S.live;
     if (t) { if (MapLayers.tracks) m.track(closedPath(t), sectorTint(t, l)); if (MapLayers.gates) t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && t, label: MapLayers.gateNames && gateLabel(g, i, t.circuit, t.gates.length) })); }
     m.marks();
+    if (l && l.target) m.guide(l.target);
     if (l && l.target) m.pin(l.target.x, l.target.z, l.target.name, '#5fb3ff', true);
     m.drivers();
   } });

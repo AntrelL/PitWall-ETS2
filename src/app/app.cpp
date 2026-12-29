@@ -39,7 +39,44 @@ void App::updatePlugin() {
     catch (const std::exception&) {}                        // the settings page shows the state and offers a retry
 }
 
-void App::setTarget(std::optional<Vec2> at, const std::string& name) { target_ = at; targetName_ = at ? name : ""; hud_.setTarget(at, targetName_); }
+void App::setTarget(std::optional<Vec2> at, const std::string& name) {
+    target_ = at; targetName_ = at ? name : "";
+    hud_.setTarget(at, targetName_);
+    findGuide();
+}
+
+const RoadGraph& App::graph() {
+    if (!graph_ || graphPoints_ != roads_->points().size()) { graph_ = std::make_unique<RoadGraph>(roads_->points()); graphPoints_ = roads_->points().size(); }
+    return *graph_;
+}
+
+static Json pairs(const std::vector<Vec2>& points) {
+    Json a = Json::array();
+    for (const Vec2& p : points) a.push_back({std::round(p.x * 10) / 10, std::round(p.z * 10) / 10});
+    return a;
+}
+
+void App::findGuide() {
+    const bool had = !guide_.empty();
+    guide_.clear(); sinceGuide_ = 0;
+    if (target_ && connection_ == Connection::Live) if (RouteLeg l = graph().route({{car_.x, car_.z}, *target_}, false).at(0); l.onRoad) guide_ = std::move(l.path);
+    hud_.setGuide(std::nullopt, 0);
+    if (had || !guide_.empty()) send("guide", {{"path", pairs(guide_)}});
+}
+
+// The way is found again when the driver leaves it, and looked for now and then when there was none.
+void App::guideStep(double seconds) {
+    if (!target_ || connection_ != Connection::Live) return;
+    sinceGuide_ += seconds;
+    const Vec2 car{car_.x, car_.z};
+    if (guide_.empty()) { if (sinceGuide_ > 10) findGuide(); }
+    else if (sinceGuide_ > 3 && nearestOnPath(guide_, car).offset > 60) findGuide();
+    if (guide_.empty()) return;
+    const Following f = follow(guide_, car, std::max(30.0, std::abs(double(car_.speed)) * 1.5));
+    const double rest = length(*target_ - guide_.back());        // the point may lie beside the road
+    guideLeft_ = f.left + f.offset + rest;
+    hud_.setGuide(f.left < 30 ? *target_ : f.aim, guideLeft_);
+}
 
 Json App::updateState() const {
     static constexpr const char* names[] = {"idle", "checking", "upToDate", "available", "downloading", "ready", "failed"};
@@ -161,7 +198,7 @@ static bool starts(const std::string& s, std::initializer_list<const char*> list
 
 // What the driver's computer does for the engineer. Files, saves, settings and the installation stay in the driver's hands.
 static bool allowedRemotely(const std::string& m) {
-    return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" ||
+    return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" ||
            m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio."});
 }
 // Requests about this computer itself are never sent to the driver.
@@ -270,7 +307,7 @@ void App::openLibrary(bool demo) {
     connection_ = Connection::Offline;
     snapshot_ = {}; car_ = {};
     recording_ = false; recorded_.clear(); newRoads_ = Json::array(); pinnedReference_.clear();
-    setTarget(std::nullopt, "");
+    setTarget(std::nullopt, ""); graph_.reset();
     const fs::path root = demo ? dataDir_ / "demo" : dataDir_;
     store_ = std::make_unique<Store>(root);
     roads_ = std::make_unique<RoadMap>(root / "roads.bin");
@@ -412,6 +449,7 @@ void App::tick(double seconds) {
         send("race", {{"type", "info"}, {"text", "Гонщик на месте: " + targetName_}});
         setTarget(std::nullopt, "");
     }
+    guideStep(seconds);
     if (updater_.takeChange()) {
         send("update", updateState());
         if (updater_.state().status == Updater::Status::Ready) {
@@ -438,6 +476,7 @@ static const char* connectionName(Connection c) {
 void App::pushLive() {
     Json j{{"connection", connectionName(connection_)}, {"demo", demo_}, {"race", engine_.status()}, {"recording", recording_}};
     if (target_) j["target"] = {{"x", target_->x}, {"z", target_->z}, {"name", targetName_}};
+    if (target_ && !guide_.empty()) j["target"]["left"] = guideLeft_;
     if (recording_) j["recordedPoints"] = recorded_.size();
     if (connection_ == Connection::Live || connection_ == Connection::Paused) {
         const Snapshot& s = snapshot_;
@@ -491,7 +530,7 @@ Json App::state() const {
     Json out{{"demo", demo_}, {"hud", hud_.enabled()}, {"hudAvailable", Hud::kAvailable},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
-            {"markers", markers()}};
+            {"markers", markers()}, {"guide", pairs(guide_)}};
     out.update(ownState());
     return out;
 }
@@ -803,6 +842,14 @@ Json App::call(const std::string& method, const Json& p) {
     if (method == "demo.set" && link_.remote()) throw std::runtime_error("Это можно сделать только на компьютере гонщика");
     if (method == "demo.set") { const bool on = p.at("on"); config_["demo"] = on; openLibrary(on); return state(); }
     if (method == "roads.clear") { roads_->clear(); return true; }
+    if (method == "roads.route") {                             // the way through the points along known roads
+        std::vector<Vec2> points;
+        for (const Json& q : p.at("points")) points.push_back({q.at(0), q.at(1)});
+        if (points.size() > 200) throw std::runtime_error("Слишком много точек");
+        Json legs = Json::array();
+        for (const RouteLeg& l : graph().route(points, p.value("closed", false))) legs.push_back({{"path", pairs(l.path)}, {"length", l.length}, {"onRoad", l.onRoad}});
+        return {{"legs", legs}};
+    }
     if (method == "file.save") {
         const fs::path f = host_.pickFile(p.at("name"), true);
         if (f.empty()) return false;

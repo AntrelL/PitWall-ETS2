@@ -81,11 +81,14 @@ void from_json(const Json& j, Grid& g) {
 }
 
 void to_json(Json& j, const Track& t) {
-    Json path = Json::array();
-    for (const Vec2& p : t.path) path.push_back({std::round(p.x * 10) / 10, std::round(p.z * 10) / 10});
+    const auto list = [](const std::vector<Vec2>& points) {
+        Json a = Json::array();
+        for (const Vec2& p : points) a.push_back({std::round(p.x * 10) / 10, std::round(p.z * 10) / 10});
+        return a;
+    };
     j = {{"id", t.id}, {"name", t.name}, {"notes", t.notes}, {"circuit", t.circuit},
          {"standingStart", t.standingStart}, {"grid", t.grid}, {"laps", t.laps}, {"revision", t.revision},
-         {"gates", t.gates}, {"path", std::move(path)}, {"createdAt", t.createdAt}, {"updatedAt", t.updatedAt}};
+         {"gates", t.gates}, {"path", list(t.path)}, {"points", list(t.points)}, {"createdAt", t.createdAt}, {"updatedAt", t.updatedAt}};
 }
 void from_json(const Json& j, Track& t) {
     t.id = j.value("id", "");
@@ -99,9 +102,11 @@ void from_json(const Json& j, Track& t) {
     t.gates = j.value("gates", std::vector<Gate>{});
     t.createdAt = j.value("createdAt", "");
     t.updatedAt = j.value("updatedAt", "");
-    t.path.clear();
-    if (j.contains("path"))
-        for (const Json& p : j.at("path")) t.path.push_back({p.at(0).get<double>(), p.at(1).get<double>()});
+    const auto list = [&](const char* key, std::vector<Vec2>& out) {
+        out.clear();
+        if (j.contains(key)) for (const Json& p : j.at(key)) out.push_back({p.at(0).get<double>(), p.at(1).get<double>()});
+    };
+    list("path", t.path); list("points", t.points);
 }
 
 } // namespace pitwall

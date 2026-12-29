@@ -212,6 +212,9 @@ async function selftest(part) {
       const kept0 = (await rpc('state')).ui.drivers; check('driver named and coloured', kept0.length === 1 && kept0[0].name === 'Антон' && kept0[0].color === '#ff9447' && driversNow()[0].color === '#ff9447', kept0);
       await until(() => S.live.car.speed > 15, 20000); const from = { ...S.live.car }; await until(() => Math.hypot(S.live.car.x - from.x, S.live.car.z - from.z) > 4, 3000); const to = S.live.car, way = (Math.atan2(to.x - from.x, from.z - to.z) * 180 / Math.PI + 360) % 360, off = Math.abs((azimuth(to.h) - way + 540) % 360 - 180);
       check('compass shows the direction of travel', off < 15, [azimuth(to.h), way]); check('map overflow', !overflow().length, overflow()); await shot('compass');
+      const goal = byName('Демо-кольцо').path[Math.floor(byName('Демо-кольцо').path.length * .5)];
+      await v.api.guide({ name: 'Road', x: goal[0], z: goal[1] }); check('guided along the road', await until(() => S.guide.length > 5 && S.live.target && S.live.target.left > 0, 2000) && S.live.target.left > Math.hypot(S.live.car.x - goal[0], S.live.car.z - goal[1]) - 30, [S.guide.length, S.live.target]);
+      m.fit([goal, [S.live.car.x, S.live.car.z]]); await shot('guide');
       await v.api.guide({ name: 'Berlin', x: berlin[2], z: berlin[3] }); check('driver guided', await until(() => S.live.target && S.live.target.name === 'Berlin', 1000)); await shot('berlin');
       await rpc('dev.hud', { name: 'hud-target', target: [berlin[2], berlin[3], 'Berlin'] }); await sleep(200);
       v.api.setRuler(true); v.map.onpointer('click', { x: 0, z: 0 }); v.map.onpointer('click', { x: 3000, z: 4000 }); check('ruler', $('.dist').textContent === '5.00 км', $('.dist').textContent);
@@ -256,6 +259,17 @@ async function selftest(part) {
     click('Разделить на секторы'); await sleep(100); $('#dialog input').value = '3'; click('Разделить'); await sleep(100);
     check('split sprint', Draft.track.gates.length === 4 && Math.abs(Draft.track.gates[0].heading) < 1e-6, Draft.track.gates.map(g => [g.x, g.z, g.heading]));
     await v.api.save(); check('saved', S.tracks.length === 3 && !Draft.dirty);
+    // The way through points, along the roads the demo driver has made.
+    const demo = byName('Демо-кольцо').path, far = i => demo[Math.floor(demo.length * i)];
+    await v.api.open(newTrack()); v.api.setMode('points'); await v.api.findWay([far(.1), far(.4), far(.7)]);
+    const len = pathLength(closedPath(Draft.track)), lap = pathLength(closedPath(byName('Демо-кольцо')));
+    check('route by points', Draft.track.points.length === 3 && Draft.track.path.length > 15 && len > lap * .6 && len < lap * 1.4 && Draft.track.path.every(q => nearest([...demo, demo[0]], ...q).off < 40), [len, lap]);
+    v.map.fit(); const mid = far(.25), [px, py] = v.map.toScreen(...mid), way = nearest(Draft.track.path, ...mid);
+    v.api.onpointer('click', { x: way.x, z: way.z, px, py }); await until(() => Draft.track.points.length === 4, 2000);
+    check('point in the middle', Draft.track.points.length === 4 && Math.hypot(Draft.track.points[1][0] - way.x, Draft.track.points[1][1] - way.z) < 1, Draft.track.points);
+    const [ax, ay] = v.map.toScreen(...Draft.track.points[1]); v.api.onpointer('context', { px: ax, py: ay }); check('point removed', await until(() => Draft.track.points.length === 3, 2000)); check('points overflow', !overflow().length && $('.tracks .mapbar').offsetHeight < 50, overflow()); await shot('points');
+    await v.api.findWay([far(.1), [far(.1)[0] + 90000, 0]]); check('no road there', Draft.track.path.length >= 2); v.api.setMode('select');
+    const closing = v.api.open(byName('Проверка')); await sleep(100); if ($('#dialog').open) click('Не сохранять'); await closing;
     }
     if (kind === 'editor') {
       // A rally stage: from A to B, and the same road the other way.

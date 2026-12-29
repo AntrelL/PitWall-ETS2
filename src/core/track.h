@@ -38,6 +38,7 @@ struct Track {
     int  revision = 1;            // grows when timing geometry changes; runs compare inside one revision
     std::vector<Gate> gates;
     std::vector<Vec2> path;       // optional racing route shown on the map and HUD
+    std::vector<Vec2> points;     // the route was found through these points, only for editing it further
     std::string createdAt, updatedAt;
 
     size_t gatesPerLap() const { return gates.size(); }

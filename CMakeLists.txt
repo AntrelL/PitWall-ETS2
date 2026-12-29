@@ -30,7 +30,7 @@ target_include_directories(ets2-pitwall SYSTEM PRIVATE thirdparty/scs-sdk/includ
 # Race logic and storage: no windows, no UI.
 add_library(core STATIC
     src/core/track.cpp src/core/run.cpp src/core/race_engine.cpp src/core/files.cpp
-    src/core/store.cpp src/core/saves.cpp src/core/demo.cpp
+    src/core/store.cpp src/core/road_graph.cpp src/core/saves.cpp src/core/demo.cpp
     src/core/archive.cpp src/core/sii.cpp src/core/garage.cpp src/core/setups.cpp)
 target_include_directories(core PUBLIC src/core src/shared)
 target_include_directories(core SYSTEM PUBLIC thirdparty/nlohmann)

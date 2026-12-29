@@ -357,6 +357,15 @@ class MapView {
     g.strokeStyle = color; g.lineWidth = width; g.lineCap = g.lineJoin = 'round'; g.setLineDash(dash || []);
     g.stroke(this.path(points)); g.setLineDash([]);
   }
+  // The way of the driver to a chosen point: along known roads, otherwise straight.
+  guide(target) {
+    const c = shownCar(), way = S.guide || [];
+    if (!c) return;
+    if (way.length < 2) { this.line([[c.x, c.z], [target.x, target.z]], '#5fb3ff', 2, [7, 7]); return; }
+    const n = nearest(way, c.x, c.z); let run = 0, i = 1;
+    for (; i < way.length - 1; i++) { run += Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]); if (run > n.dist) break; }
+    this.line([[c.x, c.z], ...way.slice(i)], '#5fb3ff', 4); this.line([way[way.length - 1], [target.x, target.z]], '#5fb3ff', 2, [7, 7]);
+  }
   path(points) { return curve(points.map(p => this.toScreen(p[0], p[1]))); }
   // The way just driven: a ribbon that starts thin and clear and ends full at the drawn car, not at the newest position.
   // It is laid over itself from later and later points, so it fades along the way, also in bends.

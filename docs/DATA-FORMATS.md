@@ -21,8 +21,8 @@ A damaged file is skipped and not deleted.
 
 ## Track
 
-`id, name, notes, circuit, standingStart, grid, laps, revision, gates, path, createdAt, updatedAt`.
-Line: `id, name, x, y, z, heading, width, hasHeight`. Route: `[[x,z],...]`. Lines are stored in driving order.
+`id, name, notes, circuit, standingStart, grid, laps, revision, gates, path, points, createdAt, updatedAt`.
+Line: `id, name, x, y, z, heading, width, hasHeight`. Route (`path`): `[[x,z],...]`; `points` are the places it was found through, only for editing it further. Lines are stored in driving order.
 Grid: `slots, first, spacing, tolerance, poleRight`. Tracks without it get one place 4 m before the line. A run also has `slot`, from 0.
 
 ## Trace of a run

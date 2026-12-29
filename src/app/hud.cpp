@@ -142,10 +142,10 @@ void Hud::update(const RaceEngine& e, const MotionSample& car, bool live) {
     }
     if (guiding) {
         g.FillRectangle(&panel, 0, 0, kWidth, 120);
-        const double d = length(*target_ - Vec2{car.x, car.z});
+        const double d = aim_ ? left_ : length(*target_ - Vec2{car.x, car.z});
         wchar_t b[64];
         if (d >= 1000) std::swprintf(b, 64, L"%.1f км", d / 1000); else std::swprintf(b, 64, L"%.0f м", d);
-        arrow(80, 60, bearing(*target_), amber);
+        arrow(80, 60, bearing(aim_ ? *aim_ : *target_), amber);
         text(wide(targetName_), 24, {150, 10, 452, 44}, dim);
         text(b, 42, {150, 50, 452, 60}, ink);
     }

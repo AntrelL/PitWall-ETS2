@@ -200,6 +200,9 @@ One place that answers "who drives what, with which setup, and what has it cost"
 
 The user marks points, the program finds the way along the roads, as a navigator does. Nobody has to draw a line by hand.
 
+Done in 0.10.0 for driven roads (`src/core/road_graph.cpp`): search, dragging and adding points, guiding the driver along the way and finding it again.
+Left: the roads of the game files, directions and ferries, "fastest", crossings that are really bridges, spoken directions. The original plan:
+
 - **Road graph.** Two sources behind one interface: the roads already driven (`RoadMap`, available now) and the network from the game files
   (`base_map.scs`, DLC, map mods; needs the game). Directions, lanes and ferries come only from the second one.
 - **Search.** A* between neighbouring points; the points can be dragged, added in the middle and removed, the way is recalculated at once.

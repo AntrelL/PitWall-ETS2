@@ -1,10 +1,11 @@
 // ---- track editor -------------------------------------------------------------------
 const Draft = { track: null, dirty: false, undo: [], redo: [] };
 const uid = () => 'g' + Math.random().toString(36).slice(2, 9);
-const newTrack = () => ({ id: '', name: L('Новая трасса'), notes: '', circuit: true, standingStart: true, grid: { ...GRID }, laps: 3, gates: [], path: [] });
+const newTrack = () => ({ id: '', name: L('Новая трасса'), notes: '', circuit: true, standingStart: true, grid: { ...GRID }, laps: 3, gates: [], path: [], points: [] });
 
 function TracksView() {
   let mode = 'select', sel = -1, grab = null, ghost = null, drawing = null;
+  let pts = null, asked = 0, gaps = [], gone = false;                // points of the route while the way is being found; pieces without a known road
   const list = h('div.list.grow.scroll'), inspector = h('div.pad.stack.grow.scroll'), foot = h('div.pad.row.wrap', { style: 'border-top:1px solid var(--line)' });
   const hint = h('div.maphint'), bar = h('div.mapbar');
 
@@ -19,6 +20,10 @@ function TracksView() {
         if (drawing && ghost && t.path.length) m.line([t.path[t.path.length - 1], [ghost.x, ghost.z]], '#5fb3ff', 2, [6, 6]);
         t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && t, selected: i === sel, color: i === sel ? '#5fb3ff' : '#eef1f4', label: gateLabel(g, i, t.circuit, t.gates.length) }));
         if (sel >= 0 && mode === 'select') { const [x, y] = handle(m, t.gates[sel]); m.g.beginPath(); m.g.arc(x, y, 7, 0, 7); m.g.fillStyle = '#5fb3ff'; m.g.fill(); }
+        if (mode === 'points') {
+          for (const g of gaps) m.line(g, '#ffcf40', 3, [8, 7]);
+          (pts || t.points || []).forEach(([x, z], i) => { const [a, b] = m.toScreen(x, z), g = m.g; g.beginPath(); g.arc(a, b, 10, 0, 7); g.fillStyle = '#12171d'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#5fb3ff'; g.stroke(); g.fillStyle = '#eef1f4'; g.font = '600 12px Segoe UI'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), a, b + .5); });
+        }
         if (mode === 'gate' && ghost) m.gate(ghost, { color: 'rgba(95,179,255,.8)' });
       }
       const l = S.live;
@@ -41,7 +46,7 @@ function TracksView() {
   }
   function step(from, to) {
     if (!from.length) return;
-    to.push(JSON.stringify(Draft.track)); Draft.track = JSON.parse(from.pop()); Draft.dirty = true; Draft.merge = null;
+    to.push(JSON.stringify(Draft.track)); Draft.track = JSON.parse(from.pop()); Draft.dirty = true; Draft.merge = null; asked++; pts = null; gaps = [];
     sel = Math.min(sel, Draft.track.gates.length - 1); render();
   }
   function snapped(p) {
@@ -66,12 +71,44 @@ function TracksView() {
     render();
   }
 
+  // The way through the points along known roads. An answer that comes after a newer question is dropped.
+  const findWay = act(async points => {
+    const t = Draft.track, run = ++asked;
+    pts = points; map.dirty = true;
+    try {
+      const legs = points.length > 1 ? (await rpc('roads.route', { points, closed: t.circuit })).legs : [];
+      if (run !== asked || Draft.track !== t || gone) return;
+      const path = [];
+      for (const l of legs) for (const q of l.path) { const p = path[path.length - 1]; if (!p || Math.hypot(p[0] - q[0], p[1] - q[1]) > .5) path.push(q); }
+      if (t.circuit && path.length > 2 && Math.hypot(path[0][0] - path[path.length - 1][0], path[0][1] - path[path.length - 1][1]) < .5) path.pop();
+      const way = simplify(path, 1);
+      gaps = legs.filter(l => !l.onRoad).map(l => l.path);
+      change(t => { t.points = points; t.path = way; });
+    } finally { if (run === asked) { pts = null; map.dirty = true; } }
+  });
+  const pointAt = p => (pts || Draft.track.points || []).findIndex(([x, z]) => { const [a, b] = map.toScreen(x, z); return Math.hypot(a - p.px, b - p.py) < 14; });
+  // A click on the found way puts the new point between its neighbours, elsewhere it goes to the end.
+  function addPoint(p) {
+    const t = Draft.track, all = [...(pts || t.points || [])], way = closedPath(t), n = all.length > 1 && !pts && nearest(way, p.x, p.z);
+    let at = all.length;
+    if (n && n.off * map.scale < 9) { const later = all.findIndex((q, i) => i && nearest(way, q[0], q[1]).dist > n.dist); if (later > 0) at = later; }
+    all.splice(at, 0, [p.x, p.z]); findWay(all);
+  }
+
   function onpointer(type, p) {
     const t = Draft.track;
     if (!t) return false;
+    if (mode === 'points') {
+      if (type === 'down') { const i = pointAt(p); if (i >= 0) { grab = { point: i, px: p.px, py: p.py }; return true; } return false; }
+      if (type === 'drag' && grab) { if (grab.on || Math.hypot(p.px - grab.px, p.py - grab.py) > 4) { grab.on = true; pts = (pts || t.points).map((q, i) => i === grab.point ? [p.x, p.z] : q); map.dirty = true; } return true; }
+      if (type === 'up') { const g = grab; grab = null; if (g && g.on) findWay(pts); return true; }
+      if (type === 'context') { const i = pointAt(p); if (i >= 0) findWay((pts || t.points).filter((_, k) => k !== i)); }
+      if (type === 'click') addPoint(p);
+      return false;
+    }
     if (mode === 'path') {
       if (type === 'hover') { ghost = p; map.dirty = true; }
-      if (type === 'down') { const last = t.path[t.path.length - 1]; if (!last || Math.hypot(last[0] - p.x, last[1] - p.z) * map.scale > 4) change(t => t.path.push([p.x, p.z])); return true; }
+      if (type === 'down') { const last = t.path[t.path.length - 1]; if (!last || Math.hypot(last[0] - p.x, last[1] - p.z) * map.scale > 4) change(t => { t.path.push([p.x, p.z]); t.points = []; }); return true; }
       if (type === 'double') setMode('select');
       return false;
     }
@@ -98,7 +135,7 @@ function TracksView() {
     return false;
   }
 
-  const hints = { select: '', gate: 'Щёлкните по дороге, чтобы поставить линию. Потяните, чтобы задать направление.', path: 'Отмечайте маршрут щелчками по ходу движения. Двойной щелчок или Enter завершает рисование.' };
+  const hints = { points: 'Отмечайте точки щелчками, путь между ними найдётся по проеханным дорогам. Точку можно перетащить, правая кнопка убирает её.', select: '', gate: 'Щёлкните по дороге, чтобы поставить линию. Потяните, чтобы задать направление.', path: 'Отмечайте маршрут щелчками по ходу движения. Двойной щелчок или Enter завершает рисование.' };
   function setMode(m) { mode = m; drawing = m === 'path'; ghost = null; render(); }
   async function leave() {
     if (!Draft.dirty) return true;
@@ -109,7 +146,7 @@ function TracksView() {
     if (!await leave()) return;
     load(t); map.fitted = false; map.fit();
   }
-  function load(t) { Draft.track = t ? JSON.parse(JSON.stringify(t)) : null; Draft.dirty = !!t && !t.id; Draft.undo = []; Draft.redo = []; Draft.merge = null; sel = -1; setMode('select'); }
+  function load(t) { Draft.track = t ? JSON.parse(JSON.stringify(t)) : null; Draft.dirty = !!t && !t.id; Draft.undo = []; Draft.redo = []; Draft.merge = null; sel = -1; asked++; pts = null; gaps = []; setMode('select'); }
   const save = act(async () => {
     const t = Draft.track;
     if (!t.name.trim()) throw new Error('Введите название трассы');
@@ -134,7 +171,7 @@ function TracksView() {
       if (p.length < 5) { toast('Маршрут слишком короткий, запись отброшена'); return; }
       let path = simplify(p, 1.2);
       const [a, b] = [path[0], path[path.length - 1]], closes = pathLength(path) > 300 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 60;
-      change(t => { t.path = path; if (!t.gates.length) t.circuit = closes; });
+      change(t => { t.path = path; t.points = []; if (!t.gates.length) t.circuit = closes; });
       map.fit(); toast(`Маршрут записан: ${fmtDist(pathLength(path))}`);
     } else {
       if (!S.live || S.live.connection !== 'live') throw new Error('Нет связи с игрой');
@@ -168,7 +205,7 @@ function TracksView() {
   });
   // The same road driven the other way. The start line of a circuit stays first.
   const reverse = () => change(t => {
-    t.path.reverse(); t.gates.reverse();
+    t.path.reverse(); t.gates.reverse(); (t.points || []).reverse();
     if (t.circuit) t.gates.unshift(t.gates.pop());
     for (const g of t.gates) g.heading = (g.heading + .5) % 1;
     sel = -1;
@@ -187,13 +224,14 @@ function TracksView() {
   function renderBar(live) {
     const rec = S.live && S.live.recording, connected = S.live && S.live.connection === 'live';
     const key = [mode, rec, connected, !!Draft.track, Draft.undo.length > 0, Draft.redo.length > 0].join();
-    setText(hint, rec ? `Идёт запись маршрута, точек: ${S.live.recordedPoints}` : Draft.track ? hints[mode] : '');
+    setText(hint, rec ? `Идёт запись маршрута, точек: ${S.live.recordedPoints}` : Draft.track ? (mode === 'points' && gaps.length ? 'Жёлтым отмечены участки без известной дороги: там маршрут идёт напрямую.' : hints[mode]) : '');
     if (live && key === barKey) return;
     barKey = key;
     fill(bar, Draft.track && [
       h('button', { 'aria-pressed': String(mode === 'select'), onclick: () => setMode('select') }, 'Выбор'),
       h('button', { 'aria-pressed': String(mode === 'gate'), onclick: () => setMode('gate') }, 'Поставить линию'),
-      h('button', { 'aria-pressed': String(mode === 'path'), onclick: () => setMode('path') }, 'Нарисовать маршрут'),
+      h('button', { 'aria-pressed': String(mode === 'path'), title: 'Нарисовать маршрут', onclick: () => setMode('path') }, 'Нарисовать'),
+      h('button', { 'aria-pressed': String(mode === 'points'), title: 'Найти путь по проеханным дорогам', onclick: () => setMode('points') }, 'По точкам'),
       h('button', { class: rec ? 'primary' : '', disabled: !connected && !rec, onclick: toggleRecord }, rec ? 'Закончить запись' : 'Записать проезд'),
       h('button', { disabled: !connected, onclick: here }, 'Линия у машины'),
       h('button', { onclick: () => step(Draft.undo, Draft.redo), disabled: !Draft.undo.length, title: 'Отменить (Ctrl+Z)', 'aria-label': 'Отменить', class: 'icon' }, '↶'),
@@ -210,7 +248,7 @@ function TracksView() {
     const n = t.gates.length;
     fill(inspector,
       field('Название', h('input', { value: t.name, maxlength: 80, oninput: e => change(t => { t.name = e.target.value; }, { merge: 'name' }) })),
-      h('div.row.trackrow', {}, field('Тип', h('select', { onchange: e => change(t => { t.circuit = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.circuit }, 'Кольцо'), h('option', { value: '0', selected: !t.circuit }, 'Из А в Б (ралли)'))),
+      h('div.row.trackrow', {}, field('Тип', h('select', { onchange: e => { change(t => { t.circuit = e.target.value === '1'; }); if ((t.points || []).length > 1) findWay(t.points); } }, h('option', { value: '1', selected: t.circuit }, 'Кольцо'), h('option', { value: '0', selected: !t.circuit }, 'Из А в Б (ралли)'))),
         field('Старт', h('select', { onchange: e => change(t => { t.standingStart = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.standingStart }, 'С места'), h('option', { value: '0', selected: !t.standingStart }, 'С хода'))),
         t.circuit && field('Кругов', h('input', { type: 'number', min: 0, max: 999, value: t.laps, title: '0 — без ограничения', onchange: e => change(t => { t.laps = clamp(Math.round(+e.target.value || 0), 0, 999); }) }))),
       t.circuit && t.laps === 0 && h('p.dim', {}, '0 кругов: заезд идёт, пока инженер его не остановит.'),
@@ -220,7 +258,7 @@ function TracksView() {
           q.slots > 1 && h('div.row', {}, num('Шаг, м', 'spacing', 4, 30, .5, 'Расстояние вдоль дороги между соседними местами'), field('Первое место', h('select', { onchange: e => change(t => { t.grid = { ...gridOf(t), poleRight: e.target.value === '1' }; }) }, h('option', { value: '0', selected: !q.poleRight }, 'Слева'), h('option', { value: '1', selected: q.poleRight }, 'Справа'))))];
       })()),
       h('div.dim', {}, t.path.length > 1 ? 'Длина маршрута ' + fmtDist(pathLength(t.path)) : 'Маршрут не задан. Он не обязателен, но помогает расставить линии.'),
-      h('div.row.wrap', {}, h('button', { onclick: split }, 'Разделить на секторы'), n > 0 && h('button', { title: 'Те же линии в обратном направлении', onclick: reverse }, 'Развернуть трассу'), t.path.length > 0 && h('button.quiet', { onclick: () => change(t => { t.path = []; }) }, 'Стереть маршрут')),
+      h('div.row.wrap', {}, h('button', { onclick: split }, 'Разделить на секторы'), n > 0 && h('button', { title: 'Те же линии в обратном направлении', onclick: reverse }, 'Развернуть трассу'), t.path.length > 0 && h('button.quiet', { onclick: () => { asked++; pts = null; gaps = []; change(t => { t.path = []; t.points = []; }); } }, 'Стереть маршрут')),
       h('h3', {}, 'Линии по порядку проезда'),
       n ? h('div.gates', {}, t.gates.map((q, i) => h('div.gate', { class: i === sel ? 'sel' : '', onclick: () => { sel = i; render(); } },
         h('span.n', {}, String(i + 1)), h('span.grow.ell', {}, gateLabel(q, i, t.circuit, n)),
@@ -254,10 +292,10 @@ function TracksView() {
     else if (e.ctrlKey && e.code === 'KeyZ') step(Draft.undo, Draft.redo);
     else if (e.ctrlKey && e.code === 'KeyY') step(Draft.redo, Draft.undo);
     else if (e.key === 'Delete') dropGate();
-    else if (e.key === 'Escape' || e.key === 'Enter' && mode === 'path') setMode('select');
+    else if (e.key === 'Escape' || e.key === 'Enter' && (mode === 'path' || mode === 'points')) setMode('select');
   };
   document.addEventListener('keydown', keys);
   const el = h('div.tracks', {}, h('aside.panel', {}, h('div.pad.row.wrap', { style: 'border-bottom:1px solid var(--line)' }, h('button.primary', { onclick: () => open(newTrack()) }, 'Новая'), h('button', { onclick: importTrack }, 'Из файла')), list), map.el, h('aside.panel', {}, inspector, foot));
   if (!Draft.track && S.tracks.length) load(trackById(S.selectedTrack) || S.tracks[0]); else render();
-  return { el, map, live() { renderBar(true); map.dirty = true; if (!map.fitted) map.fit(); }, refresh() { const now = Draft.track && trackById(Draft.track.id); if (now && !Draft.dirty && now.updatedAt !== Draft.track.updatedAt) load(now); else render(); }, destroy() { document.removeEventListener('keydown', keys); map.destroy(); }, api: { setMode, addGate, save, open, change, onpointer, step, sel: () => sel } };
+  return { el, map, live() { renderBar(true); map.dirty = true; if (!map.fitted) map.fit(); }, refresh() { const now = Draft.track && trackById(Draft.track.id); if (now && !Draft.dirty && now.updatedAt !== Draft.track.updatedAt) load(now); else render(); }, destroy() { gone = true; document.removeEventListener('keydown', keys); map.destroy(); }, api: { findWay, addPoint, setMode, addGate, save, open, change, onpointer, step, sel: () => sel } };
 }

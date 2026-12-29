@@ -47,7 +47,9 @@ In the "Map" section the arrow keys, + and − work too.
 - The compass shows the azimuth of the driver. Name and colour of the driver are set below the search. 
 - The button in the top left corner opens the layers: every kind of marker, tracks, lines and their names, roads, cities, coasts and more. The same panel is on the maps of "Race" and "Engineer".
   Coasts and borders are real and match the game approximately.
-- "Guide the driver" shows an arrow and the straight distance on the HUD. It disappears 30 m before the point and during a run.
+- "Guide the driver" shows an arrow and the distance on the HUD. When the way along driven roads is known, the arrow follows it and the map draws it;
+  if the driver leaves it, a new one is found. Otherwise the arrow points straight at the place. It disappears 30 m before the point and during a run.
+- The search also takes coordinates, `x; z`. "Copy coordinates" copies those of the selected place.
 - "Ruler" measures the distance along points.
 
 ## Telemetry
@@ -77,7 +79,9 @@ start the game. The bottom line tells whether the game has confirmed the setup. 
 A **route** is a line on the map. It is optional but helps to place the timing lines and to find the way.
 
 - "Record by driving": press it, drive the track, press "Finish recording". If the end is near the beginning, the track becomes a circuit.
-- "Draw route": click along the road, a double click or Enter finishes.
+- "By points": click a few places, the way between them is found along the roads the driver has already driven. A click on the way adds a point
+  in the middle, points can be dragged, the right button removes one. Parts without a known road are straight and yellow. A bridge looks like a crossing, so check such places.
+- "Draw": click along the road, a double click or Enter finishes.
 
 **Lines** are the places where time is taken. The first one is the start. On a circuit it is also the finish, on a track from A to B
 the finish is the last line.

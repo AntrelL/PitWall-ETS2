@@ -9,6 +9,7 @@
 #include "link.h"
 #include "updater.h"
 #include "store.h"
+#include "road_graph.h"
 #include "telemetry_source.h"
 
 namespace pitwall {
@@ -61,6 +62,9 @@ private:
     Json zonesNow() const;
     void demoLoadsMods();
     void setTarget(std::optional<Vec2> at, const std::string& name);
+    const RoadGraph& graph();                                           // of the roads known now
+    void findGuide();                                                   // the way from the car to the target
+    void guideStep(double seconds);
     void applyTrack(const Track& t);                                    // a saved track reaches race control
     void startLink(const std::string& invite);
     void linkAnswer(int window, const std::string& method, const Json& params, const std::string& text);
@@ -96,6 +100,10 @@ private:
     bool fetching_ = false;
     std::optional<Vec2> target_;                    // where the engineer sends the driver
     std::string targetName_;
+    std::unique_ptr<RoadGraph> graph_;
+    size_t graphPoints_ = 0;                        // roads the graph was made of
+    std::vector<Vec2> guide_;                       // along known roads to the target; empty: straight
+    double guideLeft_ = 0, sinceGuide_ = 0;
 
     Connection connection_ = Connection::Offline;
     Snapshot snapshot_{};

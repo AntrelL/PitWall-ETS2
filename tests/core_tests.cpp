@@ -3,6 +3,7 @@
 #include <random>
 #include "demo.h"
 #include "garage.h"
+#include "road_graph.h"
 #include "saves.h"
 #include "sii.h"
 #include "store.h"
@@ -286,6 +287,45 @@ static void roads(const fs::path& dir) {
     m.flush(); m.flush();
     RoadMap r(dir / "roads.bin"); CHECK(r.points().size() == m.points().size());
 }
+// Roads driven one after another: a square, a road that crosses it, a branch and a road far away.
+static void routes(const fs::path& dir) {
+    RoadMap m(dir / "graph.bin");
+    const auto drive = [&](std::vector<Vec2> way) {
+        m.breakLine();
+        for (size_t i = 0; i + 1 < way.size(); ++i) for (double d = 0, len = length(way[i + 1] - way[i]); d <= len; d += 2) { const Vec2 p = way[i] + (way[i + 1] - way[i]) * (d / len); m.add(p.x, p.z); }
+    };
+    drive({{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}, {0, 0}});
+    drive({{500, -400}, {500, 1400}});
+    drive({{5000, 0}, {6000, 0}});
+    const RoadGraph g(m.points());
+    const auto one = [&](Vec2 a, Vec2 b) { return g.route({a, b}, false).at(0); };
+    const auto connected = [](const RouteLeg& l) { double sum = 0, longest = 0; for (size_t i = 0; i + 1 < l.path.size(); ++i) { const double d = length(l.path[i + 1] - l.path[i]); sum += d; longest = std::max(longest, d); } return std::abs(sum - l.length) < 1e-6 && longest < 45; };
+
+    RouteLeg l = one({100, 5}, {900, -5});                  // along one side
+    CHECK(l.onRoad && connected(l)); NEAR(l.length, 800, 15);
+    l = one({0, 300}, {500, 500});                          // round the corner and over the crossing
+    CHECK(l.onRoad && connected(l)); NEAR(l.length, 1300, 40);
+    l = one({500, -300}, {500, 1300});                      // straight through both crossings
+    CHECK(l.onRoad && connected(l)); NEAR(l.length, 1600, 40);
+    l = one({0, 100}, {100, 0});                            // the square is closed where the drive ended
+    CHECK(l.onRoad && connected(l)); NEAR(l.length, 200, 30);
+    l = one({502, 700}, {498, 704}); CHECK(l.onRoad && l.length < 12);
+    l = one({0, 0}, {5500, 0}); CHECK(!l.onRoad && l.path.size() == 2); NEAR(l.length, 5500, 20);      // no way there
+    l = one({0, 0}, {300, 500}); CHECK(!l.onRoad); NEAR(l.path.back().x, 300, 1e-9);                       // not a road
+    const auto lap = g.route({{100, 0}, {1000, 500}, {100, 1000}}, true);
+    CHECK(lap.size() == 3); double whole = 0; for (const auto& x : lap) { CHECK(x.onRoad); whole += x.length; }
+    CHECK(whole > 3000 && whole < 4040);
+    CHECK(length(lap[0].path.back() - lap[1].path.front()) < 1e-9 && length(lap[2].path.back() - lap[0].path.front()) < 1e-9);
+    CHECK(!RoadGraph({}).route({{0, 0}, {10, 0}}, false).at(0).onRoad);
+
+    const std::vector<Vec2> way{{0, 0}, {100, 0}, {100, 100}};
+    Following f = follow(way, {50, 10}, 30); NEAR(f.aim.x, 80, 1e-9); NEAR(f.left, 150, 1e-9); NEAR(f.offset, 10, 1e-9);
+    f = follow(way, {90, 0}, 30); NEAR(f.aim.x, 100, 1e-9); NEAR(f.aim.z, 20, 1e-9);
+    f = follow(way, {100, 95}, 30); NEAR(f.aim.z, 100, 1e-9); NEAR(f.left, 5, 1e-9);
+
+    Track t = sprint(false); t.points = {{1, 2}, {3, 4}};
+    const Track back = Json(t).get<Track>(); CHECK(back.points.size() == 2 && back.points[1].z == 4 && back.sameTiming(t));
+}
 static void saves(const fs::path& dir) {
     CHECK(levelToXp(0) == 0 && levelToXp(1) == 200 && levelToXp(3) == 1400);
     for (int l : {0, 1, 7, 30, 31, 100}) { CHECK(xpToLevel(levelToXp(l)) == l); if (l) CHECK(xpToLevel(levelToXp(l) - 1) == l - 1); }
@@ -411,7 +451,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
-    teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); saves(dir / "b");
+    teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
     archives(dir / "c"); definitions(); garage(dir / "d"); accuracy();
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);

@@ -81,6 +81,7 @@ on('live', l => {
   connEl.className = 'conn ' + l.connection; setText(connEl.lastChild, S.link && S.link.remote && !S.link.ready ? 'Нет связи с гонщиком' : names[l.connection]);
   if (S.view) S.view.live(l);
 });
+on('guide', d => { S.guide = d.path; if (S.view && S.view.map) S.view.map.dirty = true; });
 on('race', e => {
   if (e.type === 'phase') return;
   const d = new Date();

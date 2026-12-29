@@ -57,6 +57,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `window.list` | — | `windows`, `monitors` |
 | `demo.set` | `on` | the new state |
 | `roads.clear` | — | `true` |
+| `roads.route` | `points`: `[[x,z],...]`, `closed` | `legs`: `path`, `length`, `onRoad` for every piece between two points |
 | `file.save` / `file.open` | `name`, `text` / — | `true` / text |
 | `dev.*` | — | Only with `--selftest` |
 
@@ -68,6 +69,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 - `race`: `type` (`phase`, `gate`, `lap`, `finish`, `warning`, `info`, `pit`) and `text`.
 - `radio`: a message of `radio.send` from another side with `from`. `ptt`: `down`, or `learned` and `name` after `ui.learn`.
 - `lang`: the language was changed.
+- `guide`: `path`, the way to the chosen point along known roads; empty when it is unknown. `live.target.left` is the distance along it.
 - `runs`: the full list after a new run, `added` is its id.
 - `sync`: what another window has changed, `from` is its id. `reload`, `roadsCleared`: another library, erased map.
 - `update`: `status` (`idle`, `checking`, `upToDate`, `available`, `downloading`, `ready`, `failed`), `version`, `notes`, `error`.
