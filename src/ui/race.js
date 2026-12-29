@@ -18,8 +18,8 @@ function RaceView() {
   map.content = () => { const t = trackById(S.selectedTrack); return t && [...t.path, ...t.gates.map(g => [g.x, g.z])]; };
 
   // Time of day next to the layers button: of this computer, and in the game.
-  const dayNow = h('b.num'), dayGame = h('span.dim'), day = h('div.daytime', { title: 'Время на этом компьютере и в игре' }, dayNow, dayGame);
-  const showDay = () => { const m = S.live && S.live.state && S.live.state.gameMinutes; setText(dayNow, Panels.nowText()); setText(dayGame, m == null ? '' : 'в игре ' + Panels.dayTime(Math.floor(m / 60) % 24, m % 60)); };
+  const dayNow = h('b.num'), dayGame = h('span.num'), dayIn = h('div.ingame.hidden', {}, h('span', {}, 'в игре'), dayGame), day = h('div.daytime', { title: 'Время на этом компьютере и в игре' }, dayNow, dayIn);
+  const showDay = () => { const m = S.live && S.live.state && S.live.state.gameMinutes; setText(dayNow, Panels.nowText()); dayIn.classList.toggle('hidden', m == null); if (m != null) setText(dayGame, Panels.dayTime(Math.floor(m / 60) % 24, m % 60)); };
   map.el.append(day); showDay(); const dayTimer = setInterval(showDay, 1000);
   const clock = Clock(), sectors = SectorBar(), records = Records(), revs = RevBar(), car = CarStatus(), lamps = LampRow(), force = ForceView(), hint = h('div.hint');
   const lights = h('div.lights.hidden', {}, [0, 1, 2, 3, 4].map(() => h('i')));
