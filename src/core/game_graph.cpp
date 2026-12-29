@@ -1,4 +1,5 @@
 #include "game_graph.h"
+#include <set>
 #include <limits>
 #include <queue>
 
@@ -138,9 +139,25 @@ std::string GameGraph::packTile(int x, int z) const {
 }
 std::string GameGraph::packOverview() const {
     std::string s;
+    std::set<std::pair<std::pair<int, int>, std::pair<int, int>>> small;
+    // Yards and scenery that hang together with nothing look like dirt from far away: parts shorter than 600 m are left out.
+    std::vector<uint32_t> group(r_.nodes.size());
+    for (uint32_t i = 0; i < group.size(); ++i) group[i] = i;
+    const auto root = [&](uint32_t n) { while (group[n] != n) n = group[n] = group[group[n]]; return n; };
+    for (const auto& r : r_.roads) group[root(r.a)] = root(r.b);
+    std::vector<double> total(group.size());
+    for (size_t i = 0; i < r_.roads.size(); ++i) total[root(r_.roads[i].a)] += length_[i];
     for (size_t i = 0; i < r_.roads.size(); ++i) {
         const auto& r = r_.roads[i];
-        if (r.flags & GameRoads::kJunction && length_[i] < 40) continue;             // two pixels at most where this is used
+        if (total[root(r.a)] < 600) continue;
+        if (r.flags & GameRoads::kJunction && length_[i] < 40) {
+            // Town streets are chains of such pieces, so they cannot be left out. On a grid of 16 m, a pixel or two here, most of them coincide.
+            const auto snap = [&](uint32_t n) { return std::pair(int(std::lround(r_.nodes[n].x / 16)), int(std::lround(r_.nodes[n].z / 16))); };
+            auto a = snap(r.a), b = snap(r.b);
+            if (b < a) std::swap(a, b);
+            if (a != b && small.insert({a, b}).second) for (const int v : {a.first, a.second, b.first, b.second}) put(s, v * 4.0);
+            continue;
+        }
         const int n = r.flags & GameRoads::kJunction ? 1 : std::clamp(int(length_[i] / 200), 1, 8);
         for (int k = 0; k < n; ++k) { const Vec2 a = r_.at(r, double(k) / n), b = r_.at(r, double(k + 1) / n); for (const double v : {a.x, a.z, b.x, b.z}) put(s, v / 4); }
     }

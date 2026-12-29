@@ -30,7 +30,7 @@ The game is on the development computer since 2026-12-29. What has no tick was o
 - [ ] Reference point of the car: the box may have to move to the front bumper
 - [ ] The HUD is visible over the game in a borderless window
 - [ ] The console opens with `~` under the Russian keyboard layout, commands work, `g_set_weather` takes 0 and 1
-- [ ] Fields `money_account` and `experience_points` in a 1.62 save, the level after loading is the same
+- [x] Money and level: the game loads the changed save, both are right (seen by the owner, 2026-12-29)
 - [ ] Slip: near 0 when rolling straight and in bends; scale of the wheel speed, positions and order of wheels in mods. Seen with a Scania: median 0.2 % while rolling, lock-up under full brake; bends and wheelspin are left
 - [x] G-force: directions of the acceleration axes (seen by the owner, 2026-12-29)
 - [x] Lamps: indicators, hazard lights, low and high beam, parking brake (seen by the owner, 2026-12-29). Warning lamps and "R" on the screen were not looked at

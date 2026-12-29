@@ -548,6 +548,15 @@ static void gameRoads(const fs::path& dir) {
     CHECK(!q.leg({500, -5000}, {800, 0}).onRoad);
     CHECK(q.tile(0, 0).size() == 5 && q.packTile(0, 0).size() == 5 * 18 && q.packTile(9, 9).empty() && !q.packOverview().empty());
 
+    // From far away: short pieces of a crossing stay, a lonely yard does not.
+    GameRoads far;
+    far.nodes = {{0, 0, 0}, {1000, 0, 0}, {1030, 0, 0}, {5000, 0, 5000}, {5100, 0, 5000}};
+    const auto piece = [&](uint32_t a, uint32_t b, uint8_t flags) { const float x = far.nodes[b].x - far.nodes[a].x; far.roads.push_back({a, b, x, 0, x, 0, 9, flags}); };
+    piece(0, 1, GameRoads::kForward);
+    const size_t road = GameGraph(far).packOverview().size();
+    piece(1, 2, GameRoads::kJunction | GameRoads::kForward); piece(3, 4, GameRoads::kForward);
+    CHECK(road == 5 * 8 && GameGraph(far).packOverview().size() == road + 8);
+
     GameWorld w; w.start(dir, dir / "cache.bin"); CHECK(w.status() == GameWorld::Status::None);         // no game there
 }
 
