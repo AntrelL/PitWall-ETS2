@@ -25,10 +25,9 @@ Done, see [RADIO.md](RADIO.md). Left:
 
 ### Edge of the range
 
-Reworked after the owner heard the sample of 2026-12-29: see [RADIO.md](RADIO.md#the-way-of-the-voice). Left: the owner listens to
-`build/radio-demo/radio-demo-4.wav` (near, 0.55 and 0.9 of the range from the engineer, 0.9 from the car) before the release. If the edge still sounds
-artificial, the numbers to turn are in `Set.next()` of `radio.js`: the loss over the distance, the strength of the slow shadowing, the two limits and the
-hang time of the squelch.
+Reworked and accepted by the owner on 2026-12-29 (0.9.4). Their remark: the voice can be understood almost everywhere until it is gone. Real FM behaves like that,
+but the sample had one well known phrase and a clean voice. Judge it in the game with two people. If it is still too clear, let the signal weaken earlier:
+the distances are in `Radio.weakness()`, the loss, the slow shadowing and the squelch in `Set.next()` of `radio.js`.
 
 ## Devices: one way to connect everything
 

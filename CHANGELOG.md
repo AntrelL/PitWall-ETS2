@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.4 — 2026-12-29
 
 - Map: a panel of layers in the top left corner, also in "Race" and "Engineer". Every kind of marker, tracks, timing lines, their names, roads, cities and more
   are switched one by one. The list of checkboxes at the bottom of the "Map" section is gone.
