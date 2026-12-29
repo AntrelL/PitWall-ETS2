@@ -70,5 +70,6 @@ Use the same word for the same thing in the interface, messages and documents.
 - Add a new interface text to the dictionary `src/ui/i18n.js` at once, a HUD text to `src/app/lang.cpp`.
 - Text gets into the page through `h()`, not `innerHTML`: names come from mods.
 - Colour means data: purple, green and yellow are time, red is danger.
+- Colours in the strip of the race page, settled with the owner: G-force white, drift blue (yellow from 9°), clutch grey.
 - The version is in `CMakeLists.txt`. Changes go to `CHANGELOG.md`, documentation into the same commit.
 - Documents, commits and release notes are in English. When you change `README.md` or `docs/USER-GUIDE.md`, change the Russian copy too.
