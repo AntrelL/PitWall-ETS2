@@ -1,0 +1,12 @@
+# Third-party parts
+
+| Part | Used for | Licence |
+|---|---|---|
+| [SCS Telemetry SDK 1.14](https://modding.scssoft.com/wiki/Documentation/Engine/SDK/Telemetry) | Game plugin | [MIT-style](scs-sdk/sdk_license.txt), SCS Software |
+| [WebView2 SDK](https://developer.microsoft.com/microsoft-edge/webview2/) | Windows of the program | [BSD-style](webview2/LICENSE.txt), Microsoft |
+| [JSON for Modern C++](https://github.com/nlohmann/json) | JSON | [MIT](nlohmann/json.LICENSE), Niels Lohmann |
+| [CityHash](https://github.com/google/cityhash) (rewritten in `src/core/archive.cpp`) | File names in game archives | [MIT](cityhash.LICENSE), Google |
+| [ETS2-City-Coordinate-Retriever](https://github.com/Koenvh1/ETS2-City-Coordinate-Retriever) | City positions | [MIT](cities.LICENSE), Mike Koch |
+| [Natural Earth](https://www.naturalearthdata.com/) | Coasts and borders | Public domain |
+
+Euro Truck Simulator 2 is a trademark of SCS Software. PitWall is not affiliated with SCS Software.

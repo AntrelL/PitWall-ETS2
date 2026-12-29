@@ -1,49 +1,61 @@
 # PitWall ETS2
 
-Пит-волл для гонок в Euro Truck Simulator 2: карта с положением гонщика, трассы с контрольными
-точками, хронометраж, архив заездов с реплеем, подсказки гонщику поверх игры.
+**English** · [Русский](README.ru.md)
 
-Программа — один файл `PitWall-ETS2.exe`. Ставить ничего не нужно, хватает Windows 10/11 с Microsoft Edge.
-Целевая версия игры: **1.50.4.1**.
+[![Latest release](https://img.shields.io/github/v/release/AntrelL/PitWall-ETS2?color=5fb3ff)](https://github.com/AntrelL/PitWall-ETS2/releases/latest)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-3ddc84)](LICENSE)
 
-## Что умеет
+A pit wall for racing in Euro Truck Simulator 2. The engineer sees the driver on a live map with timing, sectors and
+telemetry; the driver gets start lights, gaps and messages over the game.
 
-- **Карта.** Города из игры, проеханные дороги, поиск, метки, линейка, стрелка гонщику к любой точке.
-- **Телеметрия.** Экран для второго монитора: графики за минуту, перегрузка, круги по секторам, состояние машины.
-- **Несколько окон.** Любой раздел открывается в отдельном окне, раскладка по мониторам запоминается.
-- **Гараж.** Машины из модов, их настройки, проверка по телеметрии, что стоит в игре.
-- **Русский и английский языки.**
-- **Обновление одной кнопкой** из выпусков на GitHub.
-- **Гонка.** Живая карта, телеметрия, светофор, ведение к старту, фальстарты, сектора и отставание от эталона.
-- **Трассы.** Маршрут записывается проездом или рисуется на карте. Линии ставятся мышью, у машины или автоматически.
-- **Заезды.** Таблица с сортировкой, фильтрами, удалением с отменой и выгрузкой в CSV. Реплей, графики, сравнение двух заездов.
-- **Инженер.** Сообщения гонщику, время, погода, трафик и штрафы в игре.
-- **Настройки.** Подключение игры, экраны, обновления, деньги и уровень в одиночном сохранении.
-- **Демо-режим.** Всё это работает без игры: Настройки → «Включить демо».
+![Race: map, timing, sectors and telemetry](docs/images/race-en.png)
 
-## Быстрый старт
+One `PitWall-ETS2.exe`, nothing to install: Windows 10/11 with Microsoft Edge is enough. The target game version is **1.50.4.1**.
 
-1. Соберите программу: `build.bat`. Готовый файл — `build\PitWall-ETS2.exe`.
-2. Настройки → укажите папку игры → «Установить плагин».
-3. Запустите игру, на вопрос о дополнениях SDK ответьте «ОК».
-4. Трассы → «Новая» → «Записать проездом», проедьте трассу, затем «Разделить на секторы» и «Сохранить».
-5. Гонка → выберите трассу → «Ждать старт».
+> PitWall has not been tried in the real game yet, only in its demo mode and by automated tests.
+> The [roadmap](docs/ROADMAP.md) lists what is left to check.
 
-## Документация
+## Features
 
-| Файл | О чём |
+- **Race.** Live map, start lights, guidance to the start box, false starts, sectors and the gap to a reference run.
+  Every simulated frame is timed, so lap times do not depend on the refresh rate.
+- **Tracks.** Record a route by driving it or draw it on the map. Circuits and rally stages from A to B.
+- **Runs.** An archive with replay, charts, comparison of two runs and CSV export.
+- **Telemetry.** A board for the second monitor: pedals, revs, G-force, slip of every wheel, laps by sector.
+- **Garage.** Finds the cars in your mods and edits their engine, gearbox, chassis and physics. A setup is a separate mod,
+  the car mod stays untouched, and telemetry confirms what is really fitted.
+- **Map.** Cities of the game, driven roads, markers, a ruler and an arrow that leads the driver to any point.
+- **Engineer.** Messages over the game, time of day, weather and traffic.
+- English and Russian, several windows, one-click updates, and a demo mode that needs no game.
+
+| Garage | Replay and comparison |
 |---|---|
-| [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | Как пользоваться каждым разделом |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Устройство программы и поток данных |
-| [docs/RACE-RULES.md](docs/RACE-RULES.md) | Точные правила старта, хронометража и зачёта |
-| [docs/API.md](docs/API.md) | Запросы и события между интерфейсом и ядром |
-| [docs/DATA-FORMATS.md](docs/DATA-FORMATS.md) | Файлы на диске и общая память |
-| [docs/SCS-SDK.md](docs/SCS-SDK.md) | Плагин и особенности SDK игры |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Сборка, тесты, правила кода |
-| [docs/UPDATES.md](docs/UPDATES.md) | Как устроены обновления и как выпустить версию |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Почему сделано именно так |
-| [docs/STEAM.md](docs/STEAM.md) | План подключения через Steam |
-| [docs/GARAGE.md](docs/GARAGE.md) | Моды машин и настройки: как устроены |
-| [docs/LIVE-TUNING.md](docs/LIVE-TUNING.md) | Настройка машины на ходу: что возможно |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Что готово, что не проверено, что дальше |
-| [CHANGELOG.md](CHANGELOG.md) | История версий |
+| ![Garage](docs/images/garage-en.png) | ![Replay](docs/images/replay-en.png) |
+
+## Quick start
+
+1. Download `PitWall-ETS2.exe` from the [latest release](https://github.com/AntrelL/PitWall-ETS2/releases/latest) and run it.
+   To look around without the game: Settings → "Turn demo on".
+2. Settings → set the game folder → "Install plugin".
+3. Start the game and answer "OK" to the question about SDK features.
+4. Tracks → "New" → "Record by driving", drive the track, then "Split into sectors" and "Save".
+5. Race → choose the track → "Wait for start".
+
+Windows may warn about an unknown publisher: the file is not signed.
+
+## Building
+
+You need Windows 10/11 x64 and Python 3. The compiler is downloaded into the project folder on the first build.
+
+```
+build.bat
+```
+
+More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). The documentation in [docs](docs) is in Russian:
+[user guide](docs/USER-GUIDE.md), [architecture](docs/ARCHITECTURE.md), [timing rules](docs/RACE-RULES.md),
+[plugin and SDK](docs/SCS-SDK.md), [decisions](docs/DECISIONS.md).
+
+## Licence
+
+[MIT](LICENSE). Third-party parts and their licences are listed in [thirdparty](thirdparty/README.md).
+PitWall is not affiliated with SCS Software. Euro Truck Simulator 2 is a trademark of SCS Software.
