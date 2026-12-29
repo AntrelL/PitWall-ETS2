@@ -1,7 +1,7 @@
 // ---- radio: push to talk, one speaker at a time -----------------------------------------------------
 // Works in the main window. Voice is 8 kHz mu-law in frames of 40 ms: a real set carries no more than 3 kHz anyway.
 // The sound of the set is made where it is heard; only a clean compressed voice travels.
-const RADIO = { on: false, channel: 0, memory: [446, 446.1, 446.2, 446.3, 446.4, 446.5], volume: .8, noise: .35, squelch: true, distance: true, roger: true, scan: false, prompts: true, voice: false, mic: '', key: BOOT.os === 'linux' ? 'x11:105' : 'key:163', keyName: 'Right Ctrl' };
+const RADIO = { on: false, channel: 0, memory: [446, 446.1, 446.2, 446.3, 446.4, 446.5], volume: .8, noise: .35, cabin: .5, squelch: true, distance: true, roger: false, scan: false, prompts: true, voice: false, mic: '', key: BOOT.os === 'linux' ? 'x11:105' : 'key:163', keyName: 'Right Ctrl' };
 const RadioNames = { off: 'Выключена', idle: 'Свободно', tx: 'Передача', rx: 'Приём', busy: 'Занято' };
 const radioSet = () => ({ ...RADIO, ...(S.ui && S.ui.radio) });
 // The common volume of the program, 0 to 1. Squared, because the ear hears loudness that way.
@@ -28,8 +28,9 @@ function fromMulaw(b) {
 }
 const pack = b => btoa(String.fromCharCode(...b)), unpack = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 
-// Runs on the audio thread. "mic" cuts the voice into frames; "set" is the receiver: a queue against uneven delivery, hiss,
-// crackle, the click of the squelch when it opens and the burst of noise when it closes. Both change between the rate of the sound card
+// Runs on the audio thread. "mic" cuts the voice into frames; "set" is the receiver: a queue against uneven delivery and a calculated FM link.
+// The voice modulates a carrier, the carrier fades and gets noise, a discriminator turns it back into sound. So hiss, clicks near the limit
+// of the range, flutter that follows the speed of the car and the burst when the carrier goes away come out by themselves. Both change between the rate of the sound card
 // and 8 kHz themselves: Firefox does not connect a microphone to a context of another rate.
 const RADIO_WORKLET = `
 class Mic extends AudioWorkletProcessor {
@@ -37,19 +38,22 @@ class Mic extends AudioWorkletProcessor {
   flush() { this.port.postMessage(this.b.slice().fill(0, this.n)); this.n = 0; }
   process(i) { const x = i[0][0]; if (this.on) for (let k = 0; k < 128; k++) { this.sum += x ? x[k] : 0; this.count++; this.phase += ${RATE} / sampleRate; if (this.phase < 1) continue; this.phase -= 1; this.b[this.n++] = this.sum / this.count; this.sum = this.count = 0; if (this.n === ${FRAME}) this.flush(); } return true; }
 }
+const IF = ${RATE * 3}, TURN = 2 * Math.PI * 2500 / IF, EMPH = .9;     // 24 kHz, deviation 2.5 kHz, 6 dB an octave as in land mobile sets
 class Set extends AudioWorkletProcessor {
   constructor() {
-    super(); this.phase = this.was = this.now = 0; this.q = []; this.at = 0; this.open = false; this.play = false; this.ending = false; this.tail = 0; this.click = 0; this.noise = .35; this.squelch = true; this.weak = 0; this.fade = 0; this.lost = 0; this.crackle = 0;
+    super(); this.phase = this.was = this.now = 0; this.q = []; this.at = 0; this.open = this.play = this.ending = false; this.tail = this.lost = 0;
+    this.noise = .35; this.squelch = true; this.weak = this.speed = 0;
+    this.spare = null; this.fade = [0, 0, 0, 0]; this.power = 1; this.muted = false; this.gate = 0; this.carrier = 0; this.last = this.lastIn = this.voice = this.sound = 0; this.re = 1; this.im = 0;
+    // Filter of the intermediate frequency: Butterworth, 5.5 kHz to each side.
+    const w = Math.tan(Math.PI * 5500 / IF), n = 1 / (1 + Math.SQRT2 * w + w * w); this.f = [w * w * n, 2 * (w * w - 1) * n, (1 - Math.SQRT2 * w + w * w) * n]; this.zr = [0, 0]; this.zi = [0, 0];
     this.port.onmessage = ({ data: m }) => {
       if (m.frame) { this.q.push(m.frame); if (this.q.length > 12) this.q.splice(0, this.q.length - 4); }
-      if (m.open) { this.open = true; this.ending = false; this.play = false; this.click = 90; this.tail = 0; this.lost = 0; this.q = []; this.at = 0; }
+      if (m.open) { this.open = true; this.ending = this.play = this.muted = false; this.tail = this.lost = 0; this.power = 1; this.q = []; this.at = 0; }
       if (m.end) this.ending = true;
-      if (m.noise !== undefined) this.noise = m.noise;
-      if (m.weak !== undefined) this.weak = m.weak;
-      if (m.squelch !== undefined) this.squelch = m.squelch;
+      for (const k of ['noise', 'weak', 'speed', 'squelch']) if (m[k] !== undefined) this[k] = m[k];
     };
   }
-  close() { this.open = this.ending = this.play = false; this.q = []; this.at = 0; this.tail = 1500; this.port.postMessage('closed'); }
+  close() { this.open = this.ending = this.play = false; this.q = []; this.at = 0; this.tail = 1400; this.port.postMessage('closed'); }
   process(i, o) {
     const out = o[0][0];
     for (let k = 0; k < out.length; k++) {
@@ -59,24 +63,37 @@ class Set extends AudioWorkletProcessor {
     }
     return true;
   }
+  gauss() { if (this.spare !== null) { const v = this.spare; this.spare = null; return v; } const r = Math.sqrt(-2 * Math.log(1 - Math.random())), a = 2 * Math.PI * Math.random(); this.spare = r * Math.sin(a); return r * Math.cos(a); }
+  filter(x, z) { const [b, a1, a2] = this.f, y = b * x + z[0]; z[0] = 2 * b * x - a1 * y + z[1]; z[1] = b * x - a2 * y; return y; }
   next() {
-      const r = () => Math.random() * 2 - 1;
-      let v = 0;
-      if (this.open) {
-        if (!this.play && (this.q.length > 2 || this.ending)) this.play = true;
-        let s = 0;
-        if (this.play && this.q.length) { s = this.q[0][this.at++]; if (this.at === this.q[0].length) { this.q.shift(); this.at = 0; } this.lost = 0; }
-        else if (this.play && this.ending) this.close();
-        else if (this.play && ++this.lost > ${RATE} * .8) this.close();
-        if (this.crackle > 0) this.crackle--; else if (Math.random() < this.noise * .0004 + this.weak * this.weak * .0009) this.crackle = 20 + Math.random() * 160;
-        // A weak signal: the voice swims and sinks, the noise of the set comes up.
-        this.fade += (r() * 3 - this.fade) * .0012;
-        s *= 1 - this.weak * Math.min(.85, .45 + Math.abs(this.fade) * 4);
-        v = Math.tanh(s * 1.9) * .8 + r() * this.weak * .13 + r() * this.noise * (.07 + (this.lost > 80 ? .35 : 0) + (this.crackle > 0 ? .3 : 0));
-        if (this.click > 0) { v += r() * .5 * this.click / 90; this.click--; }
-      } else if (this.tail > 0) { v = r() * (this.tail > 60 ? .1 + .3 * this.noise : .7 * this.tail / 60); this.tail--; }
-      else if (!this.squelch) v = r() * .16;
-      return v;
+    let s = 0;
+    if (this.open) {
+      if (!this.play && (this.q.length > 2 || this.ending)) this.play = true;
+      if (this.play && this.q.length) { s = this.q[0][this.at++]; if (this.at === this.q[0].length) { this.q.shift(); this.at = 0; } this.lost = 0; }
+      else if (this.play && this.ending) this.close();
+      else if (this.play && ++this.lost > ${RATE} * .8) this.close();
+    }
+    if (!this.open && this.tail > 0) this.tail--;
+    if (!this.open && !this.tail && this.squelch) { this.voice = this.sound = this.gate = 0; return 0; }
+    // The transmitter: treble up, deviation limited.
+    const lift = (s - EMPH * this.lastIn) * 1.37; this.lastIn = s;
+    const v0 = this.voice, v1 = this.voice = Math.tanh(lift * 1.7) * .85;
+    // The way through the air: a steady part and reflections. The car crosses their pattern faster the faster it drives.
+    const a = Math.min(.5, 2 * Math.PI * Math.max(.6, Math.abs(this.speed) * 1.53) / ${RATE}), h = this.fade, k = 30 * (1 - this.weak) ** 2 + .8, g = Math.sqrt(2 / a);
+    h[0] += (this.gauss() - h[0]) * a; h[1] += (h[0] - h[1]) * a; h[2] += (this.gauss() - h[2]) * a; h[3] += (h[2] - h[3]) * a;
+    const on = this.open && this.lost < 80 ? 1 : 0, steady = Math.sqrt(k / (k + 1)), loose = g / Math.sqrt(k + 1), ar = on * (steady + loose * h[1]), ai = on * loose * h[3];
+    const ratio = 10 ** ((32 - 8 * this.noise - 24 * this.weak) / 10), dirt = this.noise > 0 || this.weak > 0 || !on ? Math.sqrt(1.1 / ratio) : 0;
+    this.power += ((ar * ar + ai * ai) * ratio - this.power) * .004;
+    this.muted = this.open && this.squelch && this.power < (this.muted ? 8 : 5);
+    let sum = 0;
+    for (let i = 1; i <= 3; i++) {
+      this.carrier += TURN * (v0 + (v1 - v0) * i / 3); if (this.carrier > Math.PI) this.carrier -= 2 * Math.PI; else if (this.carrier < -Math.PI) this.carrier += 2 * Math.PI;
+      const c = Math.cos(this.carrier), d = Math.sin(this.carrier), x = this.filter(ar * c - ai * d + dirt * this.gauss(), this.zr), y = this.filter(ar * d + ai * c + dirt * this.gauss(), this.zi);
+      sum += Math.atan2(y * this.re - x * this.im, x * this.re + y * this.im); this.re = x; this.im = y;
+    }
+    this.sound = EMPH * this.sound + sum / 3 / TURN / 1.37;
+    this.gate += ((this.muted ? 0 : on ? 1 : this.open || this.tail ? .55 : .25) - this.gate) * .03;      // the loudspeaker is switched, not faded
+    return Math.max(-1.5, Math.min(1.5, this.sound * .9)) * this.gate;
   }
 }
 registerProcessor('pitwall-mic', Mic); registerProcessor('pitwall-set', Set);`;
@@ -94,7 +111,7 @@ const Radio = {
       this.starting ||= this.start(r).finally(() => { this.starting = null; });
       await this.starting; if (!this.ctx) return;
     } else if (this.micId !== r.mic) await this.microphone(r.mic);
-    this.out.gain.value = r.volume * 1.4 * loudness(); this.set.port.postMessage({ noise: r.noise, squelch: r.squelch });
+    this.out.gain.value = r.volume * 1.4 * loudness(); this.set.port.postMessage({ noise: r.noise, squelch: r.squelch }); this.cabin();
     this.show();
   },
   async start(r) {
@@ -109,10 +126,16 @@ const Radio = {
     this.speaker = filter('highpass', 380); chain(this.set, this.speaker, filter('highpass', 300), filter('peaking', 1700, .9, 6), filter('lowpass', 2900), filter('lowpass', 3200), filter('lowpass', 3400), this.out, before, limit, this.meter, ctx.destination);
     const curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.6)), silent = new GainNode(ctx, { gain: 0 });
     this.input = filter('highpass', 280);
-    chain(this.input, filter('lowpass', 3300), filter('lowpass', 3300, 1.2), new DynamicsCompressorNode(ctx, { threshold: -34, ratio: 12, knee: 6, attack: .004, release: .16 }), new GainNode(ctx, { gain: 2.4 }), new WaveShaperNode(ctx, { curve }), this.mic, silent, ctx.destination);
+    // The microphone of the driver sits in a helmet, close to the lips: thick and a little dull. Engine and wind get into it.
+    this.helmet = [filter('peaking', 650, .8), filter('highshelf', 1900)];
+    const hiss = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), h = hiss.getChannelData(0); for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1;
+    const wind = new AudioBufferSourceNode(ctx, { buffer: hiss, loop: true }), engine = [.5, 1, 2].map((order, i) => { const o = new OscillatorNode(ctx, { type: 'sawtooth', frequency: 60 }), v = new GainNode(ctx, { gain: [.7, 1, .35][i] }); o.connect(v); o.start(); return { o, v, order }; });
+    this.car = { engine, load: new GainNode(ctx, { gain: 0 }), tone: filter('lowpass', 700), wind: new GainNode(ctx, { gain: 0 }) };
+    for (const e of engine) e.v.connect(this.car.load); chain(this.car.load, this.car.tone, this.input); chain(wind, filter('bandpass', 700, .5), this.car.wind, this.input); wind.start();
+    chain(this.input, ...this.helmet, filter('lowpass', 3300), filter('lowpass', 3300, 1.2), new DynamicsCompressorNode(ctx, { threshold: -34, ratio: 12, knee: 6, attack: .004, release: .16 }), new GainNode(ctx, { gain: 2.4 }), new WaveShaperNode(ctx, { curve }), this.mic, silent, ctx.destination);
     this.mic.port.onmessage = e => this.frame(e.data);
     this.set.port.onmessage = () => { if (this.state === 'rx') { this.from = null; this.show('idle'); } };
-    this.show('idle'); await this.microphone(r.mic);
+    this.cabin(); this.show('idle'); await this.microphone(r.mic);
   },
   async microphone(id) {
     this.micId = id; this.error = ''; if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.source.disconnect(); this.stream = null; }
@@ -122,6 +145,15 @@ const Radio = {
       this.stream = stream; this.source = this.ctx.createMediaStreamSource(stream); this.source.connect(this.input);
     } catch (e) { this.error = e.name === 'NotAllowedError' ? BOOT.os === 'linux' ? 'Браузер не даёт доступ к микрофону' : 'Windows не даёт доступ к микрофону' : 'Микрофон не найден'; }
     this.show();
+  },
+  // Sound of the car around the driver's microphone, from the telemetry. An engine of six cylinders fires three times a turn.
+  cabin() {
+    if (!this.ctx || !this.car) return;
+    const c = S.live && S.live.connection === 'live' && S.live.car, driver = !!c && !(S.link && S.link.remote), level = driver ? radioSet().cabin ** 2 * .06 : 0, t = this.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, .06);
+    to(this.helmet[0].gain, driver ? 4 : 0); to(this.helmet[1].gain, driver ? -5 : 0);
+    const rpm = driver ? Math.max(0, c.rpm) : 0, pull = driver ? c.throttle : 0;
+    for (const e of this.car.engine) to(e.o.frequency, Math.max(10, rpm / 20 * e.order));
+    to(this.car.tone.frequency, 500 + rpm * .12 + pull * 700); to(this.car.load.gain, rpm > 100 ? level * (.05 + .09 * pull + rpm * 8e-6) : 0); to(this.car.wind.gain, driver ? level * Math.min(.5, (c.speed / 60) ** 2 * .22) : 0);
   },
   close() {
     if (this.state === 'tx') this.release();
@@ -161,15 +193,16 @@ const Radio = {
     if (!radioSet().distance || !c || !pits.length) return 0;
     return clamp((Math.min(...pits.map(p => Math.hypot(p.x - c.x, p.z - c.z))) - 800) / 5200, 0, 1);
   },
+  get speed() { const c = S.live && S.live.car; return c ? c.speed : 0; },
   // ---- listening
   receive(m) {
     if (!this.ctx || !radioHears(radioSet(), m.mhz) || this.state === 'tx') return;      // who talks does not hear
     if (this.from === null) {
       if (m.type === 'end') return;
-      if (window.speechSynthesis) speechSynthesis.cancel(); this.from = m.talk; this.called = { mhz: m.mhz, at: performance.now() }; this.set.port.postMessage({ open: true, weak: this.weakness() }); this.show('rx');
+      if (window.speechSynthesis) speechSynthesis.cancel(); this.from = m.talk; this.called = { mhz: m.mhz, at: performance.now() }; this.set.port.postMessage({ open: true, weak: this.weakness(), speed: this.speed }); this.show('rx');
     }
     if (m.talk !== this.from) return;                      // two at once: the first one is heard
-    if (m.type === 'voice') { const f = fromMulaw(unpack(m.data)); this.level = Math.max(...f.map(Math.abs)); this.set.port.postMessage({ frame: f, weak: this.weakness() }, [f.buffer]); }
+    if (m.type === 'voice') { const f = fromMulaw(unpack(m.data)); this.level = Math.max(...f.map(Math.abs)); this.set.port.postMessage({ frame: f, weak: this.weakness(), speed: this.speed }, [f.buffer]); }
     this.called.at = performance.now();
     if (m.type === 'end') {
       if (m.roger) { const n = Math.round(RATE * .16), f = new Float32Array(n + 400); for (let i = 0; i < n; i++) f[i + 400] = .28 * Math.sin(2 * Math.PI * (i < n / 2 ? 1050 : 1400) * i / RATE); this.set.port.postMessage({ frame: f }); }
@@ -219,7 +252,7 @@ const Radio = {
 document.addEventListener('pointerdown', () => { if (Radio.ctx && Radio.ctx.state === 'suspended') Radio.ctx.resume(); });
 on('radio', d => { if (d.from !== BOOT.id && Radio.here) Radio.receive(d); });
 on('ptt', d => { if (!Radio.here) return; if (d.learned !== undefined) { if (Radio.onlearn) Radio.onlearn(d); } else if (d.down) Radio.press(); else Radio.release(); });
-on('live', l => { if (Radio.ctx && l.race && S.tracks) { Radio.guide(l.race); Radio.countdown(l.race); } });
+on('live', l => { if (Radio.ctx) Radio.cabin(); if (Radio.ctx && l.race && S.tracks) { Radio.guide(l.race); Radio.countdown(l.race); } });
 on('race', e => {
   if (!Radio.ctx) return;
   if (e.type === 'phase') return;
@@ -251,8 +284,8 @@ function RadioView() {
     fill(body, h('div.card', {}, h('h2', {}, 'Кнопка передачи'), h('p.dim', {}, 'Работает и тогда, когда открыта игра. Подойдёт клавиша, кнопка мыши или руля.'),
         h('div.row', {}, h('b.grow', {}, learning ? 'Нажмите кнопку…' : r.keyName || 'Не назначена'), h('button', { onclick: act(async () => { learning = !learning; render(); await rpc('ui.learn', { on: learning }); }) }, learning ? 'Отмена' : 'Назначить'), r.key && !learning && h('button', { onclick: () => save({ key: '', keyName: '' }) }, 'Убрать'))),
       h('div.card', {}, h('h2', {}, 'Звук'), h('label.field', {}, 'Микрофон', h('select', { onchange: e => save({ mic: e.target.value }) }, h('option', { value: '' }, BOOT.os === 'linux' ? 'Как в системе' : 'Как в Windows'), mics.map(m => h('option', { value: m.deviceId, selected: m.deviceId === r.mic }, m.label || 'Микрофон')))),
-        Radio.error && h('div.note.warn', {}, Radio.error), range('Громкость', 'volume'), range('Помехи', 'noise'),
-        tick('Шумоподавитель', 'squelch', 'Без него в паузах слышно шипение эфира'), tick('Связь слабеет вдали от питов', 'distance', 'Считается от ближайшей метки «Питы» на карте: до 800 м чисто, к 6 км едва слышно'), tick('Сигнал в конце передачи', 'roger', 'Собеседник услышит, что вы закончили'), h('div.row', {}, check, h('span.dim', {}, 'Держите и говорите, потом услышите себя, как в рации.'))),
+        Radio.error && h('div.note.warn', {}, Radio.error), range('Громкость', 'volume'), range('Помехи', 'noise'), !S.link.remote && range('Шум машины', 'cabin'),
+        tick('Шумоподавитель', 'squelch', 'Без него в паузах слышно шипение эфира'), tick('Связь слабеет вдали от питов', 'distance', 'Считается от ближайшей метки «Питы» на карте: до 800 м чисто, к 6 км связь обрывается'), tick('Сигнал в конце передачи', 'roger', 'Собеседник услышит, что вы закончили'), h('div.row', {}, check, h('span.dim', {}, 'Держите и говорите, потом услышите себя, как в рации.'))),
       !S.link.remote && h('div.card', {}, h('h2', {}, 'Подсказки гонщику'), tick('Сигналы старта', 'prompts', 'Приготовиться, пять огней и старт'), tick('Голос компьютера', 'voice', 'Синтезатор системы, для проверки без инженера'), r.voice && h('p.dim', {}, 'Метры до места на решётке, круги, предупреждения и сообщения инженера.'), r.voice && noVoice()),
       !Radio.here && h('div.note', {}, 'Говорит и слышит главное окно программы. Здесь можно менять настройки.'));
     paint();

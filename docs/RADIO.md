@@ -14,13 +14,18 @@ Push to talk between the driver and the engineer, with the sound of a real set. 
 ## The way of the voice
 
 1. Microphone, 8 kHz: band 280–3300 Hz, strong compression, soft overdrive (`Radio.start()` in `src/ui/radio.js`).
+   On the driver's side the microphone sits in a helmet (thicker, duller), and engine and wind are mixed in before the compression. They follow the
+   revs, throttle and speed of the telemetry (`Radio.cabin()`); the slider "Car noise" sets how much. The engineer's side stays clean.
 2. Frames of 40 ms, mu-law, 64 kbit/s, no codec library. Message `radio.send`: `start`, `voice`..., `end` with an id of the transmission.
 3. The driver's program sends the event `radio` to everybody but the sender. Late frames are dropped when the line is slow.
-4. The receiver (`Set` in the worklet) waits for three frames, then plays. It adds hiss, crackle, the click of the opening squelch and the burst of
-   noise at the end. Lost frames sound like a weak signal; after 0.8 s without voice it closes by itself.
+4. The receiver (`Set` in the worklet) waits for three frames, then plays them through a calculated FM link:
+   the voice modulates a carrier (deviation 2.5 kHz, pre-emphasis), the carrier fades and gets noise, a discriminator turns it back into sound.
+   Hiss, clicks near the limit of the range and the burst of noise at the end are not samples, they come out of this calculation. Reflections make
+   the signal flutter, faster at a higher speed. The squelch cuts the sound when the carrier is too weak. After 0.8 s without voice the set closes.
 5. Loudspeaker: 380–2900 Hz with a hump at 1.7 kHz.
 
-With distance from the nearest "Pits" marker the signal gets worse: clear up to 800 m, then fading, crackle and hiss, hardly audible at 6 km.
+With distance from the nearest "Pits" marker the signal gets worse: clear up to 800 m, then hiss and
+clicks, and towards 6 km it breaks up. As with any FM set the voice does not get quieter, it drowns.
 It can be turned off; without such a marker the signal is always good.
 
 The sound is made at the receiver, so each side sets interference, squelch and volume to its own taste.

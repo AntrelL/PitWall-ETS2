@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2 — 2026-12-29
+
+- Radio: the way through the air is calculated like a real FM link. A weak signal hisses, clicks, flutters with the speed of the car and breaks up
+  instead of getting quieter.
+- Radio: engine and wind are heard behind the driver's voice, following the revs, throttle and speed. "Car noise" sets how much.
+- Radio: the driver's microphone sounds like one in a helmet, the engineer's like a headset.
+- Radio: the beep at the end of a transmission is off by default, racing teams do not use it.
+
 ## 0.9.1 — 2026-12-29
 
 - Timing: the front axle crosses the lines, so cars of different length are timed alike.
