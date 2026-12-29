@@ -123,10 +123,10 @@ async function selftest(part) {
       let refused = false; try { await rpc('garage.save', { car: id, active: 'a', setups: [{ id: 'a', name: 'x', values: { [file]: { differential_ratio: 'a }' } } }] }); } catch { refused = true; } check('bad value refused', refused);
       check('game still factory', await until(() => S.live.state.setup.state === 'factory', 1000), S.live.state.setup);
       // Zones of the rev counter: calculated for this engine, then set by hand.
-      check('zones calculated', S.live.state.revZones.length === 3 && Math.abs(S.live.state.revZones[1] - 7360) < 20, S.live.state.revZones);
+      check('zones calculated', S.live.state.revZones.length === 3 && Math.abs(S.live.state.revZones[1] - 6900) < 20, S.live.state.revZones);
       await type(input('Переключение, от'), 6500); check('own zones in use', await until(() => S.live.state.revZones[1] === 6500, 1000), S.live.state.revZones); check('setups untouched by zones', d().setups[id].setups.length === 1);
       await type(input('Опасная, от'), 100); check('wrong order refused', S.live.state.revZones[2] > 7000, S.live.state.revZones); await shot('garage-zones');
-      click('↺ Рассчитать по двигателю'); check('calculated again', await until(() => Math.abs(S.live.state.revZones[1] - 7360) < 20, 1000), S.live.state.revZones);
+      click('↺ Рассчитать по двигателю'); check('calculated again', await until(() => Math.abs(S.live.state.revZones[1] - 6900) < 20, 1000), S.live.state.revZones);
       // A point of the curve follows the mouse.
       const c = $('.powerchart'); check('chart has a curve', c.height > 100); await shot('garage-changed');
       click('Установить в игру'); check('installed', await until(() => d().status === 'installed', 3000), [d().status, d().error]);

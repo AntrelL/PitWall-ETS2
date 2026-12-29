@@ -28,7 +28,7 @@ const Panels = (() => {
   // ---- rev counter made of divisions, each of one colour. The zones that matter get more room than their share of the revs, so low revs
   // are squeezed together; the numbers under it follow the same scale and end with the limiter. Every car has its own zones.
   const zonesOf = s => s.revZones && s.revZones.length === 3 ? s.revZones : [.6, .92, .97].map(k => k * s.rpmLimit);
-  const RevRoom = [14, 14, 6, 6];                                  // divisions: low, working, time to shift, danger
+  const RevRoom = [16, 12, 7, 5];                                  // divisions: low, working, time to shift, danger
   function revScale(limit, z) {
     const ends = [0, ...z.map(v => limitTo(v, 0, limit)), limit], parts = [];
     let n = 0;
