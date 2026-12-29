@@ -28,7 +28,7 @@ $own.id = 'engineers-own'; $own.name = 'Own'
 [IO.File]::WriteAllText("$base\library\tracks\engineers-own.json", ($own | ConvertTo-Json -Depth 9))
 $driver2 = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--data', "`"$base\driver2`"", '--size', 960, 640 -PassThru
 # All at once on a big processor; on a small one three at a time, otherwise the timing checks become unreliable.
-$batch = if ([Environment]::ProcessorCount -ge 16) { 10 } else { 3 }
+$batch = if ([Environment]::ProcessorCount -ge 24) { $parts.Count } elseif ([Environment]::ProcessorCount -ge 16) { 10 } else { 3 }
 for ($i = 0; $i -lt $parts.Count; $i += $batch) {
     $jobs = foreach ($p in $parts[$i..($i + $batch - 1)]) {
         $arguments = @('--selftest', $p[0], '--size', $p[1], $p[2], '--data', "`"$base\$($p[0])`"") + $(if ($p[0] -in 'link', 'library', 'radio') { @('--connect', "`"127.0.0.1:$($port + ($p[0] -eq 'library')) $key`"") })

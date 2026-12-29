@@ -158,7 +158,7 @@ private:
             uint32_t size; std::memcpy(&size, in_.data() + at, 4);          // both systems are little-endian
             if (size <= kTag || size > kChunk + 1 + kTag) return close(server_ ? "" : "Данные связи повреждены");
             if (in_.size() - at - 4 < size) break;
-            if (!open_->open(in_.data() + at + 4, size, plain)) return close("Ключ не подошёл");
+            if (!open_->open(in_.data() + at + 4, size, plain)) return close("Неверный ключ");
             at += 4 + size;
             proven_ = true;
             const uint8_t flags = uint8_t(plain[0]);
@@ -169,7 +169,7 @@ private:
         }
         in_.erase(0, at);
         // The driver's side hangs up without a word when the key is wrong.
-        if (ended) close(!server_ && !proven_ && state_ == State::Ready ? "Ключ не подошёл" : "");
+        if (ended) close(!server_ && !proven_ && state_ == State::Ready ? "Неверный ключ" : "");
     }
     void flush() {
         for (;;) {
@@ -190,7 +190,7 @@ private:
             }
             const auto n = ::send(socket_, out_.data() + sent_, int(out_.size() - sent_), 0);
             if (n > 0) { sent_ += size_t(n); continue; }
-            if (!wouldBlock()) close(!server_ && !proven_ && state_ == State::Ready ? "Ключ не подошёл" : "");
+            if (!wouldBlock()) close(!server_ && !proven_ && state_ == State::Ready ? "Неверный ключ" : "");
             return;
         }
     }
@@ -257,7 +257,7 @@ std::unique_ptr<Channel> tcpConnect(const std::string& ip, uint16_t port, const 
     startSockets();
     addrinfo hints{}, *found = nullptr;
     hints.ai_flags = AI_NUMERICHOST; hints.ai_socktype = SOCK_STREAM;     // no names: looking them up would block
-    if (getaddrinfo(ip.c_str(), std::to_string(port).c_str(), &hints, &found) || !found) throw std::runtime_error("Это не похоже на IP-адрес: " + ip);
+    if (getaddrinfo(ip.c_str(), std::to_string(port).c_str(), &hints, &found) || !found) throw std::runtime_error("Неверный IP-адрес: " + ip);
     const Socket s = socket(found->ai_family, SOCK_STREAM, IPPROTO_TCP);
     if (s == kNone) { freeaddrinfo(found); throw std::runtime_error("Не удалось открыть соединение"); }
     auto channel = std::make_unique<TcpChannel>(s, key, false, ip);        // makes the socket non-blocking

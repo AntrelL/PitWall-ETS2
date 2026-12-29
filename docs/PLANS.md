@@ -25,16 +25,10 @@ Done, see [RADIO.md](RADIO.md). Left:
 
 ### Edge of the range
 
-The owner listened to the sample on 2026-12-29: at the edge of the range (the 4th take of `build/radio-demo/radio-demo-2.wav`, `weak` 0.9 at 52 m/s)
-the voice is cut off in an artificial way. The probable cause is the squelch in `Set.next()` of `radio.js`: it follows the fast fading, so it
-switches several times a second, and between the switches there is complete silence. To try:
-
-- a squelch with a hang time of 150–250 ms and more distance between closing and opening; it judges the average signal, not every fade;
-- before it closes the noise rises and swallows the voice, then the short burst, as at the end of a transmission;
-- slow shadowing (hills, buildings, some seconds long) on top of the fast flutter: fewer but longer dropouts, with a readable voice between them;
-- a softer way from "noisy" to "gone" over the distance, so most of the range has hiss and clicks and only the last part breaks up.
-
-Compare with recordings of real FM sets, render the four takes again (`.tools/checks/voice/run.py`) and let the owner listen before a release.
+Reworked after the owner heard the sample of 2026-12-29: see [RADIO.md](RADIO.md#the-way-of-the-voice). Left: the owner listens to
+`build/radio-demo/radio-demo-3.wav` (near, 0.55 and 0.9 of the range from the engineer, 0.9 from the car) before the release. If the edge still sounds
+artificial, the numbers to turn are in `Set.next()` of `radio.js`: the loss over the distance, the strength of the slow shadowing, the two limits and the
+hang time of the squelch.
 
 ## Extra screens: phones, tablets, small displays
 
@@ -185,22 +179,22 @@ Asked for by the owner on 2026-12-29. Needs several drivers on the link and the 
 - **Replay**: all cars on one map and one time axis, the data of any chosen driver, and the camera recording of each of them (see the synchronous
   video); of another team only what it allows. The clocks of the PCs differ, so every recording and trace is placed on the common time of the race.
 
-## Map layer switch
+## Steering wheel and pedals
 
-Asked for by the owner on 2026-12-29 for the next session. A button in the top left corner of the map opens a small panel with icons that turn things on
-and off: pits, fuel, service, danger and plain markers each by themselves, timing lines and their names, tracks, driven roads, cities, coasts, grid,
-compass, trail and names of the drivers; later bases, rain and the roads of the game. Today the layers are a list of checkboxes at the bottom of the left
-column of "Map" (`MapLayers` in `map.js`), and markers are only on or off all together. The buttons "Europe", "Track", "Driven roads", "Ruler" are in that
-corner now and need another place. The panel should work on the map of "Race" as well.
+Asked for by the owner on 2026-12-29, not a priority. Every car should have its own force of the wheel, its own pedal curves and so on, and the driver or the
+engineer should be able to set them in PitWall. Support for every wheel is not a goal: both the owner and the driver have a **PXN V10 Pro** (direct drive).
 
-## Wording of the interface
+There are two places with settings, and both matter:
 
-Asked for by the owner on 2026-12-29 for the next session: many Russian texts sound crooked. Read every text, not only the examples:
+- **The game**: force feedback, sensitivity, dead zones and the like. To find out: which files of the profile keep them in 1.50.4.1, whether the
+  game reads them again without a restart and whether some can be changed through the console.
+- **The PXN application**: rotation angle, total force, damping, pedal curves. To find out: where it keeps its profiles, whether it can import one or be told to
+  switch, and what works on the driver's Linux computer. Writing to the wheel directly comes last and only if the way is documented: a wrong command to a direct drive is dangerous.
 
-- State of a process is a noun, not a verb in the first person: "Обновление…" instead of "Обновляю…". Look for all "-ю…" and "-ем…" forms.
-- Usual terms of programs and radios: "Шумоподавление" instead of "Шумоподавитель".
-- Same form for the same kind of text: buttons, states, switches, errors, hints. Short, neutral, no colloquial words.
-- The owner cannot judge the English texts, so they need the same review against the usual terms of motorsport, radios and desktop programs.
-- Texts are in `src/ui/*.js`, `src/core`, `src/app`, `src/linux`, the translations in `src/ui/i18n.js` and `src/app/lang.cpp`. The Russian text is the key of
-  the dictionary: change both places, the guides and the self-test, then run `scripts/check_lang.py`. New terms go to the table in
-  [DEVELOPMENT.md](DEVELOPMENT.md#terms).
+What it could look like:
+
+- A wheel profile belongs to a car, next to its setup in the garage, and is copied and compared like a setup. Names of the fields say where each one lives.
+- The engineer edits it over the link, the driver's program applies it. The driver sees what was changed and can take it back.
+- Never during a run or while the car moves: a sudden change of force can hurt the hands. Limits for the force are set by the driver.
+- If a value cannot be written, PitWall shows it as a note to set by hand, so a profile is still useful.
+- Pedal curves could also be drawn from the telemetry: the position of the pedal against what the game receives.

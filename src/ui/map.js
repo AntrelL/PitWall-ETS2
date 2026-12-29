@@ -64,8 +64,18 @@ const landPath = (() => { let p = null; return () => {
   return p;
 }; })();
 const countryLabels = Object.entries(COUNTRY_NAMES).filter(([k]) => k !== 'russia').map(([k, name]) => { const c = CITIES.filter(q => q[1] === k); return { name, n: c.length, x: c.reduce((s, q) => s + q[2], 0) / c.length, z: c.reduce((s, q) => s + q[3], 0) / c.length }; }).sort((a, b) => b.n - a.n);
-const MapLayers = { marks: true, grid: true, compass: true, land: true, cities: true, modCities: true, roads: true };
-const setLayer = act(async (k, v) => { MapLayers[k] = v; if (S.view && S.view.map) S.view.map.dirty = true; await rpc('ui.set', { layers: MapLayers }); });
+const MapLayers = { pit: true, fuel: true, service: true, danger: true, plain: true, tracks: true, gates: true, gateNames: true, trail: true, names: true, roads: true, cities: true, modCities: true, land: true, grid: true, compass: true };
+// Until 0.9.3 all markers were one layer, "marks".
+const loadLayers = saved => { if (!saved) return; for (const k of Object.keys(MapLayers)) MapLayers[k] = saved[k] ?? (['pit', 'fuel', 'service', 'danger', 'plain'].includes(k) ? saved.marks ?? true : true); };
+const markLayer = kind => kind || 'plain', markShown = q => MapLayers[markLayer(q.kind)];
+// The panel in the corner of a map: groups of layers, each with a name and a drawing 20 x 20.
+const LayerGroups = [
+  ['Метки', [['pit', 'Питы', 'M7 16V4h4.2a3.6 3.6 0 0 1 0 7.2H7'], ['fuel', 'Заправка', 'M10 3c2.5 3.6 5 6 5 9a5 5 0 0 1-10 0c0-3 2.5-5.400 5-9z'], ['service', 'Сервис', 'M4 16l6.500-6.500M15.800 6.200l-2.600 2.600-2-2 2.600-2.600a4 4 0 1 0 2 2z'], ['danger', 'Опасность', 'M10 3.500l7 13H3zM10 8.500v4M10 14.300v.2'], ['plain', 'Прочие метки', 'M10 17.500c-3.500-4.500-5-6.700-5-9a5 5 0 0 1 10 0c0 2.300-1.500 4.500-5 9zM10 7v3']]],
+  ['Трасса', [['tracks', 'Трассы', 'M6 16.500a3 3 0 0 1-3-3V7a3 3 0 0 1 6 0v5a2 2 0 0 0 4 0V6.500a2 2 0 0 1 4 0v10'], ['gates', 'Линии', 'M3 7h14v6H3zM7.700 7v6M12.300 7v6M3 10h14'], ['gateNames', 'Названия линий', 'M3 6h14v8H3zM6 10h8'], ['trail', 'След машины', 'M3 16.500c5 0 3-6 7-6s2-6 7-7'], ['names', 'Имена гонщиков', 'M10 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 17c0-3.500 2.500-5 6-5s6 1.500 6 5']]],
+  ['Карта', [['roads', 'Проеханные дороги', 'M7 3L4 17M13 3l3 14M10 4v2.500M10 9v2.500M10 14v2.500'], ['cities', 'Города', 'M3 17V9h5v8M8 17V4h5v13M13 17v-6h4v6M2 17h16'], ['modCities', 'Города ProMods и новых DLC', 'M3 17V9h5v8M8 17V7h4M2 17h16M15 4v6M12 7h6'], ['land', 'Берега и границы', 'M3 7c2-2 3.500-2 5 0s3.500 2 5 0 3-2 4-1M3 13c2-2 3.500-2 5 0s3.500 2 5 0 3-2 4-1'], ['grid', 'Координаты на сетке', 'M3 7.500h14M3 12.500h14M7.500 3v14M12.500 3v14'], ['compass', 'Компас', 'M10 17.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM10 5.500l2.200 4.500L10 14.500 7.800 10z']]]
+];
+const drawing = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
+const setLayer = act(async (k, v) => { MapLayers[k] = v; if (S.view && S.view.map) { S.view.map.dirty = true; S.view.map.paintLayers(); } await rpc('ui.set', { layers: MapLayers }); });
 const EUROPE = [[-62000, -78000], [92000, 62000]];
 
 // Places of a standing start, the same as Track::slot() in track.cpp.
@@ -149,16 +159,17 @@ const azimuth = h => Math.round(((1 - h) % 1 + 1) % 1 * 360) % 360;
 const MarkerKinds = { '': ['Метка', '#ffcf40'], pit: ['Питы', '#5fb3ff'], fuel: ['Заправка', '#a3adb9'], service: ['Сервис', '#a3adb9'], danger: ['Опасность', '#ffcf40'] };
 
 class MapView {
-  // arrows: every line shows its direction, for the editor.
-  constructor({ draw, onpointer, follow = false, arrows = false }) {
+  // arrows: every line shows its direction, for the editor. layers: the panel of layers, a list of those this map does not have.
+  constructor({ draw, onpointer, follow = false, arrows = false, layers }) {
     this.arrows = arrows;
     this.canvas = h('canvas', { 'aria-label': 'Карта' });
-    this.followBtn = h('button', { onclick: () => this.setFollow(!this.follow), 'aria-pressed': 'false' }, 'За машиной');
+    this.followBtn = h('button', { onclick: () => this.setFollow(!this.follow), 'aria-pressed': 'false' }, 'Следить за машиной');
     this.el = h('div.map', {}, this.canvas, h('div.maptools', {},
       this.followBtn,
       h('button', { onclick: () => this.glide(() => this.fit()) }, 'Показать всё'),
       h('button.icon', { onclick: () => this.zoom(1.5), 'aria-label': 'Приблизить' }, '+'),
       h('button.icon', { onclick: () => this.zoom(1 / 1.5), 'aria-label': 'Отдалить' }, '−')));
+    if (layers) this.layerPanel(layers);
     this.draw = draw; this.onpointer = onpointer; this.content = null;
     this.cx = 0; this.cz = 0; this.scale = .5; this.anim = null; this.dirty = true; this.fitted = false;
     this.setFollow(follow);
@@ -201,6 +212,17 @@ class MapView {
     };
     requestAnimationFrame(loop);
   }
+  layerPanel(without) {
+    this.layerButtons = [];
+    const panel = h('div.layerpanel.hidden', { id: 'layers' + BOOT.id, role: 'group', 'aria-label': 'Слои карты' }, LayerGroups.map(([name, list]) => [h('h3', {}, name), h('div', {}, list.filter(([k]) => !without.includes(k)).map(([k, n, d]) => {
+      const b = h('button', { onclick: () => setLayer(k, !MapLayers[k]) }, drawing(d), h('span', {}, n)); this.layerButtons.push([k, b]); return b;
+    }))]));
+    const show = on => { panel.classList.toggle('hidden', !on); open.setAttribute('aria-expanded', on); };
+    const open = h('button.icon.layerbtn', { title: 'Слои карты', 'aria-label': 'Слои карты', 'aria-expanded': 'false', 'aria-controls': panel.id, onclick: () => show(panel.classList.contains('hidden')) }, drawing('M10 3l7.500 4L10 11 2.500 7zM2.500 10.500l7.500 4 7.500-4M2.500 14l7.500 4 7.500-4'));
+    const box = h('div.layerbox', { onkeydown: e => { if (e.key === 'Escape' && open.getAttribute('aria-expanded') === 'true') { e.stopPropagation(); show(false); open.focus(); } } }, open, panel);
+    this.canvas.addEventListener('pointerdown', () => show(false)); this.el.append(box); this.paintLayers();
+  }
+  paintLayers() { for (const [k, b] of this.layerButtons || []) b.setAttribute('aria-pressed', String(MapLayers[k])); }
   destroy() { this.dead = true; this.observer.disconnect(); }
   setFollow(v) { this.follow = v; this.followBtn.setAttribute('aria-pressed', v); this.dirty = true; }
   event(e) { return { x: this.cx + (e.offsetX - this.w / 2) / this.scale, z: this.cz + (e.offsetY - this.h / 2) / this.scale, px: e.offsetX, py: e.offsetY, shift: e.shiftKey }; }
@@ -360,7 +382,7 @@ class MapView {
     for (const [color, width] of [['rgba(4,7,10,.4)', wide + edge * 2 + 4], ['#93a1b0', wide + edge * 2], ['#29323c', wide]]) { g.strokeStyle = color; g.lineWidth = width; g.stroke(path); }
     if (tint) for (const [part, color] of tint) this.line(part, color, Math.max(3, wide * .55));
   }
-  marks() { if (MapLayers.marks) for (const q of S.markers || []) if (q.kind) this.sign(q); else this.pin(q.x, q.z, this.scale > .004 ? q.name : '', '#ffcf40'); }
+  marks() { for (const q of S.markers || []) if (!markShown(q)) continue; else if (q.kind) this.sign(q); else this.pin(q.x, q.z, this.scale > .004 ? q.name : '', '#ffcf40'); }
   // A square sign with a symbol: pits, fuel, service, danger.
   sign(q) {
     const g = this.g, [x, y] = this.toScreen(q.x, q.z), color = (MarkerKinds[q.kind] || MarkerKinds[''])[1];
@@ -424,7 +446,7 @@ class MapView {
     this.moving = true;                                // redraw while the car moves
     for (const d of driversNow()) {
       this.car(d.car, d.live ? d.color : '#77828f', true);
-      if (!d.name) continue;
+      if (!d.name || !MapLayers.names) continue;
       const [x, y] = this.toScreen(d.car.x, d.car.z);
       this.plate(d.name, x, y + 36, { at: 'middle', ...this.tone(d.live ? d.color : '#a3adb9') });
     }

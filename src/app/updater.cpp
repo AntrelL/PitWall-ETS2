@@ -143,11 +143,11 @@ void Updater::doCheck() {
     viaCli_ = r.status != 200;
     if (viaCli_) {                                          // a private repository, or the anonymous limit is used up
         const auto text = github({"api", api});
-        if (!text) throw std::runtime_error("GitHub не отдал список версий. Попробуйте позже");
+        if (!text) throw std::runtime_error("Не удалось получить список версий с GitHub. Попробуйте позже");
         r.body = *text;
     }
     const Json j = Json::parse(r.body, nullptr, false);
-    if (!j.is_object() || !j.contains("tag_name")) throw std::runtime_error("GitHub прислал непонятный ответ");
+    if (!j.is_object() || !j.contains("tag_name")) throw std::runtime_error("Неожиданный ответ GitHub");
     std::string version = j.at("tag_name");
     if (version.starts_with("v")) version.erase(0, 1);
     if (!isNewerVersion(version, PITWALL_VERSION)) { set({Status::UpToDate, "", "", ""}); return; }
@@ -167,10 +167,10 @@ void Updater::doDownload() {
     std::error_code ec; fs::create_directories(dir_, ec); fs::remove(file, ec);
     if (viaCli_) {
         if (!github({"release", "download", "v" + s.version, "-R", kRepo, "-p", kAsset, "-D", pathUtf8(dir_), "--clobber"}))
-            throw std::runtime_error("Не удалось скачать обновление");
+            throw std::runtime_error("Не удалось загрузить обновление");
     } else {
         const Response r = get(url_);
-        if (r.status != 200) throw std::runtime_error("Не удалось скачать обновление");
+        if (r.status != 200) throw std::runtime_error("Не удалось загрузить обновление");
         if (!writeFileAtomic(file, r.body)) throw std::runtime_error("Не удалось записать обновление на диск");
     }
     if (sha256(file) != sha256_) { fs::remove(file, ec); throw std::runtime_error("Файл обновления повреждён, попробуйте ещё раз"); }
@@ -183,7 +183,7 @@ static fs::path self() { wchar_t b[32768]; return {std::wstring(b, GetModuleFile
 static fs::path retired() { fs::path p = self(); p += L".old"; return p; }
 
 void Updater::replaceAndRestart() {
-    if (state().status != Status::Ready) throw std::runtime_error("Обновление ещё не скачано");
+    if (state().status != Status::Ready) throw std::runtime_error("Обновление ещё не загружено");
     const fs::path exe = self(), old = retired(), fresh = dir_ / kAsset;
     // Windows lets a running exe be renamed, but not overwritten.
     DeleteFileW(old.c_str());
@@ -204,7 +204,7 @@ void Updater::replaceAndRestart() {
 void Updater::cleanUp() { DeleteFileW(retired().c_str()); }
 #else
 void Updater::replaceAndRestart() {
-    if (state().status != Status::Ready) throw std::runtime_error("Обновление ещё не скачано");
+    if (state().status != Status::Ready) throw std::runtime_error("Обновление ещё не загружено");
     std::error_code ec;
     const fs::path exe = fs::read_symlink("/proc/self/exe"), fresh = dir_ / kAsset;
     fs::path next = exe; next += ".new";

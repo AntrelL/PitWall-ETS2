@@ -32,7 +32,9 @@ async function selftest(part) {
     check('live', await until(() => S.live && S.live.connection === 'live' && (kind !== 'link' && kind !== 'radio' || S.demo), kind === 'link' || kind === 'radio' ? 15000 : 5000));
     check('demo seeded', S.tracks.length === 2 && S.runs.length === 6);
     const byName = n => S.tracks.find(t => t.name === n), ring = byName('Демо-кольцо');
-    await selectTrack(ring.id);
+    // "link" and "radio" share a driver, and choosing a track ends the waiting for a start: "radio" leaves the choice to "link" when that one runs.
+    if (kind === 'radio' && S.link.remote) await until(() => S.selectedTrack === ring.id, 3000);
+    if (kind !== 'radio' || S.selectedTrack !== ring.id) await selectTrack(ring.id);
     await until(() => S.live.race.phase === 'idle', 2000); await sleep(100);
     const page = async (k, wait = 500) => { go(k); await sleep(wait); check(k + ' overflow', !overflow().length, overflow()); await shot(k); };
     if (kind === 'update') {
@@ -67,8 +69,8 @@ async function selftest(part) {
       await until(() => Radio.state === 'idle', 5000); check('answers where it was called', Radio.next() === own); Radio.called.at -= 7000; check('then returns to its own channel', Radio.next() === quiet && quiet !== own, Radio.next()); S.ui.radio = { ...radioSet(), scan: false };
       const f = $('.r-freq'); f.value = '461,33'; f.dispatchEvent(new Event('change')); await sleep(200); check('step 12.5 kHz', Math.abs(radioMhz(radioSet()) - 461.325) < 1e-6 && (await rpc('state')).ui.radio.memory[1] === radioMhz(radioSet()), radioSet().memory);
       Radio.unplugged(Radio.stream); check('microphone pulled out', !Radio.stream && Radio.error); check('and found again', await until(() => Radio.stream && !Radio.error, 4000), Radio.error);
-      const car0 = S.live.car, node = Radio.car, cabin = async car => { S.live.car = { ...car0, ...car }; for (let i = 0; i < 8; i++) { S.live.car = { ...car0, ...car }; Radio.cabin(); await sleep(50); } return [node.engine[1].o.frequency.value, node.load.gain.value, node.wind.gain.value]; };
-      const link0 = S.link; S.link = { ...link0, remote: '' }; const slow = await cabin({ rpm: 1000, throttle: 0, speed: 0 }), fast = await cabin({ rpm: 6000, throttle: 1, speed: 50 }); S.link = { ...link0, remote: 'x' }; const pit = await cabin({ rpm: 6000, throttle: 1, speed: 50 }); S.link = link0;
+      const car0 = S.live.car, node = Radio.car, link0 = S.link, cabin = async (car, remote) => { for (let i = 0; i < 8; i++) { S.live.car = { ...car0, ...car }; S.link = { ...S.link, remote }; Radio.cabin();   /* events put the real values back meanwhile */ await sleep(50); } return [node.engine[1].o.frequency.value, node.load.gain.value, node.wind.gain.value]; };
+      const slow = await cabin({ rpm: 1000, throttle: 0, speed: 0 }, ''), fast = await cabin({ rpm: 6000, throttle: 1, speed: 50 }, ''), pit = await cabin({ rpm: 6000, throttle: 1, speed: 50 }, 'x'); S.link = link0;
       check('car noise follows the car', fast[0] > slow[0] * 2 && fast[1] > slow[1] && fast[2] > slow[2] && slow[1] > 0, [slow, fast]); check('no car noise from the pit wall', pit[1] < fast[1] * .05 && pit[2] < fast[2] * .05, pit); S.live.car = car0;
       // The driver's side: spoken prompts and beeps.
       const said = [], say = Radio.say; Radio.say = t => said.push(t); const st = (forward, o = {}) => Radio.guide({ phase: 'approach', staging: { forward, side: 0, distance: Math.abs(forward), inBox: Math.abs(forward) < 1.5, stopped: false, headingError: 0, ...o } });
@@ -122,7 +124,7 @@ async function selftest(part) {
       check('game still factory', await until(() => S.live.state.setup.state === 'factory', 1000), S.live.state.setup);
       // Zones of the rev counter: calculated for this engine, then set by hand.
       check('zones calculated', S.live.state.revZones.length === 3 && Math.abs(S.live.state.revZones[1] - 6810) < 20, S.live.state.revZones);
-      await type(input('Пора переключать, от'), 6500); check('own zones in use', await until(() => S.live.state.revZones[1] === 6500, 1000), S.live.state.revZones); check('setups untouched by zones', d().setups[id].setups.length === 1);
+      await type(input('Переключение, от'), 6500); check('own zones in use', await until(() => S.live.state.revZones[1] === 6500, 1000), S.live.state.revZones); check('setups untouched by zones', d().setups[id].setups.length === 1);
       await type(input('Опасная, от'), 100); check('wrong order refused', S.live.state.revZones[2] > 7000, S.live.state.revZones); await shot('garage-zones');
       click('↺ Рассчитать по двигателю'); check('calculated again', await until(() => Math.abs(S.live.state.revZones[1] - 6810) < 20, 1000), S.live.state.revZones);
       // A point of the curve follows the mouse.
@@ -161,7 +163,7 @@ async function selftest(part) {
       const t = await rpc('tracks.save', { track: { ...structuredClone(ring), id: '', name: 'От инженера' } }); check('track saved at the driver', t.tracks.some(x => x.name === 'От инженера')); await rpc('tracks.delete', { id: t.id });
       go('settings'); await sleep(400); check('settings overflow', !overflow().length, overflow()); await shot('settings');
       const invite = S.link.invite; await rpc('link.connect', { invite: invite.replace('TEST-TEST-TEST', 'TEST-TEST-TESS') });
-      check('wrong key', await until(() => S.link.error === 'Ключ не подошёл', 6000) && !S.link.ready, S.link); check('shown as offline', await until(() => S.live && S.live.connection === 'offline', 1000));
+      check('wrong key', await until(() => S.link.error === 'Неверный ключ', 6000) && !S.link.ready, S.link); check('shown as offline', await until(() => S.live && S.live.connection === 'offline', 1000));
       let e = ''; try { await rpc('race.arm'); } catch (x) { e = x.message; } check('no driver, no start', e === 'Нет связи с гонщиком', e);
       await rpc('link.connect', { invite }); check('connected again', await until(() => S.link.ready && S.live && S.live.connection === 'live' && S.runs.length >= 6, 8000), S.link);
       await rpc('link.listen', { mode: 'off' }); check('disconnected', await until(() => !S.link.remote && S.live && S.live.connection !== 'live', 3000), S.link);
@@ -199,6 +201,12 @@ async function selftest(part) {
       const pull = () => { send('pointerdown', box.x + mx, box.y + my); send('pointermove', box.x + mx + 30, box.y + my + 20); send('pointermove', box.x + mx + 60, box.y + my + 40); send('pointerup', box.x + mx + 60, box.y + my + 40); };
       send('pointerdown', box.x + mx, box.y + my); send('pointerup', box.x + mx, box.y + my); await sleep(100); pull(); await sleep(300); cv.setPointerCapture = capture;
       const moved = (await rpc('state')).markers[1], want = 60 / v.map.scale; check('selected marker is dragged', Math.abs(moved.x - pit.x - want) < want * .1 && moved.id === 'b', [pit, moved, want]);
+      // The panel of layers: a hidden kind of markers is neither drawn nor clicked, the choice is stored, a new marker shows its layer again.
+      $('.layerbtn').click(); const tile = n => [...document.querySelectorAll('.layerpanel button')].find(b => b.textContent === L(n)); await sleep(100); await shot('layers');
+      check('layer panel', document.querySelectorAll('.layerpanel button').length === 15 && $('.layerbtn').getAttribute('aria-expanded') === 'true' && !overflow().length, overflow());
+      tile('Питы').click(); await sleep(200); const kept1 = (await rpc('state')).ui.layers; check('markers of one kind hidden', !markShown({ kind: 'pit' }) && markShown({ kind: 'fuel' }) && tile('Питы').getAttribute('aria-pressed') === 'false' && kept1.pit === false && kept1.fuel === true, kept1);
+      loadLayers({ marks: false, roads: false }); check('layers of older versions', !MapLayers.pit && !MapLayers.plain && !MapLayers.roads && MapLayers.gates); loadLayers(kept1);
+      tile('Питы').click(); await sleep(200); check('and shown again', markShown({ kind: 'pit' })); $('.layerbtn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); check('Escape closes the panel', $('.layerpanel').classList.contains('hidden'));
       // Name and colour of the driver, the azimuth agrees with the way the car really moves.
       const name = $('input[aria-label="Имя гонщика"]'); name.value = 'Антон'; name.dispatchEvent(new Event('change')); await sleep(150); $('.swatches button[aria-label="Оранжевый"]').click(); await sleep(200);
       const kept0 = (await rpc('state')).ui.drivers; check('driver named and coloured', kept0.length === 1 && kept0[0].name === 'Антон' && kept0[0].color === '#ff9447' && driversNow()[0].color === '#ff9447', kept0);

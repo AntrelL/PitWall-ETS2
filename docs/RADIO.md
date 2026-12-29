@@ -21,7 +21,9 @@ Push to talk between the driver and the engineer, with the sound of a real set. 
 4. The receiver (`Set` in the worklet) waits for three frames, then plays them through a calculated FM link:
    the voice modulates a carrier (deviation 2.5 kHz, pre-emphasis), the carrier fades and gets noise, a discriminator turns it back into sound.
    Hiss, clicks near the limit of the range and the burst of noise at the end are not samples, they come out of this calculation. Reflections make
-   the signal flutter, faster at a higher speed. The squelch cuts the sound when the carrier is too weak. After 0.8 s without voice the set closes.
+   the signal flutter, faster at a higher speed. On top of that hills and buildings let the level
+   wander by some decibels every 60 m of the way. The squelch judges the average of 0.1 s and closes only after 0.2 s of weak signal, so the noise swallows the voice first and
+   dropouts last around a second instead of flickering. After 0.8 s without voice the set closes.
 5. Loudspeaker: 380–2900 Hz with a hump at 1.7 kHz.
 
 With distance from the nearest "Pits" marker the signal gets worse: clear up to 800 m, then hiss and
@@ -43,7 +45,7 @@ amplitude. The volume on the radio page is only that of the radio.
 ## Prompts for the driver
 
 In a race everything the driver hears is real: the engineer on the radio and the [start signals](#start-signals). The voice of the computer
-is off and only meant for trying things alone; it says the metres to the place, laps, warnings and typed messages. Without a Russian voice in the system it
+is off and only meant for trying things alone; it says the metres to the grid slot, laps, warnings and typed messages. Without a Russian voice in the system it
 speaks English. There will be no recorded phrases either: [only live](PLANS.md#voice-only-live).
 
 ## Start signals

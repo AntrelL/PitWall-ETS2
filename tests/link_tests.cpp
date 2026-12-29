@@ -48,7 +48,7 @@ int main() {
     e.c.reset(); CHECK(until([&] { pump(); return d.s == S::Closed; })); CHECK(d.c->error().empty());
 
     join(newLinkKey()); e.c->send("hello");
-    CHECK(until([&] { pump(); return e.s == S::Closed && d.s == S::Closed; })); CHECK(d.in.empty() && e.c->error() == "Ключ не подошёл");
+    CHECK(until([&] { pump(); return e.s == S::Closed && d.s == S::Closed; })); CHECK(d.in.empty() && e.c->error() == "Неверный ключ");
 
     // Strangers: rubbish instead of a greeting, then rubbish after a right greeting.
     for (const bool greet : {false, true}) {

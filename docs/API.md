@@ -43,7 +43,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `garage.save` | `car`, `active`, `setups`, `zones` (three numbers or nothing) | the same. All setups of one car |
 | `garage.install` | `car` | the same. Builds `pitwall_setup.scs` |
 | `markers.save` | `markers`: `id, name, kind, x, z`; kind is empty, `pit`, `fuel`, `service` or `danger` | `true` |
-| `ui.set` | `layers`, `phrases`, `wheels`, `calm`, `drivers` (`name, color`), `role`, `radio`, `volume` | `true`. Added to the stored fields |
+| `ui.set` | `layers` (names in `MapLayers` of `map.js`), `phrases`, `wheels`, `calm`, `drivers` (`name, color`), `role`, `radio`, `volume` | `true`. Added to the stored fields |
 | `lang.set` | `lang`: `en` or `ru` | `true`, event `lang` to every window |
 | `link.listen` | `mode`: `off`, `pc`, `net`; `newKey` | `remote`, `listen`, `invites`, `engineers`, `error`. Disconnects from a driver |
 | `link.connect` | `invite` | `remote`, `ready`, `delay`, `invite`, `error` |

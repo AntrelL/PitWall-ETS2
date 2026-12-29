@@ -55,6 +55,9 @@ Use the same word for the same thing in the interface, messages and documents.
 | Part of a lap between two lines | Sector | Сектор, plural секторы |
 | Intermediate line of a rally stage | Split | Отсечка |
 | Run used for comparison | Reference | Эталон |
+| Marked spot for a standing start | Grid slot | Место на решётке |
+| Silence of the radio without a signal | Squelch | Шумоподавление |
+| Process under way | Updating… | A noun: Обновление…, never Обновляю… |
 | Gear on the output of the gearbox | Final drive | Главная передача |
 | Share of braking on the front axle | Front brake bias | Баланс тормозов вперёд |
 

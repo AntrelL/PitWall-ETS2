@@ -98,7 +98,7 @@ function TracksView() {
     return false;
   }
 
-  const hints = { select: '', gate: 'Щёлкните по дороге, чтобы поставить линию. Потяните, чтобы задать направление.', path: 'Щелчками ведите маршрут по ходу движения. Двойной щелчок или Enter закончит.' };
+  const hints = { select: '', gate: 'Щёлкните по дороге, чтобы поставить линию. Потяните, чтобы задать направление.', path: 'Отмечайте маршрут щелчками по ходу движения. Двойной щелчок или Enter завершает рисование.' };
   function setMode(m) { mode = m; drawing = m === 'path'; ghost = null; render(); }
   async function leave() {
     if (!Draft.dirty) return true;
@@ -194,7 +194,7 @@ function TracksView() {
       h('button', { 'aria-pressed': String(mode === 'select'), onclick: () => setMode('select') }, 'Выбор'),
       h('button', { 'aria-pressed': String(mode === 'gate'), onclick: () => setMode('gate') }, 'Поставить линию'),
       h('button', { 'aria-pressed': String(mode === 'path'), onclick: () => setMode('path') }, 'Нарисовать маршрут'),
-      h('button', { class: rec ? 'primary' : '', disabled: !connected && !rec, onclick: toggleRecord }, rec ? 'Закончить запись' : 'Записать проездом'),
+      h('button', { class: rec ? 'primary' : '', disabled: !connected && !rec, onclick: toggleRecord }, rec ? 'Закончить запись' : 'Записать проезд'),
       h('button', { disabled: !connected, onclick: here }, 'Линия у машины'),
       h('button', { onclick: () => step(Draft.undo, Draft.redo), disabled: !Draft.undo.length, title: 'Отменить (Ctrl+Z)', 'aria-label': 'Отменить', class: 'icon' }, '↶'),
       h('button', { onclick: () => step(Draft.redo, Draft.undo), disabled: !Draft.redo.length, title: 'Вернуть (Ctrl+Y)', 'aria-label': 'Вернуть', class: 'icon' }, '↷')]);
@@ -216,7 +216,7 @@ function TracksView() {
       t.circuit && t.laps === 0 && h('p.dim', {}, '0 кругов: заезд идёт, пока инженер его не остановит.'),
       t.standingStart && h('div.stack', { style: 'gap:8px' }, h('h3', {}, 'Стартовая решётка'), (() => {
         const q = gridOf(t), num = (name, key, min, max, step, hint) => field(name, h('input', { type: 'number', min, max, step, title: hint, value: q[key], onchange: e => change(t => { const v = clamp(+e.target.value || GRID[key], min, max); t.grid = { ...gridOf(t), [key]: key === 'slots' ? Math.round(v) : v }; if (t.grid.first < t.grid.tolerance + .1) t.grid.first = +(t.grid.tolerance + .1).toFixed(1); }) }));
-        return [h('div.row', {}, num('Мест', 'slots', 1, 20, 1, 'Для одиночных заездов хватит одного, по центру дороги'), num('До линии, м', 'first', .4, 40, .5, 'От линии старта до середины машины на первом месте'), num('Точность ±, м', 'tolerance', .3, 4, .1, 'Насколько машина может отстоять от места')),
+        return [h('div.row', {}, num('Мест', 'slots', 1, 20, 1, 'Для одиночных заездов достаточно одного, по центру дороги'), num('До линии, м', 'first', .4, 40, .5, 'От линии старта до середины машины на первом месте'), num('Точность ±, м', 'tolerance', .3, 4, .1, 'Насколько машина может отстоять от места')),
           q.slots > 1 && h('div.row', {}, num('Шаг, м', 'spacing', 4, 30, .5, 'Расстояние вдоль дороги между соседними местами'), field('Первое место', h('select', { onchange: e => change(t => { t.grid = { ...gridOf(t), poleRight: e.target.value === '1' }; }) }, h('option', { value: '0', selected: !q.poleRight }, 'Слева'), h('option', { value: '1', selected: q.poleRight }, 'Справа'))))];
       })()),
       h('div.dim', {}, t.path.length > 1 ? 'Длина маршрута ' + fmtDist(pathLength(t.path)) : 'Маршрут не задан. Он не обязателен, но помогает расставить линии.'),

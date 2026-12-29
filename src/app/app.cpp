@@ -415,7 +415,7 @@ void App::tick(double seconds) {
     if (updater_.takeChange()) {
         send("update", updateState());
         if (updater_.state().status == Updater::Status::Ready) {
-            try { if (engine_.phase() == Phase::Running || recording_) throw std::runtime_error("Обновление скачано. Закончите заезд или запись и нажмите «Обновить» ещё раз");
+            try { if (engine_.phase() == Phase::Running || recording_) throw std::runtime_error("Обновление загружено. Закончите заезд или запись и нажмите «Обновить» ещё раз");
                   updater_.replaceAndRestart(); host_.quit(0); return; }
             catch (const std::exception& e) { send("notice", {{"text", e.what()}}); }
         }

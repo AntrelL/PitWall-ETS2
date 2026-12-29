@@ -172,7 +172,7 @@ void RaceEngine::feedStart(const MotionSample& s, bool continuous) {
         if (!continuous) setPhase(Phase::Approach);
         else if (s.t < goAt_ && moved > kFalseStartMove) {
             ++falseStarts_;
-            emit("warning", "Фальстарт! Вернитесь в стартовый бокс");
+            emit("warning", "Фальстарт! Вернитесь на место старта");
             setPhase(Phase::Approach);
         } else if (s.t >= goAt_) {
             begin(goAt_, s);

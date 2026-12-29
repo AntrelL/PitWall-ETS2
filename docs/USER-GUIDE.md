@@ -44,7 +44,9 @@ In the "Map" section the arrow keys, + and − work too.
 - The search on the left finds cities, countries, markers and tracks.
 - A click selects a place, the right button places a marker. A marker can be pits, a fuel station, service or a hazard.
   A selected marker can be dragged to another place.
-- The compass shows the azimuth of the driver. Name and colour of the driver are set below the search. Layers are switched off at the bottom.
+- The compass shows the azimuth of the driver. Name and colour of the driver are set below the search. 
+- The button in the top left corner opens the layers: every kind of marker, tracks, lines and their names, roads, cities, coasts and more. The same panel is on the maps of "Race" and "Engineer".
+  Coasts and borders are real and match the game approximately.
 - "Guide the driver" shows an arrow and the straight distance on the HUD. It disappears 30 m before the point and during a run.
 - "Ruler" measures the distance along points.
 
@@ -88,8 +90,8 @@ the finish is the last line.
 Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, Delete removes a line.
 Changing the lines of a saved track starts its records over: old times cannot be compared with new ones.
 
-**Starting grid.** One place is enough for solo runs. Places, distance to the line, accuracy and spacing are set for each track.
-With several places choose the driver's one in "Race" before the start.
+**Starting grid.** One slot is enough for solo runs. Slots, distance to the line, accuracy and spacing are set for each track.
+With several slots choose the driver's one in "Race" before the start.
 
 **Rally.** Choose the type "From A to B": the first line is the start, the last is the finish, the ones between are splits.
 "Reverse track" turns the stage around.
@@ -113,12 +115,12 @@ radio. It also has the invitation for the engineer, the talk button and the log.
 | Interference | Hiss of the set, from clean to rough |
 | Car noise | Only for the driver: engine and wind behind the voice, following revs, throttle and speed. 0 turns it off |
 | Squelch | Silence between transmissions. Without it the air hisses |
-| Signal weakens away from the pits | Needs a "Pits" marker on the map: clear up to 800 m, breaks up towards 6 km |
+| Signal fades with distance | Needs a "Pits" marker on the map: clear up to 800 m, then more and more noise, drops out towards 6 km |
 | Beep at the end | Tells the other side that you have finished. Racing teams do without it |
 | Start signals | A double low beep means get ready, five short ones are the lights, a long high one is the start |
 | Computer voice | For trying things alone, off by default. In a race only live people are heard |
 
-"Test" plays your own voice the way the radio sounds. If the microphone is pulled out, the program takes the system one and returns to yours later.
+"Mic test" plays your own voice the way the radio sounds. If the microphone is pulled out, the program takes the system one and returns to yours later.
 The speaker at the top right is the common volume of the program. How it works inside: [RADIO.md](RADIO.md).
 
 ## Log
@@ -128,8 +130,8 @@ Events of the race and short lines typed by the engineer or the driver, the same
 ## Race
 
 1. Choose the track at the top right and press "Wait for start".
-2. The driver follows the hints to the start. **Standing** start: stop straight in the place on the grid. The drawing on the
-   right shows the engineer where the car is relative to the place: metres left, side and angle. The driver's own HUD and page show what to do instead.
+2. The driver follows the hints to the start. **Standing** start: stop straight in the grid slot. The drawing on the
+   right shows the engineer where the car is relative to the slot: metres left, side and angle. The driver's own HUD and page show what to do instead.
    After 2 seconds five red lights come on one by one, then all go out: that is the start.
 3. **Flying** start: the clock starts when the car crosses the line.
 4. After the finish the run is saved and the program waits for the next start.

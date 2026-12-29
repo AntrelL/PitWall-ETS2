@@ -78,13 +78,13 @@ function RunsView() {
       h('span.grow'), p.length > 0 && h('span.dim', {}, 'Выбрано: ' + p.length),
       p.length === 2 && h('button', { onclick: () => openReplay(p[0], p[1]) }, 'Сравнить'),
       p.length > 0 && h('button.danger', { onclick: removePicked }, 'Удалить'),
-      h('button', { onclick: exportCsv, disabled: !S.runs.length }, 'В таблицу CSV'));
+      h('button', { onclick: exportCsv, disabled: !S.runs.length }, 'Экспорт в CSV'));
   }
   function renderBody() {
     const list = rows();
     progress.update(list);
     if (!S.runs.length) { fill(body, h('div.empty', {}, h('h2', {}, 'Заездов пока нет'), h('p', {}, 'Выберите трассу, нажмите «Ждать старт» и проедьте её. Запись появится здесь сама.'), h('button.primary', { onclick: () => go('race') }, 'К гонке'))); return; }
-    if (!list.length) { fill(body, h('div.empty', {}, 'Под фильтр ничего не подошло.', h('button', { onclick: () => { Object.assign(st, { track: '', text: '', validOnly: false }); render(); } }, 'Сбросить фильтр'))); return; }
+    if (!list.length) { fill(body, h('div.empty', {}, 'Нет заездов, подходящих под фильтр.', h('button', { onclick: () => { Object.assign(st, { track: '', text: '', validOnly: false }); render(); } }, 'Сбросить фильтр'))); return; }
     const all = list.every(r => st.picked.has(r.id));
     fill(body, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, h('input', { type: 'checkbox', checked: all, 'aria-label': 'Выбрать все', onchange: () => { list.forEach(r => all ? st.picked.delete(r.id) : st.picked.add(r.id)); render(); } })),
       columns.map(([k, n, , num]) => h('th' + (num ? '.num' : ''), { 'aria-sort': st.sort === k ? (st.desc ? 'descending' : 'ascending') : null }, h('button', { onclick: () => { if (st.sort === k) st.desc = !st.desc; else { st.sort = k; st.desc = k === 'startedAt' || k === 'topSpeed'; } renderBody(); } }, L(n) + (st.sort === k ? (st.desc ? ' ↓' : ' ↑') : '')))))),
@@ -137,8 +137,8 @@ function ReplayView({ id, other }) {
 
   const slider = h('input', { type: 'range', min: 0, step: 'any', value: 0, 'aria-label': 'Время', oninput: () => seek(+slider.value) });
   const now = h('span.num', { style: 'width:92px;font-size:17px' }), info = h('span.num.dim', { style: 'min-width:330px;white-space:pre' });
-  const playBtn = h('button.primary', { style: 'width:112px', onclick: () => setPlaying(!playing) }, 'Играть');
-  function setPlaying(v) { if (!run) return; playing = v; setText(playBtn, v ? 'Пауза' : 'Играть'); if (v) { if (time >= run.end) time = 0; lastFrame = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } }
+  const playBtn = h('button.primary', { style: 'width:112px', onclick: () => setPlaying(!playing) }, 'Воспроизвести');
+  function setPlaying(v) { if (!run) return; playing = v; setText(playBtn, v ? 'Пауза' : 'Воспроизвести'); if (v) { if (time >= run.end) time = 0; lastFrame = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); } }
   function frame(t) { if (!playing) return; time += (t - lastFrame) / 1000 * speed; lastFrame = t; if (time >= run.end) { time = run.end; setPlaying(false); } show(); if (playing) raf = requestAnimationFrame(frame); }
   function seek(t) { time = clamp(t, 0, run.end); show(); }
   function show() {

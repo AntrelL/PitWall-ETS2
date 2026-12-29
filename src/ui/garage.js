@@ -87,7 +87,7 @@ function GarageView() {
     const edges = [0, ...now, limit], colors = ['', TIMING.green, TIMING.yellow, TIMING.red];
     return h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Зоны оборотов'), h('span.dim', {}, own ? 'свои' : 'рассчитаны')),
       h('div.zones', {}, colors.map((c, i) => h('i', { style: `flex:${Math.max(0, edges[i + 1] - edges[i])};${c && 'background:' + c}` }))),
-      [['Рабочая, от', TIMING.green], ['Пора переключать, от', TIMING.yellow], ['Опасная, от', TIMING.red]].map(([name], i) => h('div.field-row', { class: own && own[i] !== auto[i] ? 'changed' : '' }, h('span', {}, name),
+      [['Рабочая, от', TIMING.green], ['Переключение, от', TIMING.yellow], ['Опасная, от', TIMING.red]].map(([name], i) => h('div.field-row', { class: own && own[i] !== auto[i] ? 'changed' : '' }, h('span', {}, name),
         h('input.num', { type: 'number', step: 50, value: now[i], 'aria-label': name, onchange: e => { const n = [...now]; n[i] = Math.round(+e.target.value) || auto[i]; if (!(n[0] > 0 && n[0] < n[1] && n[1] < n[2] && n[2] <= 50000)) { toast('Зоны оборотов должны идти по возрастанию', { error: true }); render(); return; } put(n); } }), h('span.dim', {}, 'об/мин'), h('span'))),
       own ? h('div', {}, h('button.quiet', { onclick: () => put(null) }, '↺ Рассчитать по двигателю')) : h('p.dim', {}, 'Рабочая зона — обороты, которые остаются после переключения вверх. Переключать пора после пика мощности, опасная зона — последние 3 % до ограничителя.'));
   }
@@ -97,7 +97,7 @@ function GarageView() {
     const ratios = value('transmission', 'ratios_forward') || [], diff = value('transmission', 'differential_ratio') || 1, limit = value('engine', 'rpm_limit') || 0, [, exact] = wheel();
     const setGear = (i, x, o) => { const n = [...ratios]; if (x === undefined) x = (factory('transmission').ratios_forward || [])[i] ?? n[i]; n[i] = x; if (n.some((v, k) => k && v >= n[k - 1])) { toast('Каждая следующая передача должна быть длиннее предыдущей', { error: true }); render(); return; } edit('transmission', 'ratios_forward', n, o); };
     const weights = value('chassis', 'kerb_weight') || [], axles = value('chassis', 'powered_axle') || [], axle = (i, n) => n === 2 ? ['передняя ось', 'задняя ось'][i] : 'ось ' + (i + 1);
-    const back = (kind, key) => key in own(kind) && h('button.quiet', { disabled: locked, onclick: () => edit(kind, key, undefined) }, '↺ Как с завода');
+    const back = (kind, key) => key in own(kind) && h('button.quiet', { disabled: locked, onclick: () => edit(kind, key, undefined) }, '↺ Заводские значения');
     fill(main, h('div.row.wrap.setuphead', {}, h('div.grow', {}, h('h2', {}, c.name), h('div.dim.ell', {}, c.package)), pick,
         t ? [h('button', { onclick: act(async () => { const name = await ask({ title: 'Название настройки', ok: 'Сохранить', input: t.name }); if (name) { const n = structuredClone(stored()); n.setups.find(x => x.id === t.id).name = name.slice(0, 60); await store(n); render(); } }) }, 'Переименовать'), h('button', { onclick: () => create(t) }, 'Копия'),
           h('button.danger', { onclick: act(async () => { if (!await ask({ title: `Удалить настройку «${t.name}»?`, ok: 'Удалить', danger: true })) return; const n = structuredClone(stored()); n.setups = n.setups.filter(x => x.id !== t.id); n.active = ''; await store(n); render(); }) }, 'Удалить')]
@@ -108,7 +108,7 @@ function GarageView() {
         zonesCard(),
         section('transmission', 'Коробка передач', () => [row('transmission', 'differential_ratio', locked), row('transmission', 'stall_torque_ratio', locked),
           h('div.gearlist', {}, ratios.map((r, i) => h('div.field-row', { class: own('transmission').ratios_forward && (factory('transmission').ratios_forward || [])[i] !== r ? 'changed' : '' }, h('span', {}, (i + 1) + ' передача'), number('transmission', 'ratios_forward', r, (x, o) => setGear(i, x, o), .01, locked), h('span'), h('span.num.dim.back', {}, limit ? `${exact ? '' : '≈ '}${Math.round(topSpeed(r, diff, limit))} км/ч` : '')))),
-          ratios.length > 0 && h('div.row.wrap', {}, h('button', { disabled: locked || ratios.length >= 16, onclick: () => edit('transmission', 'ratios_forward', [...ratios, +(ratios[ratios.length - 1] * .85).toFixed(3)]) }, 'Добавить передачу'), h('button', { disabled: locked || ratios.length < 2, onclick: () => edit('transmission', 'ratios_forward', ratios.slice(0, -1)) }, 'Убрать последнюю'), back('transmission', 'ratios_forward'))]),
+          ratios.length > 0 && h('div.row.wrap', {}, h('button', { disabled: locked || ratios.length >= 16, onclick: () => edit('transmission', 'ratios_forward', [...ratios, +(ratios[ratios.length - 1] * .85).toFixed(3)]) }, 'Добавить передачу'), h('button', { disabled: locked || ratios.length < 2, onclick: () => edit('transmission', 'ratios_forward', ratios.slice(0, -1)) }, 'Удалить последнюю'), back('transmission', 'ratios_forward'))]),
         section('chassis', 'Шасси', () => [
           weights.map((w, i) => h('div.field-row', { class: own('chassis').kerb_weight && factory('chassis').kerb_weight[i] !== w ? 'changed' : '' }, h('span', {}, ['Масса, ', axle(i, weights.length)].map(L).join('')), number('chassis', 'kerb_weight', w, (x, o) => { const n = [...weights]; n[i] = x === undefined ? factory('chassis').kerb_weight[i] : x; edit('chassis', 'kerb_weight', n, o); }, 50, locked), h('span.dim', {}, 'кг'), h('span'))),
           weights.length > 0 && back('chassis', 'kerb_weight'),
@@ -182,7 +182,7 @@ function GarageView() {
   }
   function render() {
     const d = st.data;
-    if (!d) { fill(main, h('div.empty', {}, 'Читаю моды…')); return; }
+    if (!d) { fill(main, h('div.empty', {}, 'Чтение модов…')); return; }
     if (!car()) st.car = (d.cars.find(c => c.id === current()) || d.cars[0] || {}).id || '';
     const now = current(), found = d.cars.some(c => c.id === now);
     fill(list, now && !found && h('div.pad.dim', {}, 'Гонщик сейчас в машине ', h('b', { style: 'color:var(--ink)' }, S.live.state.vehicle), '. Её мода в папках нет.'),
@@ -190,7 +190,7 @@ function GarageView() {
     fill(foot, h('div.row.wrap', {}, h('button', { onclick: act(async () => { st.data = await rpc('garage.scan'); render(); toast('Машин найдено: ' + st.data.cars.length); }) }, 'Обновить список'), !S.demo && !S.link.remote && h('button', { onclick: act(async () => { st.data = await rpc('garage.addFolder'); render(); }) }, 'Добавить папку')),
       d.folders.map(f => h('div.folder', {}, h('span.dim.ell', { title: f.path }, f.own ? (f.exists ? 'Папка модов игры' : 'Папки модов игры ещё нет') : f.path), !f.own && !S.link.remote && h('button.quiet.icon', { 'aria-label': 'Убрать папку', onclick: act(async () => { st.data = await rpc('garage.removeFolder', { path: f.path }); render(); }) }, '×'))),
       d.unreadable.length > 0 && h('div.yellow', { title: d.unreadable.join('\n') }, 'Не открылись файлы: ' + d.unreadable.length));
-    if (!car()) { side.classList.add('hidden'); fill(main, h('div.empty', {}, h('h2', {}, 'Машин пока нет'), h('p', {}, 'Положите мод машины в папку модов игры или добавьте свою папку слева. Вспомогательные моды в список не попадают, видны только сами машины.'))); showStatus(); return; }
+    if (!car()) { side.classList.add('hidden'); fill(main, h('div.empty', {}, h('h2', {}, 'Машин пока нет'), h('p', {}, 'Положите мод машины в папку модов игры или добавьте другую папку слева. Вспомогательные моды в списке не показываются.'))); showStatus(); return; }
     side.classList.remove('hidden');
     editor(); showStatus(); drawCharts();
   }

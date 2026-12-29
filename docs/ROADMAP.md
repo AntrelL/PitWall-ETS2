@@ -3,23 +3,22 @@
 ## Next
 
 1. **The first session with the real game**, step by step: [GAME-CHECK.md](GAME-CHECK.md). Everything below builds on what it shows.
-2. Map: a layer switch in the top left corner, as maps usually have — [plan](PLANS.md#map-layer-switch).
-3. Wording of the whole interface, Russian first, then English — [plan](PLANS.md#wording-of-the-interface).
-4. Radio at the edge of the range: natural dropouts instead of an abrupt on and off — [plan](PLANS.md#edge-of-the-range).
-5. The real sound of the game behind the driver's voice — [plan](PLANS.md#radio).
-6. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).
-7. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
-8. Routes by points, like a navigator, along these roads — [plan](PLANS.md#routes-by-points).
-9. Car mods for 1.50.4.1 and tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
-10. Pit stop: repair, fuel and setups only there, money, recovery, bases — [plan](PLANS.md#pit-stop).
-11. Weather forecast and rain map — [plan](PLANS.md#weather).
-12. Extra screens: a phone as a dashboard, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
-13. Team accounting: drivers, their cars, presets, money and experience — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
-14. Several drivers at once, in one team or in rival ones, settings of a team shared with its pits — [plan](PLANS.md#several-drivers).
-15. Race events: solo or several drivers, laps, places and gaps, replay with the data and camera of every driver — [plan](PLANS.md#race-events).
-16. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
-17. Connection over Steam — [STEAM.md](STEAM.md).
-18. Smaller things: archives with a `.scs` inside, texts in the code in English instead of Russian.
+2. Radio at the edge of the range: done, the owner listens to the new sample before the release — [plan](PLANS.md#edge-of-the-range).
+3. The real sound of the game behind the driver's voice — [plan](PLANS.md#radio).
+4. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).
+5. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
+6. Routes by points, like a navigator, along these roads — [plan](PLANS.md#routes-by-points).
+7. Car mods for 1.50.4.1 and tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
+8. Pit stop: repair, fuel and setups only there, money, recovery, bases — [plan](PLANS.md#pit-stop).
+9. Weather forecast and rain map — [plan](PLANS.md#weather).
+10. Extra screens: a phone as a dashboard, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
+11. Team accounting: drivers, their cars, presets, money and experience — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
+12. Several drivers at once, in one team or in rival ones, settings of a team shared with its pits — [plan](PLANS.md#several-drivers).
+13. Race events: solo or several drivers, laps, places and gaps, replay with the data and camera of every driver — [plan](PLANS.md#race-events).
+14. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
+15. Connection over Steam — [STEAM.md](STEAM.md).
+16. Steering wheel and pedals: force and curves for every car, set by the driver or the engineer, for the PXN V10 Pro. Not a priority — [plan](PLANS.md#steering-wheel-and-pedals).
+17. Smaller things: archives with a `.scs` inside, texts in the code in English instead of Russian.
 
 ## To check in the real game 1.50.4.1
 
@@ -44,6 +43,7 @@ The game is not on the development computer yet, so this was only simulated:
 
 ## Done
 
+- **Next version** Panel of map layers, natural dropouts of the radio, review of all texts in both languages
 - **0.9.3** Radio follows a microphone that is pulled out or plugged in, documentation revised
 - **0.9.2** Radio as a calculated FM link, car noise, helmet microphone
 - **0.9.1** Lines crossed by the front axle, new slip calculation, common volume and log, new look of the map marks, separate start texts for engineer and driver

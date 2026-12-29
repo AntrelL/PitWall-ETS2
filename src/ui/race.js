@@ -2,14 +2,15 @@
 function RaceView() {
   const trail = [];
   const map = new MapView({
+    layers: ['grid'],
     draw(m) {
       const t = trackById(S.selectedTrack), l = S.live, race = l && l.race;
       if (t) {
-        m.track(closedPath(t), sectorTint(t, l));
-        t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && { ...t, slot: race && race.slot }, label: gateLabel(g, i, t.circuit, t.gates.length), color: race && race.run && race.run.nextGate === i ? '#ffcf40' : '#eef1f4' }));
+        if (MapLayers.tracks) m.track(closedPath(t), sectorTint(t, l));
+        if (MapLayers.gates) t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && { ...t, slot: race && race.slot }, label: MapLayers.gateNames && gateLabel(g, i, t.circuit, t.gates.length), color: race && race.run && race.run.nextGate === i ? '#ffcf40' : '#eef1f4' }));
       }
       m.marks();
-      m.trail(trail, driverStyle(0).color, 4);
+      if (MapLayers.trail) m.trail(trail, driverStyle(0).color, 4);
       m.drivers();
     }
   });
@@ -146,7 +147,7 @@ function RaceView() {
     lights.classList.toggle('hidden', race.phase !== 'lights' && race.phase !== 'staged');
     [...lights.children].forEach((e, i) => e.classList.toggle('on', i < (race.lights || 0)));
     const state = l.connection !== 'live' ? offline[l.connection] : race.problem ? race.problem : race.phase === 'noTrack' ? 'Выберите трассу'
-      : race.phase === 'idle' ? 'Хронометраж выключен' : race.phase === 'lights' ? 'Ждём погасания огней' : race.staging && race.phase !== 'running' ? stagingText(race.staging, t) : '';
+      : race.phase === 'idle' ? 'Хронометраж выключен' : race.phase === 'lights' ? 'Ожидание погасания огней' : race.staging && race.phase !== 'running' ? stagingText(race.staging, t) : '';
     setText(hint, state || ''); hint.classList.toggle('hidden', !state);
     drawBox(race.phase !== 'running' && race.phase !== 'idle' && l.car ? race.staging : null, t);
     rearm.firstChild.checked = race.autoRearm;

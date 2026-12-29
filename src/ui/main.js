@@ -17,7 +17,7 @@ function showUpdate(u) {
   S.update = u;
   updateBtn.classList.toggle('hidden', !['available', 'downloading', 'ready'].includes(u.status));
   updateBtn.disabled = u.status === 'downloading';
-  setText(updateBtn, u.status === 'downloading' ? 'Обновляю…' : 'Обновить');
+  setText(updateBtn, u.status === 'downloading' ? 'Обновление…' : 'Обновить');
   updateBtn.title = L('Новая версия ' + u.version);
   if (S.viewName === 'settings') S.view.refresh();
 }
@@ -65,7 +65,7 @@ async function selectTrack(id) {
   S.selectedTrack = id; S.pinnedReference = ''; S.lastRun = null; updateTop();
   if (S.view && S.view.trackChanged) S.view.trackChanged();
 }
-function apply(state) { Object.assign(MapLayers, (state.ui || {}).layers); Object.assign(S, state, { hist: [], roads: new Roads(state.roads), live: null, lastRun: null, log: [] }); Draft.track = null; Draft.dirty = false; Draft.undo = []; Draft.redo = []; RunsState.picked.clear(); RunsState.track = ''; updateTop(); }
+function apply(state) { loadLayers((state.ui || {}).layers); Object.assign(S, state, { hist: [], roads: new Roads(state.roads), live: null, lastRun: null, log: [] }); Draft.track = null; Draft.dirty = false; Draft.undo = []; Draft.redo = []; RunsState.picked.clear(); RunsState.track = ''; updateTop(); }
 const setDemo = act(async on => { apply(await rpc('demo.set', { on })); go('race'); });
 
 const names = { offline: 'Нет связи с игрой', waiting: 'Игра загружается', paused: 'Пауза', live: 'На связи', wrongVersion: 'Обновите плагин' };
@@ -94,7 +94,7 @@ on('sync', d => {
   const was = S.selectedTrack;
   const { from, ...rest } = d;
   Object.assign(S, rest); updateTop();
-  if (rest.ui && rest.ui.layers) Object.assign(MapLayers, rest.ui.layers);
+  if (rest.ui && rest.ui.layers) { loadLayers(rest.ui.layers); if (S.view && S.view.map) { S.view.map.paintLayers(); S.view.map.dirty = true; } }
   if (was !== S.selectedTrack) { S.lastRun = null; if (S.view && S.view.trackChanged) S.view.trackChanged(); }
   if (rest.ui) { volume.paint(); Radio.apply().catch(() => {}); }
   if (S.view) S.view.refresh();

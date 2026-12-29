@@ -1,8 +1,8 @@
 // ---- pit wall engineer --------------------------------------------------------------------
 function PitView() {
-  const map = new MapView({ follow: true, draw(m) {
+  const map = new MapView({ follow: true, layers: ['grid', 'compass', 'trail'], draw(m) {
     const t = trackById(S.selectedTrack), l = S.live;
-    if (t) { m.track(closedPath(t), sectorTint(t, l)); t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && t, label: gateLabel(g, i, t.circuit, t.gates.length) })); }
+    if (t) { if (MapLayers.tracks) m.track(closedPath(t), sectorTint(t, l)); if (MapLayers.gates) t.gates.forEach((g, i) => m.gate(g, { start: i === 0 && t, label: MapLayers.gateNames && gateLabel(g, i, t.circuit, t.gates.length) })); }
     m.marks();
     if (l && l.target) m.pin(l.target.x, l.target.z, l.target.name, '#5fb3ff', true);
     m.drivers();
@@ -32,13 +32,13 @@ function PitView() {
       !g.console ? h('div.note.warn.row', {}, h('span.grow', {}, g.hasConfig ? S.link.remote ? 'Консоль игры выключена. Её включают в PitWall на компьютере гонщика.' : 'Консоль игры выключена.' : 'Игра ещё ни разу не запускалась, файла настроек нет.'), g.hasConfig && !S.link.remote && h('button', { onclick: act(async () => { S.game = await rpc('game.configure', { console: true }); render(); toast('Консоль включена. Запустите игру'); }) }, 'Включить консоль')) : null,
       h('div.worldrow', {}, h('span.dim', {}, 'Время'), h('div.row.wrap', {}, time, h('button', { disabled: !g.console, onclick: () => command(`g_set_time ${time.value} 0`)() }, 'Установить'), [['Рассвет', 6], ['Полдень', 12], ['Закат', 19], ['Ночь', 0]].map(([n, v]) => h('button', { disabled: !g.console, onclick: command(`g_set_time ${v} 0`) }, n)))),
       h('div.worldrow', {}, h('span.dim', {}, 'Погода'), h('div.row.wrap', {}, h('button', { disabled: !g.console, onclick: command('g_set_weather 0') }, 'Ясно'), h('button', { disabled: !g.console, onclick: command('g_set_weather 1') }, 'Дождь'))),
-      h('div.worldrow', {}, h('span.dim', {}, 'Дорога'), h('div.row.wrap', {}, h('button', { disabled: !g.console, onclick: command('g_traffic 0', 'g_police 0', 'g_fatigue 0') }, 'Гоночный режим: без трафика, штрафов и усталости'), h('button', { disabled: !g.console, onclick: command('g_traffic 1', 'g_police 1', 'g_fatigue 1') }, 'Вернуть как было'))));
+      h('div.worldrow', {}, h('span.dim', {}, 'Дорога'), h('div.row.wrap', {}, h('button', { disabled: !g.console, onclick: command('g_traffic 0', 'g_police 0', 'g_fatigue 0') }, 'Гоночный режим: без трафика, штрафов и усталости'), h('button', { disabled: !g.console, onclick: command('g_traffic 1', 'g_police 1', 'g_fatigue 1') }, 'Обычный режим'))));
   }
   render();
   const refreshLog = () => fill(log, S.log.length ? S.log.map(logRow) : 'Здесь появятся события заезда и отправленные сообщения.');
   refreshLog();
   const el = h('div.pit', {}, h('div.pitwork.scroll', {},
-      h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Связь с гонщиком'), h('label.check', { hidden: !S.hudAvailable, title: 'Игра должна работать в окне без рамки' }, hud, 'HUD поверх игры')),
+      h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Сообщения гонщику'), h('label.check', { hidden: !S.hudAvailable, title: 'Игра должна работать в окне без рамки' }, hud, 'HUD поверх игры')),
         h('form.row', { onsubmit: e => { e.preventDefault(); sendText(text.value.trim()); text.value = ''; } }, text, h('button.primary', {}, 'Отправить')), phrases),
       world, h('div.card.grow', {}, h('h2', {}, 'Журнал'), log)),
     h('div.pitlive', {}, h('div.panel.pad.stack', {}, clock.el, sectors.el), records.el, map.el));
@@ -67,7 +67,7 @@ function profileCards() {
         h('div.row', {}, !g.textSaves && h('button', { disabled: !g.hasConfig, onclick: act(async () => { S.game = await rpc('game.configure', { textSaves: true }); render(); toast('Готово. Сохранитесь в игре и вернитесь сюда'); }) }, 'Включить текстовый формат'), h('button', { onclick: load }, 'Обновить список'))),
       h('div.card.flush', {}, h('h2', {}, 'Сохранения'), all.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Профиль'), h('th', {}, 'Сохранение'), h('th', {}, 'Когда'), h('th.num', {}, 'Деньги'), h('th.num', {}, 'Уровень'))),
         h('tbody', {}, all.map(s => h('tr', { class: !s.text ? 'next' : 'click' + (s.path === path ? ' sel' : ''), onclick: () => { if (s.text) { path = s.path; render(); } } }, h('td.ell', {}, s.profile.name), h('td.ell', {}, s.folder), h('td', {}, age(s.ageMinutes)), h('td.num', {}, s.text && s.money != null ? s.money.toLocaleString(Lang.en ? 'en' : 'ru') + ' €' : ''), h('td.num', {}, s.text ? String(s.level ?? '') : 'зашифровано')))))
-        : h('p.dim', {}, 'Пусто. Когда игра будет установлена, создайте в ней профиль и сохранитесь. Все сохранения появятся в этой таблице.')));
+        : h('p.dim', {}, 'Сохранений нет. Установите игру, создайте профиль и сохранитесь: сохранения появятся в этой таблице.')));
   }
   load();
   return body;
@@ -76,9 +76,9 @@ function profileCards() {
 // ---- settings -----------------------------------------------------------------------------------
 function updateBlock() {
   const u = S.update || { status: 'idle' }, install = act(installUpdate);
-  const line = { idle: 'Проверки ещё не было.', checking: 'Проверяю…', upToDate: 'Установлена последняя версия.', available: `Доступна версия ${u.version}.`, downloading: `Скачиваю версию ${u.version}…`, ready: 'Скачано, осталось перезапустить программу.', failed: u.error }[u.status];
+  const line = { idle: 'Проверка ещё не выполнялась.', checking: 'Проверка…', upToDate: 'Установлена последняя версия.', available: `Доступна версия ${u.version}.`, downloading: `Загрузка версии ${u.version}…`, ready: 'Обновление загружено, требуется перезапуск.', failed: u.error }[u.status];
   return [h('div', { class: u.status === 'failed' ? 'yellow' : '' }, line), u.notes && ['available', 'ready'].includes(u.status) && h('div.notes', {}, u.notes),
-    h('div.row', {}, (u.status === 'available' || u.status === 'ready' || u.status === 'failed' && u.version) && h('button.primary', { onclick: install }, 'Обновить до ' + u.version), h('button', { disabled: u.status === 'checking' || u.status === 'downloading', onclick: act(() => rpc('update.check')) }, 'Проверить'), h('span.dim', {}, 'Сейчас ' + S.version))];
+    h('div.row', {}, (u.status === 'available' || u.status === 'ready' || u.status === 'failed' && u.version) && h('button.primary', { onclick: install }, 'Обновить до ' + u.version), h('button', { disabled: u.status === 'checking' || u.status === 'downloading', onclick: act(() => rpc('update.check')) }, 'Проверить'), h('span.dim', {}, 'Текущая версия: ' + S.version))];
 }
 
 // The driver and the engineer on different computers.
@@ -91,11 +91,11 @@ function linkBlock() {
     h('p.dim', {}, 'Гонщик открывает доступ и отправляет приглашение, инженер вставляет его у себя. Время, запись и HUD остаются у гонщика, поэтому обрыв связи не портит заезд.'),
     h('b', {}, 'Я инженер'),
     h('form.row', { onsubmit: act(async e => { e.preventDefault(); if (!l.remote) await rpc('link.connect', { invite: invite.value }); }) }, invite, l.remote ? h('button', { type: 'button', onclick: listen('off') }, 'Отключиться') : h('button.primary', {}, 'Подключиться')),
-    l.remote && h('div', { class: l.ready ? 'green' : 'yellow' }, l.ready ? 'Гонщик на связи.' : l.error || 'Подключаюсь…'),
+    l.remote && h('div', { class: l.ready ? 'green' : 'yellow' }, l.ready ? 'Гонщик на связи.' : l.error || 'Подключение…'),
     !l.remote && [h('b', {}, 'Я гонщик'),
       h('div.row.wrap', {}, h('span.dim', {}, 'Доступ для инженера'), [['off', 'Выключен'], ['pc', 'Только этот компьютер'], ['net', 'По сети']].map(([m, n]) => h('button', { 'aria-pressed': String(l.listen === m), onclick: listen(m) }, n))),
       l.invites.map(i => h('div.row', {}, h('code.grow.ell', {}, i), h('button', { onclick: () => copy(i) }, 'Скопировать'))),
-      l.listen === 'net' && h('p.dim', {}, 'Windows спросит о доступе к сети: разрешите. Если инженер в другой сети, нужен проброс порта на роутере или общая VPN.'),
+      l.listen === 'net' && h('p.dim', {}, 'Windows запросит доступ к сети, разрешите его. Если инженер в другой сети, нужен проброс порта на роутере или общая VPN.'),
       l.listen !== 'off' && h('div.row.wrap', {}, h('span', { class: l.engineers.length ? 'green' : 'dim' }, l.engineers.length ? 'Подключены: ' + l.engineers.join(', ') : 'Инженер не подключён.'), h('button', { title: 'Старые приглашения перестанут работать', onclick: act(() => rpc('link.listen', { mode: l.listen, newKey: true })) }, 'Сменить ключ')),
       h('div', {}, h('button', { onclick: act(() => rpc('link.test')) }, 'Открыть окно инженера на этом компьютере'))]);
 }
@@ -112,7 +112,7 @@ function DriverView() {
     const g = S.game, l = S.link, c = S.live ? S.live.connection : 'offline', r = radioSet(), invites = l.invites || [], people = l.engineers || [];
     key = [c, g.plugin, JSON.stringify(l), r.on, r.keyName].join('|');
     fill(steps, h('h2', {}, 'Готовность к выезду'),
-      step(g.plugin === 'installed' ? 'ok' : 'warn', 'Плагин в игре', { noGame: 'Сначала укажите папку игры', missing: 'Не установлен', outdated: 'Стоит другая версия', installed: 'Установлен' }[g.plugin],
+      step(g.plugin === 'installed' ? 'ok' : 'warn', 'Плагин в игре', { noGame: 'Сначала укажите папку игры', missing: 'Не установлен', outdated: 'Установлена другая версия', installed: 'Установлен' }[g.plugin],
         g.plugin === 'noGame' ? h('button', { onclick: () => go('settings') }, 'Указать папку') : g.plugin !== 'installed' && h('button.primary', { onclick: act(async () => { S.game = await rpc('game.installPlugin'); render(); toast('Плагин установлен. Перезапустите игру'); }) }, 'Установить')),
       step(c === 'live' ? 'ok' : 'warn', 'Игра', { offline: 'Не запущена', waiting: 'Загружается', paused: 'На паузе', live: 'На связи', wrongVersion: 'Обновите плагин' }[c]),
       step(l.listen === 'net' || l.listen === 'pc' ? 'ok' : 'warn', 'Доступ для инженера', l.listen === 'net' ? 'Открыт по сети' : l.listen === 'pc' ? 'Только этот компьютер' : 'Закрыт', h('button' + (l.listen === 'off' ? '.primary' : ''), { onclick: act(() => rpc('link.listen', { mode: l.listen === 'off' ? 'net' : 'off' })) }, l.listen === 'off' ? 'Открыть' : 'Закрыть')),
@@ -139,23 +139,23 @@ function SettingsView() {
     const bad = t.frames >= 300 && t.errorMs > 2, n = (v, k) => v.toFixed(k).replace('.', Lang.en ? '.' : ',');
     timing.className = bad ? 'yellow' : 'dim';
     const e = n(Math.max(t.errorMs, .1), 1), f = n(t.frameMs, 1);
-    setText(timing, t.frames < 300 ? 'Точность хронометража измеряется, пока машина едет ровно быстрее 40 км/ч.' : bad ? `Точность хронометража: ±${e} мс, кадр ${f} мс. Игра отдаёт положение и время вразнобой.` : `Точность хронометража: ±${e} мс, кадр ${f} мс.`);
+    setText(timing, t.frames < 300 ? 'Точность хронометража измеряется при равномерном движении быстрее 40 км/ч.' : bad ? `Точность хронометража: ±${e} мс, кадр ${f} мс. Положение и время из игры не согласованы.` : `Точность хронометража: ±${e} мс, кадр ${f} мс.`);
   }, () => {});
   const timer = S.link.remote ? 0 : setInterval(measure, 2000); if (timer) measure();
   function render() {
     const g = S.game, path = h('input', { value: g.path || '', placeholder: 'Папка, в которой лежит bin\\win_x64\\eurotrucks2.exe' });
     const save = p => rpc('game.setPath', { path: p });
-    const status = { noGame: 'Сначала укажите папку игры.', missing: 'Плагин не установлен.', outdated: 'В игре стоит другая версия плагина, её нужно обновить.', installed: 'Плагин установлен.' }[g.plugin];
+    const status = { noGame: 'Сначала укажите папку игры.', missing: 'Плагин не установлен.', outdated: 'В игре установлена другая версия плагина, требуется обновление.', installed: 'Плагин установлен.' }[g.plugin];
     fill(body, !S.link.remote && h('div.card', {}, h('h2', {}, 'Игра'), h('div.row', {}, path, h('button', { onclick: set(() => save(path.value.trim())) }, 'Применить'), h('button', { onclick: act(async () => { const p = await rpc('game.browse'); if (p) { S.game = await save(p); render(); } }) }, 'Обзор'), h('button', { onclick: act(async () => { const p = await rpc('game.detect'); if (!p) throw new Error('В библиотеках Steam игра не найдена, укажите папку вручную'); S.game = await save(p); render(); }) }, 'Найти')),
       h('div.row.wrap', {}, h('span', { class: g.plugin === 'installed' ? 'green' : 'yellow' }, status), g.plugin !== 'noGame' && g.plugin !== 'installed' && h('button.primary', { onclick: act(async () => { S.game = await rpc('game.installPlugin'); render(); toast('Плагин установлен. Перезапустите игру'); }) }, g.plugin === 'outdated' ? 'Обновить плагин' : 'Установить плагин'), (g.plugin === 'installed' || g.plugin === 'outdated') && h('button', { onclick: set(() => rpc('game.removePlugin')) }, 'Удалить плагин')),
       h('p.dim', {}, 'При первом запуске игра спросит о сторонних дополнениях SDK. Ответьте «ОК».'), timing),
-      h('div.card', {}, h('h2', {}, 'Кто за этим компьютером'), h('div.row.wrap', {}, [['engineer', 'Инженер'], ['driver', 'Гонщик']].map(([id, n]) => h('button', { 'aria-pressed': String((S.ui.role || 'engineer') === id), onclick: act(async () => { S.ui.role = id; await rpc('ui.set', { role: id }); buildTop(); go(id === 'driver' ? 'driver' : 'settings'); }) }, n))),
-        h('p.dim', {}, 'Программа одна и та же. Гонщику остаются только нужные разделы и экран готовности с приглашением и рацией.')),
+      h('div.card', {}, h('h2', {}, 'Роль этого компьютера'), h('div.row.wrap', {}, [['engineer', 'Инженер'], ['driver', 'Гонщик']].map(([id, n]) => h('button', { 'aria-pressed': String((S.ui.role || 'engineer') === id), onclick: act(async () => { S.ui.role = id; await rpc('ui.set', { role: id }); buildTop(); go(id === 'driver' ? 'driver' : 'settings'); }) }, n))),
+        h('p.dim', {}, 'У гонщика остаются только нужные разделы и экран готовности с приглашением и рацией.')),
       linkBlock(),
-      h('div.card', {}, h('h2', {}, 'Экраны'), h('p.dim', {}, 'Любой раздел можно открыть в отдельном окне кнопкой в шапке. Программа запомнит, где стояло каждое окно, и откроет их так же.'),
+      h('div.card', {}, h('h2', {}, 'Экраны'), h('p.dim', {}, 'Любой раздел можно открыть в отдельном окне кнопкой в верхней панели. Расположение окон запоминается.'),
         screens && h('div.monitors', {}, screens.monitors.map((m, i) => h('div.monitor', { style: `aspect-ratio:${m.w}/${m.h}` }, h('b.num', {}, `${m.w} × ${m.h}`), h('span.dim', {}, i ? 'второе окно' : 'главное окно')))),
         screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Расставить окна'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, BOOT.os === 'linux' ? 'Откройте раздел в новом окне и перетащите его на нужный монитор.' : 'Сейчас подключён один монитор.'),
-        h('label.check', { title: 'Полоски, графики и записи всегда точные' }, h('input', { type: 'checkbox', checked: S.ui.calm !== false, onchange: act(async e => { S.ui.calm = e.target.checked; await rpc('ui.set', { calm: S.ui.calm }); }) }), 'Не давать дрожать процентам педалей и руля')),
+        h('label.check', { title: 'Шкалы, графики и записи остаются точными' }, h('input', { type: 'checkbox', checked: S.ui.calm !== false, onchange: act(async e => { S.ui.calm = e.target.checked; await rpc('ui.set', { calm: S.ui.calm }); }) }), 'Сглаживать проценты педалей и руля')),
       h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Язык'), h('div.row', {}, [['ru', 'Русский'], ['en', 'English']].map(([id, n]) => h('button', { 'aria-pressed': String(Lang.en === (id === 'en')), onclick: act(() => rpc('lang.set', { lang: id })) }, n))))),
       h('div.card', {}, h('h2', {}, 'Обновления'), updateBlock()),
       !S.link.remote && h('div.card', {}, h('h2', {}, 'Демо-режим'), h('p.dim', {}, 'Виртуальный гонщик ездит по встроенной трассе. Данные демо хранятся отдельно от настоящих.'), h('div', {}, h('button', { onclick: () => setDemo(!S.demo) }, S.demo ? 'Выключить демо' : 'Включить демо'))),

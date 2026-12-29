@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Map: a panel of layers in the top left corner, also in "Race" and "Engineer". Every kind of marker, tracks, timing lines, their names, roads, cities and more
+  are switched one by one. The list of checkboxes at the bottom of the "Map" section is gone.
+- Radio: at the edge of the range the voice drowns in noise and drops out now and then, instead of being chopped many times a second.
+- Radio: hills and buildings make the signal better and worse along the way.
+- All texts reviewed in Russian and English: usual terms, the same form for the same kind of text.
+
 ## 0.9.3 — 2026-12-29
 
 - Radio: a microphone that is pulled out or plugged in while the radio is on is noticed. The transmission ends, the chosen microphone comes back by itself.
