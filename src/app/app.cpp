@@ -5,7 +5,6 @@
 #include "game.h"
 #include "lang.h"
 #include "saves.h"
-#include <set>
 #include <tuple>
 
 namespace pitwall {
@@ -176,13 +175,10 @@ Json App::garageState() const {
     try {
         const std::string mod = setupPackage(*garage_, setups_);
         const auto now = readFile(modFolders().front() / Garage::kPackage);
-        status = mod.empty() && !now ? "none" : now && *now == mod ? "installed" : "changed";
+        status = mod.empty() && (!now || *now == Garage::emptyPackage()) ? "none" : now && *now == mod ? "installed" : "changed";
     } catch (const std::exception& e) { status = "changed"; error = e.what(); }
     Json out{{"cars", cars}, {"fields", fields}, {"folders", folders}, {"unreadable", garage_->unreadable()}, {"setups", setups_.value("cars", Json::object())},
              {"physicsCar", setups_.value("physicsCar", "")}, {"presets", setups_.value("presets", Json::array())}, {"status", status}, {"error", error}, {"physics", nullptr}};
-    std::set<std::string> brands; for (const auto& o : garage_->hidden()) brands.insert(clean(o.brand));
-    const std::string dealers = garage_->dealers();
-    out["dealers"] = {{"brands", brands}, {"installed", !dealers.empty() && readFile(modFolders().front() / Garage::kDealers) == dealers}};
     if (const auto& p = garage_->physics()) out["physics"] = {{"source", p->source}, {"values", p->values}};
     return out;
 }
@@ -235,7 +231,7 @@ static bool starts(const std::string& s, std::initializer_list<const char*> list
 // What the driver's computer does for the engineer. Files, saves, settings and the installation stay in the driver's hands.
 static bool allowedRemotely(const std::string& m) {
     return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" || m == "map.tiles" || m == "map.overview" ||
-           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || m == "garage.dealers" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
+           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team.", "driver."});
 }
 // Requests about this computer itself are never sent to the driver.
 static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo.", "screens.", "panels."}); }
@@ -648,12 +644,13 @@ Json App::trackList() const {
 }
 
 Json App::gameState() const {
+    std::error_code ec;
     static constexpr const char* names[] = {"noGame", "missing", "outdated", "installed"};
     const std::string cfg = readFile(game::documents() / "config.cfg").value_or("");
     return {{"path", config_.value("gamePath", "")}, {"plugin", names[int(game::pluginState(pathFromUtf8(config_.value("gamePath", "")), pluginDll_))]},
             {"running", game::isRunning()}, {"hasConfig", !cfg.empty()},
             {"console", configVar(cfg, "g_console") == "1" && configVar(cfg, "g_developer") == "1"},
-            {"textSaves", configVar(cfg, "g_save_format") == "2"}};
+            {"textSaves", configVar(cfg, "g_save_format") == "2"}, {"mods", fs::is_regular_file(game::documents() / "mod" / Garage::kPackage, ec)}};
 }
 
 // What belongs to this copy of the program even when the rest comes from the driver.
@@ -961,20 +958,11 @@ Json App::call(const std::string& method, const Json& p) {
         try {
             const std::string mod = setupPackage(*garage_, setups_);
             const fs::path file = folder / Garage::kPackage;
-            if (mod.empty() ? (fs::remove(file, ec), bool(ec)) : !writeFileAtomic(file, mod)) throw std::runtime_error("Не удалось записать мод с настройками. Закройте игру и повторите");
+            // Without setups the package stays, empty: the game complains when a mod it has turned on is gone.
+            if (!writeFileAtomic(file, mod.empty() ? Garage::emptyPackage() : mod)) throw std::runtime_error("Не удалось записать мод с настройками. Закройте игру и повторите");
         } catch (...) { setups_["physicsCar"] = before; throw; }
         writeFileAtomic(store_->root() / "garage.json", dump(setups_));
         if (demo_) { demoLoadsMods(); vehicleChanged(); }
-        return garageState();
-    }
-
-    if (method == "garage.dealers") {
-        scanGarage();
-        if (!demo_ && game::isRunning()) throw std::runtime_error("Закройте игру: список модов она читает только при запуске");
-        const fs::path folder = modFolders().front();
-        std::error_code ec;
-        if (!demo_ && !fs::is_directory(folder.parent_path(), ec)) throw std::runtime_error("Запустите игру один раз, чтобы она создала свою папку в документах");
-        if (const std::string mod = garage_->dealers(); !mod.empty() && !writeFileAtomic(folder / Garage::kDealers, mod)) throw std::runtime_error("Не удалось записать мод с дилерами. Закройте игру и повторите");
         return garageState();
     }
 

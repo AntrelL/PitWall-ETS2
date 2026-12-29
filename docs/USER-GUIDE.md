@@ -101,7 +101,7 @@ the gears, can be changed without a setup and do not go into the game.
 
 "Presets" keep a setup under a name for other cars: tick the parts and press "Use". "History of changes" shows who changed what, with a button to take it back.
 
-If the garage says that the game has no dealer for a brand, press "Sell at the usual dealers" and turn on the mod "PitWall Dealers" in the mod manager.
+"Install mods" in Settings → Game puts "PitWall Setup" into the game ahead of time, still empty: turn it on and place it above the cars once.
 
 "Install in the game" writes the mod "PitWall Setup". Close the game first, put this mod above the cars in the mod manager and
 start the game. The bottom line tells whether the game has confirmed the setup. Details: [GARAGE.md](GARAGE.md).

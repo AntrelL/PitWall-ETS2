@@ -203,17 +203,14 @@ function GarageView() {
     const proof = { setup: ['green', 'Игра подтвердила: машина едет с этой настройкой.'], factory: ['yellow', 'Машина в игре заводская. Перезапустите игру и поставьте «PitWall Setup» в списке модов выше машин.'], other: ['yellow', 'Игра сообщает другие значения: их меняет ещё какой-то мод.'] }[cmp];
     const physics = d.physicsCar && d.physicsCar !== c.id && setup() && setup().values.physics;
     fill(status, h('div.grow', {}, h('div', { class: d.error ? 'red' : d.status === 'changed' ? 'yellow' : '' }, text), proof && h('div.' + proof[0], {}, proof[1]), physics && h('div.dim', {}, 'Тормоза и подвеска этой настройки начнут действовать после установки.')),
-      h('button', { class: d.status === 'changed' || physics ? 'primary' : '', disabled: d.status === 'none' && !setup(), onclick: act(async () => { clearTimeout(saving); await rpc('garage.save', { car: st.car, ...stored() }); st.data = await rpc('garage.install', { car: st.car }); render(); toast(st.data.status === 'none' ? 'Мод с настройками убран из игры' : 'Готово. В менеджере модов поставьте «PitWall Setup» выше машин и запустите игру', { ms: 8000 }); }) }, 'Установить в игру'));
+      h('button', { class: d.status === 'changed' || physics ? 'primary' : '', disabled: d.status === 'none' && !setup(), onclick: act(async () => { clearTimeout(saving); await rpc('garage.save', { car: st.car, ...stored() }); st.data = await rpc('garage.install', { car: st.car }); render(); toast(st.data.status === 'none' ? 'Готово. Мод «PitWall Setup» теперь пустой: все машины заводские' : 'Готово. В менеджере модов поставьте «PitWall Setup» выше машин и запустите игру', { ms: 8000 }); }) }, 'Установить в игру'));
   }
   function render() {
     const d = st.data;
     if (!d) { fill(main, h('div.empty', {}, 'Чтение модов…')); return; }
     if (!car()) st.car = (d.cars.find(c => c.id === current()) || d.cars[0] || {}).id || '';
     const now = current(), found = d.cars.some(c => c.id === now);
-    const shops = d.dealers || { brands: [] };
-    fill(list, shops.brands.length > 0 && (shops.installed ? h('div.pad.dim', {}, 'Машины из модов продаются в салонах всех марок грузовиков, пока в менеджере модов включён «PitWall Dealers».')
-      : h('div.pad', {}, h('p.yellow', {}, `В игре нет салонов этих марок: ${shops.brands.join(', ')}. Такую машину негде купить.`), h('button.primary', { onclick: act(async () => { st.data = await rpc('garage.dealers'); render(); toast('Готово. Включите «PitWall Dealers» в менеджере модов', { ms: 8000 }); }) }, 'Продавать в обычных салонах'))),
-      now && !found && h('div.pad.dim', {}, 'Пилот сейчас в машине ', h('b', { style: 'color:var(--ink)' }, S.live.state.vehicle), '. Её мода в папках нет.'),
+    fill(list, now && !found && h('div.pad.dim', {}, 'Пилот сейчас в машине ', h('b', { style: 'color:var(--ink)' }, S.live.state.vehicle), '. Её мода в папках нет.'),
       d.cars.map(c => h('button.item.caritem', { 'aria-current': String(c.id === st.car), onclick: () => { st.car = c.id; render(); } }, c.icon ? h('img', { src: c.icon, alt: '' }) : null, h('span', {}, h('b', {}, c.name), c.id === now && h('span.now', {}, 'Сейчас за рулём')))));
     fill(foot, h('div.row.wrap', {}, h('button', { onclick: act(async () => { st.data = await rpc('garage.scan'); render(); toast('Машин найдено: ' + st.data.cars.length); }) }, 'Обновить список'), !S.demo && !S.link.remote && h('button', { onclick: act(async () => { st.data = await rpc('garage.addFolder'); render(); }) }, 'Добавить папку')),
       d.folders.map(f => h('div.folder', {}, h('span.dim.ell', { title: f.path }, f.own ? (f.exists ? 'Папка модов игры' : 'Папки модов игры ещё нет') : f.path), !f.own && !S.link.remote && h('button.quiet.icon', { 'aria-label': 'Убрать папку', onclick: act(async () => { st.data = await rpc('garage.removeFolder', { path: f.path }); render(); }) }, '×'))),

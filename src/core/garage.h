@@ -32,7 +32,6 @@ struct Fitted { std::string id; double rpmLimit = 0, differential = 0; std::vect
 class Garage {
 public:
     static constexpr const char* kPackage = "pitwall_setup.scs";
-    static constexpr const char* kDealers = "pitwall_dealers.scs";
 
     void scan(const std::vector<fs::path>& modFolders, const fs::path& gameFolder);
     const std::map<std::string, Car>& cars() const { return cars_; }
@@ -43,17 +42,12 @@ public:
     static void validate(const Json& setup);
     // The package with the given setups; physics is one for all vehicles. Empty when there is nothing to change.
     std::string build(const std::map<std::string, Json>& setups, const Json& physics) const;
+    // The same package without setups. It changes nothing, but can be turned on and put in its place in the mod manager once and for all.
+    static std::string emptyPackage();
     // Which of the parts the game uses now and whether they carry the setup: "setup", "factory", "other", "unknown".
     Json compare(const Fitted& f, const Json& setup) const;
 
-    // Offers of car mods in the folder of a brand that has no dealer on the map ("porsche"): the game never shows them.
-    struct Offer { std::string brand, file, text; };
-    const std::vector<Offer>& hidden() const { return hidden_; }
-    // A package that puts these offers into the dealers of all truck brands. Empty when there are none.
-    std::string dealers() const;
-
 private:
-    std::vector<Offer> hidden_;
     std::string text(const std::string& file) const;       // with includes put in
     std::map<std::string, Car> cars_;
     std::map<std::string, std::string> texts_;             // expanded definitions of the parts

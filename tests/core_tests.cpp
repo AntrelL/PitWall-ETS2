@@ -420,13 +420,9 @@ static void garage(const fs::path& dir) {
     writeFileAtomic(dir / "physics.zip", makeZip({{"def/vehicle/physics2.sii", unit("physics_data", "brake_balance: 1.1")}}));
     writeFileAtomic(dir / "broken.scs", "not a package");
     {
-        const fs::path shop = dir / "shop";
-        writeFileAtomic(shop / "a.scs", makeZip({{"def/vehicle/truck_dealer/porsche/x.sii", "offer"}, {"def/vehicle/truck_dealer/scania/y.sii", "usual"}}));
-        Garage s; s.scan({shop}, {});
-        CHECK(s.hidden().size() == 1 && s.hidden()[0].brand == "porsche");
-        const std::string mod = s.dealers(); writeFileAtomic(shop / Garage::kDealers, mod);
-        const auto a = Archive::open(shop / Garage::kDealers); CHECK(a && a->read("def/vehicle/truck_dealer/scania/pw_porsche_x.sii") == "offer" && a->list("def/vehicle/truck_dealer").size() == 7);
-        s.scan({shop}, {}); CHECK(s.dealers() == mod);                                                 // its own package is not read back
+        const fs::path only = dir / "only";
+        writeFileAtomic(only / Garage::kPackage, Garage::emptyPackage());
+        const auto a = Archive::open(only / Garage::kPackage); CHECK(a && a->read("manifest.sii") && a->list("def").empty());
     }
     Garage g; g.scan({dir, dir / "missing"}, {});
     CHECK(g.cars().size() == 1 && g.cars().count("gt") && g.unreadable().size() == 1); if (!g.cars().count("gt")) return;
