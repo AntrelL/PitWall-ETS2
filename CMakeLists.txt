@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PitWall-ETS2 VERSION 0.5.0 LANGUAGES CXX RC)
+project(PitWall-ETS2 VERSION 0.6.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +16,10 @@ if(FAKE_VERSION)
 endif()
 add_compile_definitions(PITWALL_VERSION="${APP_VERSION}" UNICODE _UNICODE _WIN32_WINNT=0x0A00)
 add_link_options(-static -s)
+
+# Encryption of the link between the driver and the engineer.
+add_library(monocypher STATIC thirdparty/monocypher/monocypher.c)
+target_include_directories(monocypher SYSTEM PUBLIC thirdparty/monocypher)
 
 # Telemetry plugin loaded by the game.
 add_library(ets2-pitwall SHARED src/plugin/plugin.cpp)
@@ -35,11 +39,11 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
     # The single executable carries the UI, the plugin and the WebView2 loader as resources.
     add_executable(PitWall-ETS2 WIN32
         src/app/main.cpp src/app/app.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
-        src/app/updater.cpp src/app/lang.cpp
+        src/app/updater.cpp src/app/lang.cpp src/app/channel.cpp src/app/link.cpp
         src/app/resources.rc)
     target_include_directories(PitWall-ETS2 PRIVATE src/app)
     target_include_directories(PitWall-ETS2 SYSTEM PRIVATE thirdparty/webview2)
-    target_link_libraries(PitWall-ETS2 PRIVATE core ole32 shell32 shlwapi gdiplus comdlg32 uuid dwmapi winhttp bcrypt)
+    target_link_libraries(PitWall-ETS2 PRIVATE core monocypher ole32 shell32 shlwapi gdiplus comdlg32 uuid dwmapi winhttp bcrypt ws2_32 iphlpapi)
     set(UI_JS i18n.js base.js land.js cities.js map.js widgets.js race.js board.js garage.js atlas.js tracks.js runs.js pages.js selftest.js main.js)
     list(TRANSFORM UI_JS PREPEND "${CMAKE_SOURCE_DIR}/src/ui/")
     add_custom_command(OUTPUT app.bundle.js COMMAND ${CMAKE_COMMAND} -E cat ${UI_JS} > app.bundle.js DEPENDS ${UI_JS} VERBATIM)
@@ -58,3 +62,7 @@ add_executable(plugin-tests tests/plugin_tests.cpp src/app/telemetry_source.cpp)
 target_include_directories(plugin-tests PRIVATE src/app src/shared)
 target_include_directories(plugin-tests SYSTEM PRIVATE thirdparty/scs-sdk/include)
 add_test(NAME plugin COMMAND plugin-tests $<TARGET_FILE:ets2-pitwall>)
+add_executable(link-tests tests/link_tests.cpp src/app/channel.cpp)
+target_include_directories(link-tests PRIVATE src/app)
+target_link_libraries(link-tests PRIVATE monocypher bcrypt ws2_32 iphlpapi)
+add_test(NAME link COMMAND link-tests)

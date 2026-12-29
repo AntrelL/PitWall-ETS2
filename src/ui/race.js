@@ -27,7 +27,7 @@ function RaceView() {
   const telemetry = h('div.telemetry.panel', {},
     h('div.t-speed', {}, T.gear = h('div.gear', {}, 'N'), T.speed = h('div.big', {}, '0'), h('div', {}, h('div.dim', {}, 'км/ч'), T.limit = h('div.dim', {}, ''))),
     h('div', {}, revs.el, h('div.row.between.dim', {}, T.rpmText = h('b.num'), T.vehicle = h('span.ell')),
-      h('div.pedals', {}, h('span.dim', {}, 'Газ'), bar('thr', 'var(--green)'), h('span.dim', {}, 'Тормоз'), bar('brk', 'var(--red)'), h('span.dim', {}, 'Сцепление'), bar('clu', 'var(--dim)'), h('span.dim', {}, 'Руль'), h('div.bar', { style: 'position:relative' }, T.steer = h('i', { style: 'width:8px;position:absolute;left:calc(50% - 4px);transform:none' })))),
+      h('div.pedals', {}, h('span.dim', {}, 'Газ'), bar('thr', 'var(--green)'), T.thrN = h('b.num'), h('span.dim', {}, 'Тормоз'), bar('brk', 'var(--red)'), T.brkN = h('b.num'), h('span.dim', {}, 'Сцепление'), bar('clu', 'var(--dim)'), T.cluN = h('b.num'), h('span.dim', {}, 'Руль'), h('div.bar', { style: 'position:relative' }, T.steer = h('i', { style: 'width:8px;position:absolute;left:calc(50% - 4px);transform:none' })), T.steerN = h('b.num'))),
     car.el);
 
   const el = h('div.race', {}, map.el, h('div.side.panel', {},
@@ -119,6 +119,7 @@ function RaceView() {
     setText(T.gear, c.gear < 0 ? 'R' : c.gear ? String(c.gear) : 'N');
     setText(T.rpmText, Math.round(c.rpm) + ' об/мин'); setText(T.vehicle, s.vehicle.trim());
     T.thr.style.transform = `scaleX(${clamp(c.throttle, 0, 1)})`; T.brk.style.transform = `scaleX(${clamp(c.brake, 0, 1)})`;
+    for (const [k, v] of [['thr', c.throttle], ['brk', c.brake], ['clu', c.clutch], ['steer', -c.steer]]) setText(T[k + 'N'], Math.round(v * 100) + '%');
     T.clu.style.transform = `scaleX(${clamp(c.clutch, 0, 1)})`;
     T.steer.style.left = `calc(${50 - c.steer * 50}% - 4px)`;
   }

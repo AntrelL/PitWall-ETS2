@@ -6,6 +6,7 @@
 #include "demo.h"
 #include "garage.h"
 #include "hud.h"
+#include "link.h"
 #include "updater.h"
 #include "store.h"
 #include "telemetry_source.h"
@@ -19,11 +20,12 @@ struct Host {
     std::function<fs::path(const std::string& name, bool save)> pickFile;
     std::function<void(int window, const std::string& name, std::function<void(bool)>)> capture;
     std::function<void(int)> quit;
+    std::function<void(const fs::path& data, const std::string& invite)> launch;   // a second copy of the program
 };
 
 class App {
 public:
-    App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::string selftest);
+    App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::string selftest, const std::string& invite);
     void onMessage(int window, const std::string& text);
     void tick(double seconds);                                          // seconds since the previous tick
 
@@ -34,6 +36,7 @@ public:
 
 private:
     Json call(const std::string& method, const Json& p);
+    void post(int window, const std::string& text, bool bulk = false);  // also to the windows of engineers
     void sync(int from, const std::string& method);                     // tells every window what has changed
     void send(const char* event, const Json& data);
     void openLibrary(bool demo);
@@ -45,6 +48,7 @@ private:
     void pushLive();
     void saveConfig();
     Json state() const;
+    Json ownState() const;
     Json gameState() const;
     Json runList() const;
     Json trackList() const;
@@ -57,6 +61,13 @@ private:
     void vehicleChanged();
     void demoLoadsMods();
     void setTarget(std::optional<Vec2> at, const std::string& name);
+    void applyTrack(const Track& t);                                    // a saved track reaches race control
+    void startLink(const std::string& invite);
+    void linkAnswer(int window, const std::string& method, const Json& params, const std::string& text);
+    void linkEvent(const std::string& text);
+    void askDriver(const std::string& id, const std::string& method, const Json& params);
+    void takeLibrary(const Json& d);                                    // keeps a copy of the driver's tracks and runs
+    void fetchRuns();
     void updatePlugin();                                                // after an update of the program
 
     Host host_;
@@ -73,6 +84,10 @@ private:
     Hud hud_;
     Updater updater_;
     double sinceUpdateCheck_ = 0;
+    Link link_;
+    double libraryIn_ = -1;                         // seconds until the library is compared with the driver's
+    std::map<std::string, Json> missingRuns_;       // summaries of the runs still to be copied
+    bool fetching_ = false;
     std::optional<Vec2> target_;                    // where the engineer sends the driver
     std::string targetName_;
 

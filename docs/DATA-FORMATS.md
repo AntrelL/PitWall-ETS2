@@ -4,7 +4,7 @@
 
 | Путь | Содержимое |
 |---|---|
-| `config.json` | Папка игры, выбранная трасса, HUD, демо, `lang`, `modFolders`, `windows` (раскладка окон), `ui` (слои карты, быстрые сообщения) |
+| `config.json` | Папка игры, выбранная трасса, HUD, демо, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `windows` (раскладка окон), `ui` (слои карты, быстрые сообщения) |
 | `garage.json` | Настройки машин: `cars.<id>.{active, setups[{id, name, values}]}`, `physicsCar` |
 | `markers.json` | Метки на карте |
 | `update/` | Скачанное обновление |

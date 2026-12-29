@@ -52,6 +52,7 @@ for f in sorted([*(root / 'src/ui').glob('*.js'), *(root / 'src/core').glob('*.c
         t = text.replace('{}', '').strip(' :,.')
         if t in squeezed or t.strip(' «»') in pieces: continue
         if f.name == 'hud.cpp' and re.sub(r'\{\}|[\d.]+', '#', text) in hud: continue
+        if f.name == 'link.cpp' and (text.startswith('W') or '"error"' in text): continue       # parts of messages, the texts are in the dictionary
         if f.name == 'main.cpp' and 'WebView2' in text: continue                 # shown before the interface exists
         if all(not RU.search(p) or p.strip(' :,.«»') in pieces | squeezed for p in re.split(r'\{\}|   |, |: ', text)): continue
         print(f'{f.name}: {text}')

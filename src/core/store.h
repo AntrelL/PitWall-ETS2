@@ -15,6 +15,7 @@ public:
     const std::map<std::string, Track>& tracks() const { return tracks_; }
     // Assigns an id to a new track; bumps the revision when timing geometry changed.
     Track saveTrack(Track t);
+    bool putTrack(const Track& t);                        // as is, a copy from another computer
     bool deleteTrack(const std::string& id);              // runs stay in the archive
 
     // Summaries by id; the id begins with the date, so the order is chronological.
@@ -25,6 +26,9 @@ public:
     bool setComment(const std::string& id, const std::string& comment);
     bool deleteRun(const std::string& id);                // to the trash, kept for 30 days
     bool restoreRun(const std::string& id);
+    bool inTrash(const std::string& id) const;
+    // A copy from another computer; an empty text updates only the summary.
+    bool putRun(const std::string& id, const std::string& text, const Json& summary);
 
     std::optional<std::string> bestRunId(const Track& t) const;
     std::vector<double> bestSectors(const Track& t) const;   // 0 = no data yet

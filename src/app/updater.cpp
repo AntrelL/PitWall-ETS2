@@ -116,7 +116,7 @@ void Updater::doCheck() {
     viaCli_ = r.status != 200;
     if (viaCli_) {                                          // a private repository, or the anonymous limit is used up
         const auto text = github(L"api " + wide(api));
-        if (!text) throw std::runtime_error("Репозиторий закрыт. Нужен GitHub CLI с выполненным входом: команда gh auth login");
+        if (!text) throw std::runtime_error("GitHub не отдал список версий. Попробуйте позже");
         r.body = *text;
     }
     const Json j = Json::parse(r.body, nullptr, false);

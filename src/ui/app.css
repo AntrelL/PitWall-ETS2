@@ -96,7 +96,7 @@ nav button[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink);fo
 .telemetry>div:last-child{border:0}
 .telemetry>.t-speed{flex-direction:row;align-items:center;gap:16px;justify-content:flex-start}
 .t-speed .big,.b-speed .big{width:2.9ch;text-align:right}
-.pedals{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:7px 12px;align-items:center}
+.pedals{display:grid;grid-template-columns:auto 1fr 40px auto 1fr 40px;gap:7px 10px;align-items:center}.pedals b{text-align:right;font-size:14px}
 .revs{display:flex;gap:3px;height:30px}
 .revs i{flex:1;border-radius:2px;background:#232b34}
 .revs i.on{background:#dfe5ea}.revs i.y.on{background:var(--yellow)}.revs i.r.on{background:var(--red)}
@@ -143,6 +143,8 @@ tr.next td{color:var(--faint)}tr.now td{color:var(--ink);background:var(--raised
 .gates .gate{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-bottom:1px solid var(--line);cursor:pointer}
 .gates .gate:last-child{border:0}.gates .gate:hover{background:var(--raised)}.gates .gate.sel{background:var(--raised);box-shadow:inset 3px 0 0 var(--blue)}
 .gates .gate .n{width:22px;color:var(--dim);font-family:var(--num)}
+
+code{font:15px Bahnschrift,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:7px 10px;user-select:all}
 
 /* cars */
 .garage{display:grid;height:100%;grid-template:minmax(0,1fr) auto/250px minmax(0,1fr) clamp(350px,31vw,600px)}

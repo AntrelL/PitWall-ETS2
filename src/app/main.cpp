@@ -27,7 +27,7 @@ struct Window {
     bool main = false, fullscreen = false;
     WINDOWPLACEMENT before{};                 // placement to return to from full screen
 };
-struct Options { fs::path data; bool demo = false; std::string selftest; SIZE size{0, 0}; };   // selftest: part to run
+struct Options { fs::path data; bool demo = false; std::string selftest, connect; SIZE size{0, 0}; };   // selftest: part to run
 
 Options g_options;
 std::vector<std::unique_ptr<Window>> g_windows;
@@ -375,6 +375,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
         const std::wstring a = argv[i];
         if (a == L"--demo") opt.demo = true;
         else if (a == L"--selftest" && i + 1 < argc) { opt.demo = true; opt.selftest = utf8(argv[++i]); }
+        else if (a == L"--connect" && i + 1 < argc) opt.connect = utf8(argv[++i]);      // invitation of a driver
         else if (a == L"--data" && i + 1 < argc) opt.data = fs::absolute(argv[++i]);
         else if (a == L"--wait" && i + 1 < argc) {               // started by the updater: let the old copy finish
             if (const HANDLE old = OpenProcess(SYNCHRONIZE, FALSE, DWORD(_wtoi(argv[++i])))) { WaitForSingleObject(old, 15000); CloseHandle(old); }
@@ -412,7 +413,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
     host.pickFile = [](const std::string& name, bool save) { return fileDialog(save, false, name); };
     host.capture = [](int id, const std::string& name, std::function<void(bool)> done) { const Window* w = find(id); capture(w ? w->view : nullptr, g_options.data / "shots" / (name + ".png"), std::move(done)); };
     host.quit = [](int code) { saveLayout(); g_closing = true; PostQuitMessage(code); };
-    g_app = std::make_unique<App>(host, opt.data, resource(RES_PLUGIN), opt.demo, opt.selftest);
+    host.launch = [](const fs::path& data, const std::string& invite) {
+        wchar_t exe[MAX_PATH]; GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        std::wstring cmd = L"\"" + std::wstring(exe) + L"\" --data \"" + data.wstring() + L"\" --connect \"" + wide(invite) + L"\"";
+        STARTUPINFOW si{}; si.cb = sizeof si;
+        PROCESS_INFORMATION pi{};
+        if (!CreateProcessW(exe, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) throw std::runtime_error("Не удалось запустить вторую копию программы");
+        CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+    };
+    g_app = std::make_unique<App>(host, opt.data, resource(RES_PLUGIN), opt.demo, opt.selftest, opt.connect);
 
     const Json layout = g_app->layout();
     if (layout.is_array() && !layout.empty()) for (const Json& w : layout) openWindow(w.value("page", "race"), nullptr, w);

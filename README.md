@@ -24,6 +24,8 @@ One `PitWall-ETS2.exe`, nothing to install: Windows 10/11 with Microsoft Edge is
 - **Telemetry.** A board for the second monitor: pedals, revs, G-force, slip of every wheel, laps by sector.
 - **Garage.** Finds the cars in your mods and edits their engine, gearbox, chassis and physics. A setup is a separate mod,
   the car mod stays untouched, and telemetry confirms what is really fitted.
+- **Two computers.** The engineer connects to the driver over IP, encrypted. Timing stays with the driver, so a lost
+  connection does not spoil a run.
 - **Map.** Cities of the game, driven roads, markers, a ruler and an arrow that leads the driver to any point.
 - **Engineer.** Messages over the game, time of day, weather and traffic.
 - English and Russian, several windows, one-click updates, and a demo mode that needs no game.
@@ -53,7 +55,7 @@ build.bat
 
 More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). The documentation in [docs](docs) is in Russian:
 [user guide](docs/USER-GUIDE.md), [architecture](docs/ARCHITECTURE.md), [timing rules](docs/RACE-RULES.md),
-[plugin and SDK](docs/SCS-SDK.md), [decisions](docs/DECISIONS.md).
+[two computers](docs/REMOTE.md), [plugin and SDK](docs/SCS-SDK.md), [decisions](docs/DECISIONS.md).
 
 ## Licence
 

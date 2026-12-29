@@ -3,7 +3,7 @@ const Views = { race: ['Гонка', RaceView], map: ['Карта', AtlasView], 
 S.log = [];
 const connEl = h('div.conn', {}, h('i'), h('span', {}, 'Нет связи'));
 const trackSelect = h('select', { 'aria-label': 'Трасса', onchange: act(() => selectTrack(trackSelect.value)) });
-const demoBadge = h('span.badge.hidden', {}, 'Демо');
+const demoBadge = h('span.badge.hidden', {}, 'Демо'), linkBadge = h('span.badge.hidden');
 
 const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; };
 const updateBtn = h('button.primary.hidden', { onclick: act(() => installUpdate()) });
@@ -21,6 +21,15 @@ function showUpdate(u) {
 }
 on('update', showUpdate);
 on('notice', n => toast(n.text));
+function showLink(l) {
+  const was = S.link; S.link = l;
+  linkBadge.classList.toggle('hidden', !(l.remote || l.engineers && l.engineers.length));
+  setText(linkBadge, l.remote ? (l.ready && l.delay >= 0 ? 'Гонщик, ' + l.delay + ' мс' : 'Гонщик') : 'Инженер на связи');
+  if (was && was.remote && l.remote && was.ready && !l.ready) toast(l.error || 'Связь с гонщиком пропала', { error: true });
+  const quick = was && was.remote === l.remote && was.ready === l.ready && was.error === l.error && l.remote;   // only the delay has changed
+  if (S.viewName === 'settings' && !quick) S.view.refresh();
+}
+on('link', showLink);
 
 function go(name, params) {
   if (S.view) S.view.destroy();
@@ -55,7 +64,7 @@ on('live', l => {
     S.hist.push({ t, v: Math.abs(kmh(c.speed)), rpm: c.rpm, limit: l.state.rpmLimit, thr: c.throttle, brk: c.brake, clu: c.clutch, slip: c.slip || 0, gear: c.gear, steer: c.steer, gx: -a[0] / 9.81, gz: a[2] / 9.81 * -1 });
     while (S.hist[0].t < t - HISTORY - 1) S.hist.shift();
   }
-  connEl.className = 'conn ' + l.connection; setText(connEl.lastChild, names[l.connection]);
+  connEl.className = 'conn ' + l.connection; setText(connEl.lastChild, S.link && S.link.remote && !S.link.ready ? 'Нет связи с гонщиком' : names[l.connection]);
   if (S.view) S.view.live(l);
 });
 on('race', e => {
@@ -75,7 +84,10 @@ on('sync', d => {
   if (was !== S.selectedTrack) { S.lastRun = null; if (S.view && S.view.trackChanged) S.view.trackChanged(); }
   if (S.view) S.view.refresh();
 });
-on('reload', act(async d => { if (d.from === BOOT.id) return; const page = S.viewName === 'replay' ? 'runs' : S.viewName; apply(await rpc('state')); go(page); }));
+on('reload', act(async d => { if (d.from === BOOT.id) return; const page = S.viewName === 'replay' ? 'runs' : S.viewName, draft = Draft.dirty ? { ...Draft } : null;
+  apply(await rpc('state')); GarageState.data = null;
+  if (draft) Object.assign(Draft, draft);                       // an unsaved track survives a lost connection
+  go(page); }));
 on('roadsCleared', d => { if (d.from !== BOOT.id) { S.roads = new Roads([]); if (S.view) S.view.refresh(); } });
 on('runs', d => { S.runs = d.runs; S.lastRun = d.added; if (S.view) S.view.refresh(); });
 
@@ -83,12 +95,12 @@ function buildTop() {
   document.documentElement.lang = Lang.en ? 'en' : 'ru';
   setText(demoBadge, 'Демо'); trackSelect.setAttribute('aria-label', L('Трасса'));
   fill($('#top'), h('div.brand', {}, 'PitWall'), h('nav', { 'aria-label': 'Разделы' }, Object.entries(Views).filter(([, v]) => v[0]).map(([k, v]) => h('button', { 'data-view': k, onclick: () => go(k) }, v[0]))),
-    h('div.right', {}, updateBtn, demoBadge, trackSelect, connEl,
+    h('div.right', {}, updateBtn, linkBadge, demoBadge, trackSelect, connEl,
       h('div.row', { style: 'gap:2px' }, h('button.quiet.icon', { title: 'Открыть этот раздел в новом окне', 'aria-label': 'В новом окне', onclick: act(() => rpc('window.open', { page: S.viewName === 'replay' ? 'runs' : S.viewName })) }, icon('M6 3H3v10h10v-3M9 2.5h4.5V7M13.2 2.8 7.5 8.5')),
         h('button.quiet.icon', { title: 'На весь экран (F11)', 'aria-label': 'На весь экран', onclick: act(() => rpc('window.fullscreen')) }, icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10')))));
 }
 on('lang', d => {
-  Lang.set(d.lang === 'en'); S.lang = d.lang; buildTop(); updateTop(); showUpdate(S.update);
+  Lang.set(d.lang === 'en'); S.lang = d.lang; buildTop(); updateTop(); showUpdate(S.update); showLink(S.link);
   if (S.viewName !== 'replay') go(S.viewName); else go('runs');
 });
 async function boot() {
@@ -97,9 +109,9 @@ async function boot() {
     if (e.key === 'F11') { e.preventDefault(); rpc('window.fullscreen'); }
     if (e.altKey && /^Digit[1-8]$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); go(Object.keys(Views)[e.code[5] - 1]); }
   });
-  apply(await rpc('state')); showUpdate(S.update);
+  apply(await rpc('state')); showUpdate(S.update); showLink(S.link);
   go(Views[BOOT.page] ? BOOT.page : 'race');
-  if (BOOT.main && !S.demo && S.game.plugin !== 'installed' && !S.runs.length)
+  if (BOOT.main && !S.demo && !S.link.remote && S.game.plugin !== 'installed' && !S.runs.length)
     toast('Плагин ещё не установлен в игру', { action: 'Настроить', onaction: () => go('settings') });
   if (S.selftest && BOOT.main) selftest(S.selftest);
 }

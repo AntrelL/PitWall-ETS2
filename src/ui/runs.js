@@ -145,7 +145,7 @@ function ReplayView({ id, other }) {
     const s = sample(run, time);
     slider.value = time; now.textContent = fmtTime(time);
     const d = ref && ref.delta[s.i];
-    setText(info, `${Math.round(Math.abs(kmh(s.v)))} км/ч   передача ${s.gear < 0 ? 'R' : s.gear || 'N'}   ${Math.round(s.rpm)} об/мин` + (d != null ? `   ${fmtGap(d, 2)} с` : ''));
+    setText(info, `${Math.round(Math.abs(kmh(s.v)))} км/ч   передача ${s.gear < 0 ? 'R' : s.gear || 'N'}   ${Math.round(s.rpm)} об/мин   газ ${Math.round(s.thr * 100)}%   тормоз ${Math.round(s.brk * 100)}%` + (d != null ? `   ${fmtGap(d, 2)} с` : ''));
     map.dirty = true; drawChart();
   }
   function drawChart() {

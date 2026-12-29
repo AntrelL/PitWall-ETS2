@@ -10,10 +10,26 @@ async function selftest(part) {
   window.addEventListener('error', e => check('js error', false, e.message));
   window.addEventListener('unhandledrejection', e => check('rejection', false, String(e.reason)));
   const finish = () => rpc('dev.quit', { ok: report.every(r => r.ok), report });
-  setTimeout(() => { check('time limit', false); finish(); }, 75000);
+  setTimeout(() => { check('time limit', false, report.length ? 'after ' + report[report.length - 1].name : ''); finish(); }, 75000);
   try {
     const until = async (f, ms) => { for (let t = 0; t < ms; t += 50) { if (f()) return true; await sleep(50); } return false; };
-    check('live', await until(() => S.live && S.live.connection === 'live', 5000));
+    if (kind === 'library') {
+      const lib = async f => { let s; for (let i = 0; i < 100; i++) { s = await rpc('state'); if (f(s)) return s; await sleep(100); } return s; };
+      check('connected', await until(() => S.link.ready && S.runs.length === 6, 15000), S.link); check('no demo', !S.demo);
+      let s = await lib(s => s.tracks.length === 3); check('own track sent to the driver', s.tracks.some(t => t.id === 'engineers-own'), s.tracks.map(t => t.id));
+      await sleep(4000);                                         // six runs are copied one by one
+      const invite = S.link.invite, off = () => rpc('link.listen', { mode: 'off' }), theirs = S.runs.map(r => r.id).sort();
+      await off(); s = await lib(s => !s.link.remote);
+      check('library copied', s.tracks.length === 3 && JSON.stringify(s.runs.map(r => r.id).sort()) === JSON.stringify(theirs), [s.tracks.length, s.runs.length]);
+      const run = await rpc('runs.get', { id: theirs[0] }); check('copied run opens', run.trace.t.length > 1000 && run.id === theirs[0]);
+      const mine = s.tracks.find(t => t.id === 'engineers-own'); await sleep(1100); await rpc('tracks.save', { track: { ...mine, name: 'Edited offline' } });
+      await rpc('link.connect', { invite }); await until(() => S.link.ready, 8000);
+      s = await lib(s => s.link.ready && s.tracks.some(t => t.name === 'Edited offline')); check('offline edit reaches the driver', s.link.ready && s.tracks.length === 3 && s.tracks.some(t => t.name === 'Edited offline'), s.tracks.map(t => t.name));
+      await rpc('tracks.delete', { id: 'engineers-own' }); await rpc('runs.delete', { ids: [theirs[0]] }); await sleep(1800);
+      await off(); s = await lib(s => !s.link.remote); check('deleted on both sides', s.tracks.length === 2 && s.runs.length === 5, [s.tracks.length, s.runs.length]);
+      return await finish();
+    }
+    check('live', await until(() => S.live && S.live.connection === 'live' && (kind !== 'link' || S.demo), kind === 'link' ? 15000 : 5000));
     check('demo seeded', S.tracks.length === 2 && S.runs.length === 6);
     const byName = n => S.tracks.find(t => t.name === n), ring = byName('Демо-кольцо');
     await selectTrack(ring.id);
@@ -63,6 +79,25 @@ async function selftest(part) {
         GarageState.data = await rpc('garage.install', { car: c.id }); check(c.name + ' installed', GarageState.data.status === 'installed' && !GarageState.data.error, GarageState.data.error);
         check(c.id + ' overflow', !overflow().length, overflow());
       }
+    }
+    if (kind === 'link') {
+      // This copy is the engineer; the driver is another copy of the program with its own data.
+      check('engineer side', S.link.remote && S.link.ready && S.demo && !S.dataDir.includes('driver'), S.link);
+      check('delay measured', await until(() => S.link.delay >= 0, 4000) && S.link.delay < 250, S.link.delay);
+      await rpc('race.reference', { id: '' }); click('Ждать старт'); check('driver starts', await until(() => S.live.race.phase === 'running', 45000), S.live.race.phase); await sleep(1500); await shot('race');
+      let last = S.live, frames = 0, gap = 0, at = performance.now(); const count = () => { if (S.live !== last) { last = S.live; frames++; const t = performance.now(); gap = Math.max(gap, t - at); at = t; } };
+      const timer = setInterval(count, 4); at = performance.now(); const full = await rpc('runs.get', { id: S.runs[0].id }); await sleep(2000); clearInterval(timer);
+      check('live data keeps coming', frames > 25 && gap < 400, { frames, gap }); check('run received', full.trace.t.length > 1000, full.trace.t.length);
+      await rpc('pit.hud', { on: true }); await rpc('pit.message', { text: 'Бокс' }); check('message in the log', await until(() => S.log.some(e => e.text.includes('Бокс')), 1500)); await rpc('pit.hud', { on: false });
+      for (const [m, p] of [['saves.list', {}], ['game.setPath', { path: 'C:\\' }], ['garage.addFolder', {}], ['demo.set', { on: false }]]) { let e = ''; try { await rpc(m, p); } catch (x) { e = x.message; } check(m + ' refused', e === 'Это можно сделать только на компьютере гонщика', e); }
+      go('garage'); check('garage of the driver', await until(() => GarageState.data && GarageState.data.cars.length === 1, 3000)); await shot('garage');
+      const t = await rpc('tracks.save', { track: { ...structuredClone(ring), id: '', name: 'От инженера' } }); check('track saved at the driver', t.tracks.some(x => x.name === 'От инженера')); await rpc('tracks.delete', { id: t.id });
+      go('settings'); await sleep(400); check('settings overflow', !overflow().length, overflow()); await shot('settings');
+      const invite = S.link.invite; await rpc('link.connect', { invite: invite.replace('TEST-TEST-TEST', 'TEST-TEST-TESS') });
+      check('wrong key', await until(() => S.link.error === 'Ключ не подошёл', 6000) && !S.link.ready, S.link); check('shown as offline', await until(() => S.live && S.live.connection === 'offline', 1000));
+      let e = ''; try { await rpc('race.arm'); } catch (x) { e = x.message; } check('no driver, no start', e === 'Нет связи с гонщиком', e);
+      await rpc('link.connect', { invite }); check('connected again', await until(() => S.link.ready && S.live && S.live.connection === 'live' && S.runs.length >= 6, 8000), S.link);
+      await rpc('link.listen', { mode: 'off' }); check('disconnected', await until(() => !S.link.remote && S.live && S.live.connection !== 'live', 3000), S.link);
     }
     if (kind === 'english') {
       // Every page in English; a text without a translation fails the check.

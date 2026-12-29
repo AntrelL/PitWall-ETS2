@@ -36,6 +36,12 @@ Track Store::saveTrack(Track t) {
     return tracks_[t.id] = t;
 }
 
+bool Store::putTrack(const Track& t) {
+    if (!safeId(t.id) || !writeFileAtomic(root_ / "tracks" / (t.id + ".json"), Json(t).dump(1))) return false;
+    tracks_[t.id] = t;
+    return true;
+}
+
 bool Store::deleteTrack(const std::string& id) {
     if (!tracks_.erase(id)) return false;
     std::error_code ec;
@@ -89,6 +95,16 @@ bool Store::restoreRun(const std::string& id) {
     if (ec) return false;
     fs::rename(fullFile(id, true), fullFile(id), ignored);
     try { runs_[id] = Json::parse(readFile(runFile(id)).value_or("")); } catch (const std::exception&) { return false; }
+    return true;
+}
+
+bool Store::inTrash(const std::string& id) const { std::error_code ec; return safeId(id) && fs::exists(runFile(id, true), ec); }
+
+bool Store::putRun(const std::string& id, const std::string& text, const Json& summary) {
+    if (!safeId(id) || !summary.is_object() || summary.value("id", "") != id || (text.empty() && !runs_.count(id))) return false;
+    if (!text.empty() && !writeFileAtomic(fullFile(id), text)) return false;
+    if (!writeFileAtomic(runFile(id), summary.dump())) return false;
+    runs_[id] = summary;
     return true;
 }
 

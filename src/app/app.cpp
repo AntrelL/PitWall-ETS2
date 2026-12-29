@@ -10,7 +10,7 @@ static std::string dump(const Json& j) { return j.dump(-1, ' ', false, Json::err
 // Strings from the game may contain broken UTF-8 (mods); storage needs valid text.
 static std::string clean(const std::string& s) { return Json::parse(dump(Json(s))).get<std::string>(); }
 
-App::App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::string selftest)
+App::App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::string selftest, const std::string& invite)
     : host_(std::move(host)), dataDir_(std::move(dataDir)), pluginDll_(std::move(pluginDll)), selftest_(std::move(selftest)), updater_(dataDir_ / "update") {
     config_ = Json::parse(readFile(dataDir_ / "config.json").value_or("{}"), nullptr, false);
     if (!config_.is_object()) config_ = Json::object();
@@ -21,7 +21,12 @@ App::App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::str
     hud_.setEnglish(english());
     engine_.autoRearm = config_.value("autoRearm", true);
     hud_.setEnabled(config_.value("hud", false));
-    openLibrary(demo || config_.value("demo", false));
+    link_.onRequest = [this](int window, const std::string& t) { onMessage(window, t); };
+    link_.onAnswer = [this](int window, const std::string& method, const Json& p, const std::string& t) { linkAnswer(window, method, p, t); };
+    link_.onEvent = [this](const std::string& t) { linkEvent(t); };
+    link_.onLink = [this](bool up) { if (up) { askDriver("library", "library", Json::object()); send("reload", {{"from", 0}}); } else { missingRuns_.clear(); fetching_ = false; libraryIn_ = -1; } };
+    startLink(invite);
+    openLibrary(!link_.remote() && (demo || config_.value("demo", false)));
     if (selftest_.empty()) { updatePlugin(); updater_.check(); }
 }
 
@@ -136,7 +141,111 @@ void App::demoLoadsMods() {
 
 void App::saveConfig() { writeFileAtomic(dataDir_ / "config.json", dump(config_)); }
 
-void App::send(const char* event, const Json& data) { host_.post(0, "{\"event\":\"" + std::string(event) + "\",\"data\":" + dump(data) + "}"); }
+void App::send(const char* event, const Json& data) {
+    const std::string name = event, t = "{\"event\":\"" + name + "\",\"data\":" + dump(data) + "}";
+    host_.post(0, t);
+    if (name != "update" && name != "lang" && name != "notice" && name != "link") link_.broadcast(name, data, t);
+}
+
+void App::post(int window, const std::string& text, bool bulk) { if (window >= Link::kStep) link_.answer(window, text, bulk); else host_.post(window, text); }
+
+// ---- the driver on another computer -------------------------------------------
+static bool starts(const std::string& s, std::initializer_list<const char*> list) { return std::any_of(list.begin(), list.end(), [&](const char* p) { return s.starts_with(p); }); }
+
+// What the driver's computer does for the engineer. Files, saves, settings and the installation stay in the driver's hands.
+static bool allowedRemotely(const std::string& m) {
+    return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" ||
+           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers."});
+}
+// Requests about this computer itself are never sent to the driver.
+static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo."}); }
+// Without the driver the engineer still has the copied library.
+static bool worksOffline(const std::string& m) { return m == "state" || m == "game.state" || m == "race.reference" || starts(m, {"tracks.", "runs."}); }
+
+void App::startLink(const std::string& invite) {
+    Json& l = config_["link"];
+    if (!l.is_object()) l = Json::object();
+    if (l.value("key", "").empty()) l["key"] = newLinkKey();
+    if (!invite.empty()) l["invite"] = invite;
+    try {
+        if (const std::string i = l.value("invite", ""); !i.empty()) link_.connect(i);
+        else link_.listen(l.value("listen", "off"), uint16_t(l.value("port", int(kLinkPort))), l["key"]);
+    } catch (const std::exception& e) { l["listen"] = "off"; l["invite"] = ""; }
+    saveConfig();
+}
+
+void App::askDriver(const std::string& id, const std::string& method, const Json& params) {
+    link_.request(0, id, method, params, dump({{"id", id}, {"method", method}, {"params", params}}));
+}
+
+void App::linkAnswer(int window, const std::string& method, const Json& p, const std::string& t) {
+    if (window) {
+        if (method == "state") {                           // the driver's state in the engineer's program
+            Json m = Json::parse(t, nullptr, false);
+            if (m.is_object() && m.contains("result")) {
+                m["result"].update(ownState());
+                host_.post(window, dump(m));
+                return;
+            }
+        }
+        if (method == "runs.delete" && t.find("\"error\"") == std::string::npos) for (const Json& id : p.value("ids", Json::array())) store_->deleteRun(id);
+        host_.post(window, t);
+        return;
+    }
+    if (method == "runs.get") fetching_ = false;
+    if (t.find("\"result\":") == std::string::npos) return;
+    try {
+        if (method == "library") takeLibrary(Json::parse(t)["result"]);
+        else if (method == "runs.get") {
+            const size_t from = t.find("\"result\":") + 9;
+            if (const auto it = missingRuns_.find(p.at("id")); it != missingRuns_.end()) { const Json summary = std::move(it->second); missingRuns_.erase(it); store_->putRun(summary["id"], t.substr(from, t.size() - from - 1), summary); }
+        }
+    } catch (const std::exception&) {}                     // a broken answer costs only this copy
+    fetchRuns();
+}
+
+void App::linkEvent(const std::string& t) {
+    host_.post(0, t);
+    if (t.starts_with("{\"event\":\"runs\"") || t.starts_with("{\"data\":{") || t.starts_with("{\"event\":\"reload\"")) libraryIn_ = 1;   // runs, sync, reload
+}
+
+// Tracks are edited on both sides, even apart; the version both had last time shows who has changed what.
+void App::takeLibrary(const Json& d) {
+    if (d.at("demo").get<bool>()) return;                  // a demo is not worth keeping
+    Json before = config_["link"].value("tracks", Json::object()), after = Json::object();
+    std::map<std::string, Track> theirs;
+    for (const Json& j : d.at("tracks")) { Track t = j.get<Track>(); theirs[t.id] = t; }
+    const auto was = [&](const std::string& id) { return before.value(id, ""); };
+    const std::map<std::string, Track> mine = store_->tracks();
+    for (const auto& [id, t] : mine) {
+        const auto it = theirs.find(id);
+        if (it == theirs.end()) {
+            if (was(id) == t.updatedAt) store_->deleteTrack(id);          // deleted by the driver
+            else { askDriver("put " + id, "tracks.put", {{"track", t}}); after[id] = t.updatedAt; }
+        } else if (it->second.updatedAt != t.updatedAt && was(id) != t.updatedAt) {
+            if (was(id) == it->second.updatedAt) { askDriver("put " + id, "tracks.put", {{"track", t}}); after[id] = t.updatedAt; theirs.erase(it); }
+            else { Track copy = t; copy.id.clear(); copy.name += " (2)"; copy = store_->saveTrack(copy); askDriver("put " + copy.id, "tracks.put", {{"track", copy}}); after[copy.id] = copy.updatedAt; }   // changed on both sides: keep both
+        }
+    }
+    for (const auto& [id, t] : theirs) { if (const auto it = mine.find(id); it == mine.end() || it->second.updatedAt != t.updatedAt) store_->putTrack(t); after[id] = t.updatedAt; }
+    config_["link"]["tracks"] = after;
+    if (store_->root() == dataDir_) writeFileAtomic(store_->root() / "markers.json", dump(d.at("markers")));
+    selectTrack(d.value("selectedTrack", ""));             // saves the settings too
+    missingRuns_.clear();
+    for (const Json& r : d.at("runs")) {
+        const std::string id = r.at("id");
+        const auto it = store_->runs().find(id);
+        if (it != store_->runs().end()) { if (it->second != r) store_->putRun(id, "", r); }
+        else if (!store_->inTrash(id)) missingRuns_[id] = r;
+    }
+}
+
+// One at a time, the newest first.
+void App::fetchRuns() {
+    if (fetching_ || missingRuns_.empty() || !link_.ready()) return;
+    fetching_ = true;
+    askDriver("run", "runs.get", {{"id", missingRuns_.rbegin()->first}});
+}
 
 // Demo data lives in its own folder and never mixes with real runs.
 void App::openLibrary(bool demo) {
@@ -221,6 +330,9 @@ void App::feed(const MotionSample& s) {
 }
 
 void App::tick(double seconds) {
+    link_.poll();
+    if (link_.takeChange()) send("link", link_.state());
+    if (libraryIn_ > 0 && (libraryIn_ -= seconds) <= 0) { libraryIn_ = -1; if (link_.ready()) askDriver("library", "library", Json::object()); }
     std::vector<MotionSample> samples;
     if (driver_) {
         demoDebt_ = std::min(demoDebt_ + seconds, 0.5);
@@ -240,7 +352,7 @@ void App::tick(double seconds) {
         for (uint32_t i = 0; i < snapshot_.gearCount; ++i) snapshot_.gearRatios[i] = float(ratios[i]);
         connection_ = Connection::Live;
         if (fitted_.id.empty()) { fitted_.id = carId(snapshot_.vehicleId); demoLoadsMods(); vehicleChanged(); }
-    } else {
+    } else if (!link_.remote()) {
         const Connection was = connection_;
         connection_ = source_.poll(samples, snapshot_);
         if (connection_ == Connection::Offline && was != Connection::Offline) { engine_.connectionLost(); roads_->breakLine(); }
@@ -267,7 +379,7 @@ void App::tick(double seconds) {
         }
     }
     if (selftest_.empty() && (sinceUpdateCheck_ += seconds) > 6 * 3600) { sinceUpdateCheck_ = 0; updater_.check(); }
-    if ((sincePush_ += seconds) >= 0.045) { sincePush_ = 0; pushLive(); hud_.update(engine_, car_, connection_ == Connection::Live); }
+    if ((sincePush_ += seconds) >= 0.045) { sincePush_ = 0; if (!link_.ready()) pushLive(); hud_.update(engine_, car_, connection_ == Connection::Live); }
 }
 
 static const char* connectionName(Connection c) {
@@ -325,13 +437,21 @@ Json App::gameState() const {
             {"textSaves", configVar(cfg, "g_save_format") == "2"}};
 }
 
+// What belongs to this copy of the program even when the rest comes from the driver.
+Json App::ownState() const {
+    return {{"version", PITWALL_VERSION}, {"dataDir", pathUtf8(dataDir_)}, {"selftest", selftest_}, {"lang", config_.value("lang", "ru")},
+            {"ui", config_.value("ui", Json::object())}, {"update", updateState()}, {"link", link_.state()}};
+}
+
 Json App::state() const {
     Json roads = Json::array();
     for (const auto& p : roads_->points()) roads.push_back({p.x, p.z, p.start ? 1 : 0});
-    return {{"version", PITWALL_VERSION}, {"demo", demo_}, {"hud", hud_.enabled()}, {"dataDir", pathUtf8(dataDir_)}, {"selftest", selftest_}, {"lang", config_.value("lang", "ru")},
+    Json out{{"demo", demo_}, {"hud", hud_.enabled()},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
-            {"markers", markers()}, {"ui", config_.value("ui", Json::object())}, {"update", updateState()}};
+            {"markers", markers()}};
+    out.update(ownState());
+    return out;
 }
 
 void App::onMessage(int window, const std::string& text) {
@@ -341,10 +461,15 @@ void App::onMessage(int window, const std::string& text) {
         id = m.at("id");
         const std::string method = m.at("method");
         const Json p = m.value("params", Json::object());
+        if (window >= Link::kStep && !allowedRemotely(method)) throw std::runtime_error("Это можно сделать только на компьютере гонщика");
+        if (window < Link::kStep && link_.remote() && !ownBusiness(method)) {
+            if (link_.ready()) { link_.request(window, id, method, p, text); return; }
+            if (!worksOffline(method)) throw std::runtime_error("Нет связи с гонщиком");
+        }
         if (method == "runs.get") {          // stored text goes through as is: traces are large
             const auto run = store_->loadRunText(p.at("id"));
             if (!run) throw std::runtime_error("Запись заезда не найдена на диске");
-            host_.post(window, "{\"id\":" + dump(id) + ",\"result\":" + *run + "}");
+            post(window, "{\"id\":" + dump(id) + ",\"result\":" + *run + "}", true);
             return;
         }
         if (method == "dev.capture" && !selftest_.empty()) {
@@ -352,12 +477,12 @@ void App::onMessage(int window, const std::string& text) {
             return;
         }
         const Json result = method.starts_with("window.") ? host_.window(window, method, p) : call(method, p);
-        host_.post(window, dump({{"id", id}, {"result", result}}));
+        post(window, dump({{"id", id}, {"result", result}}));
         sync(window, method);
     } catch (const Json::exception& e) {
-        host_.post(window, dump({{"id", id}, {"error", std::string("Неверный запрос: ") + e.what()}}));
+        post(window, dump({{"id", id}, {"error", std::string("Неверный запрос: ") + e.what()}}));
     } catch (const std::exception& e) {
-        host_.post(window, dump({{"id", id}, {"error", e.what()}}));
+        post(window, dump({{"id", id}, {"error", e.what()}}));
     }
 }
 
@@ -386,19 +511,55 @@ Json App::markers() const {
     return j.is_array() ? j : Json::array();
 }
 
+// Editing the selected track must reach race control; cosmetic edits keep it armed.
+void App::applyTrack(const Track& t) {
+    if (!engine_.track() || engine_.track()->id != t.id) return;
+    const bool armed = engine_.phase() != Phase::Idle && engine_.phase() != Phase::NoTrack;
+    engine_.setTrack(t); pinnedReference_.clear(); refreshReference();
+    if (armed) engine_.arm();
+}
+
 Json App::call(const std::string& method, const Json& p) {
     if (method == "state") return state();
 
+    if (method == "library") return {{"demo", demo_}, {"tracks", trackList()}, {"runs", runList()}, {"markers", markers()}, {"selectedTrack", engine_.track() ? engine_.track()->id : ""}};
+
+    // ---- the driver on another computer
+    if (method == "link.listen") {
+        const std::string mode = p.at("mode");
+        Json& l = config_["link"];
+        if (p.value("newKey", false)) l["key"] = newLinkKey();
+        if (link_.remote()) { link_.disconnect(); l["invite"] = ""; openLibrary(config_.value("demo", false)); send("reload", {{"from", 0}}); }
+        try { link_.listen(mode, uint16_t(l.value("port", int(kLinkPort))), l["key"]); } catch (...) { l["listen"] = "off"; saveConfig(); throw; }
+        l["listen"] = mode; saveConfig();
+        return link_.state();
+    }
+    if (method == "link.connect") {
+        if (engine_.phase() == Phase::Running || recording_) throw std::runtime_error("Сначала закончите заезд или запись маршрута");
+        link_.connect(p.at("invite"));
+        config_["link"]["invite"] = p.at("invite"); config_["link"]["listen"] = "off"; saveConfig();
+        openLibrary(false);
+        send("reload", {{"from", 0}});
+        return link_.state();
+    }
+    if (method == "link.test") {                                // a second window that plays the engineer on the same computer
+        if (link_.state()["listen"] == "off") call("link.listen", {{"mode", "pc"}});
+        const Json invites = link_.state()["invites"];
+        host_.launch(dataDir_ / "engineer", link_.state()["listen"] == "pc" ? invites.at(0).get<std::string>() : makeInvite("127.0.0.1", uint16_t(config_["link"].value("port", int(kLinkPort))), config_["link"]["key"]));
+        return link_.state();
+    }
+
     // ---- tracks
+    if (method == "tracks.put") {                               // the engineer has edited it without a connection
+        const Track t = p.at("track").get<Track>();
+        if (!store_->putTrack(t)) throw std::runtime_error("Не удалось записать файл трассы");
+        applyTrack(t);
+        return true;
+    }
     if (method == "tracks.save") {
         Track t = p.at("track").get<Track>();
         const Track saved = store_->saveTrack(t);
-        // Editing the selected track must reach race control; cosmetic edits keep it armed.
-        if (engine_.track() && engine_.track()->id == saved.id) {
-            const bool armed = engine_.phase() != Phase::Idle && engine_.phase() != Phase::NoTrack;
-            engine_.setTrack(saved); pinnedReference_.clear(); refreshReference();
-            if (armed) engine_.arm();
-        }
+        applyTrack(saved);
         return {{"id", saved.id}, {"tracks", trackList()}};
     }
     if (method == "tracks.delete") {
@@ -588,6 +749,7 @@ Json App::call(const std::string& method, const Json& p) {
     }
 
     // ---- misc
+    if (method == "demo.set" && link_.remote()) throw std::runtime_error("Это можно сделать только на компьютере гонщика");
     if (method == "demo.set") { const bool on = p.at("on"); config_["demo"] = on; openLibrary(on); return state(); }
     if (method == "roads.clear") { roads_->clear(); return true; }
     if (method == "file.save") {

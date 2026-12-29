@@ -10,13 +10,29 @@ $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-features=CalculateNative
 # Client sizes are those of the target station: 16:9 at 1920x1080 and a 1280x1024 screen, without taskbar and title.
 $parts = @(
     @('race', 1880, 990), @('editor', 1280, 930), @('archive', 1880, 990),
-    @('map', 1880, 990), @('garage', 1880, 990), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
+    @('map', 1880, 990), @('garage', 1880, 990), @('link', 1880, 990), @('library', 1280, 930), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
 $failed = 0
+# The part "link" is an engineer. Its driver is a second copy that waits on this computer only.
+$key = 'TEST-TEST-TEST'; $port = 47900
+New-Item -ItemType Directory -Force "$base\driver" | Out-Null
+[IO.File]::WriteAllText("$base\driver\config.json", (@{ demo = $true; lang = 'ru'; link = @{ listen = 'pc'; port = $port; key = $key } } | ConvertTo-Json))
+try {
+$driver = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--data', "`"$base\driver`"", '--size', 960, 640 -PassThru
+# "library" copies tracks and runs from a driver without the demo mode: the demo data above moved to the usual place.
+for ($i = 0; $i -lt 100 -and @(Get-ChildItem "$base\driver\demo\tracks\*.json" -ErrorAction SilentlyContinue).Count -lt 2; $i++) { Start-Sleep -Milliseconds 100 }
+New-Item -ItemType Directory -Force "$base\driver2", "$base\library\tracks" | Out-Null
+Copy-Item -Recurse "$base\driver\demo\tracks", "$base\driver\demo\runs" "$base\driver2"
+[IO.File]::WriteAllText("$base\driver2\config.json", (@{ lang = 'ru'; gamePath = ''; link = @{ listen = 'pc'; port = $port + 1; key = $key } } | ConvertTo-Json))
+$own = Get-Content -Raw -Encoding UTF8 (Get-ChildItem "$base\driver2\tracks\*.json")[0] | ConvertFrom-Json
+$own.id = 'engineers-own'; $own.name = 'Own'
+[IO.File]::WriteAllText("$base\library\tracks\engineers-own.json", ($own | ConvertTo-Json -Depth 9))
+$driver2 = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--data', "`"$base\driver2`"", '--size', 960, 640 -PassThru
 # All at once on a big processor; on a small one three at a time, otherwise the timing checks become unreliable.
-$batch = if ([Environment]::ProcessorCount -ge 16) { 8 } else { 3 }
+$batch = if ([Environment]::ProcessorCount -ge 16) { 10 } else { 3 }
 for ($i = 0; $i -lt $parts.Count; $i += $batch) {
     $jobs = foreach ($p in $parts[$i..($i + $batch - 1)]) {
-        @{ Part = $p[0]; Process = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--selftest', $p[0], '--size', $p[1], $p[2], '--data', "`"$base\$($p[0])`"" -PassThru }
+        $arguments = @('--selftest', $p[0], '--size', $p[1], $p[2], '--data', "`"$base\$($p[0])`"") + $(if ($p[0] -in 'link', 'library') { @('--connect', "`"127.0.0.1:$($port + ($p[0] -eq 'library')) $key`"") })
+        @{ Part = $p[0]; Process = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList ($arguments | Where-Object { $_ }) -PassThru }
     }
     $deadline = (Get-Date).AddSeconds(85)
     foreach ($j in $jobs) {
@@ -29,4 +45,5 @@ for ($i = 0; $i -lt $parts.Count; $i += $batch) {
         $failed += $bad.Count
     }
 }
+} finally { foreach ($d in $driver, $driver2) { if ($d -and -not $d.HasExited) { Stop-Process -Id $d.Id } } }
 exit [int]($failed -gt 0)

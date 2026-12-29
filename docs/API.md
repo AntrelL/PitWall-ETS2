@@ -45,6 +45,10 @@
 | `garage.save` | `car`, `active`, `setups` | то же. Все настройки одной машины |
 | `garage.install` | `car` | то же. Собирает `pitwall_setup.scs` |
 | `lang.set` | `lang`: `ru` или `en` | `true`, событие `lang` всем окнам |
+| `link.listen` | `mode`: `off`, `pc`, `net`; `newKey` | `remote`, `listen`, `invites`, `engineers`, `error`. Отключает от гонщика |
+| `link.connect` | `invite` | `remote`, `ready`, `delay`, `invite`, `error` |
+| `link.test` | — | то же, запускает окно инженера на этом компьютере |
+| `library` / `tracks.put` | — / `track` | Служебные: копия библиотеки у инженера |
 | `demo.set` | `on` | новое состояние |
 | `roads.clear` | — | `true` |
 | `file.save` / `file.open` | `name`, `text` / — | `true` / текст |
@@ -59,4 +63,6 @@
 - `notice`: `text`, сообщение пользователю.
 - `runs`: полный список после нового заезда, `added` — его id.
 
-При подключении через Steam те же сообщения пойдут по сети, см. [STEAM.md](STEAM.md).
+- `link`: состояние связи гонщика и инженера, поля как в ответе `link.*`.
+
+При работе на двух компьютерах те же сообщения идут по сети, см. [REMOTE.md](REMOTE.md).

@@ -108,7 +108,7 @@ function RollChart() {
     const lanes = [
       ['Скорость', 'км/ч', .29, [['v', '#5fb3ff', 0, v]], last && Math.round(last.v), v],
       ['Обороты', 'об/мин', .17, [['rpm', '#eef1f4', 0, last && last.limit || 1]], last && Math.round(last.rpm)],
-      ['Педали', '%', .18, [['clu', '#77828f', 0, 1], ['thr', '#3ddc84', 0, 1], ['brk', '#ff5449', 0, 1]], last && Math.round(Math.max(last.thr, last.brk) * 100)],
+      ['Педали', '%', .18, [['clu', '#77828f', 0, 1], ['thr', '#3ddc84', 0, 1], ['brk', '#ff5449', 0, 1]], last && [['clu', '#a3adb9'], ['thr', '#3ddc84'], ['brk', '#ff5449']].map(([k, color]) => [Math.round(last[k] * 100) + '%', color])],
       ['Скольжение', '%', .14, [['slip', '#ffcf40', -1, 1]], last && Math.round(last.slip * 100) + '%'],
       ['Передача', '', .11, [['gear', '#eef1f4', 0, top]], gear],
       ['Руль', '', .11, [['steer', '#ffcf40', 1, -1]], last && Math.round(-last.steer * 100) + '%']];
@@ -124,7 +124,7 @@ function RollChart() {
         for (const p of H) { const x = X(p.t); if (x < L) continue; const q = A + B - (clamp((p[k] - lo) / (hi - lo), 0, 1)) * B; if (!pen || p.t - pen > .5) g.moveTo(x, q); else g.lineTo(x, q); pen = p.t; }
         g.stroke();
       }
-      if (now != null && now !== false) { g.fillStyle = '#eef1f4'; g.font = '600 17px Bahnschrift,Segoe UI'; g.textAlign = 'left'; g.fillText(String(now), w - R + 10, A + B / 2 + 6); }
+      if (now != null && now !== false) { g.fillStyle = '#eef1f4'; g.font = '600 17px Bahnschrift,Segoe UI'; g.textAlign = 'left'; (Array.isArray(now) ? now : [[String(now), '#eef1f4']]).forEach(([text, color], i, all) => { g.fillStyle = color; if (all.length > 1) g.font = '600 14px Bahnschrift,Segoe UI'; g.fillText(text, w - R + 10, A + B / 2 + 6 + (i - (all.length - 1) / 2) * 17); }); }
     }
   } };
 }
