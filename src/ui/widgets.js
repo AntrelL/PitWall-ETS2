@@ -98,7 +98,7 @@ function GMeter() {
     g.fillStyle = '#77828f'; g.font = '11px Segoe UI Variable Text,Segoe UI'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('1 g', x + r / top + 3, y - 4);
     const pts = S.hist.slice(-60);
     const P = p => { const k = Math.min(1, top / (Math.hypot(p.gx, p.gz) || 1)); return [x + p.gx * k * r / top, y + p.gz * k * r / top]; };
-    pts.forEach((p, i) => { const [a, b] = P(p); g.fillStyle = `rgba(95,179,255,${i / pts.length * .45})`; g.beginPath(); g.arc(a, b, 2.5, 0, 7); g.fill(); });
+    pts.forEach((p, i) => { const [a, b] = P(p); g.fillStyle = `rgba(238,241,244,${i / pts.length * .35})`; g.beginPath(); g.arc(a, b, 2.5, 0, 7); g.fill(); });
     const last = pts[pts.length - 1];
     if (last) { const [a, b] = P(last); g.fillStyle = '#eef1f4'; g.beginPath(); g.arc(a, b, 6, 0, 7); g.fill(); }
   } };
@@ -114,8 +114,8 @@ function ForceView() {
     g.strokeStyle = '#2a323c'; g.lineWidth = 1; for (const v of [.5, 1]) { g.beginPath(); g.arc(x, y, r * v / top, 0, 7); g.stroke(); }
     g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke();
     const P = (gx, gz) => { const k = Math.min(1, top / (Math.hypot(gx, gz) || 1)) * (r - 6) / top; return [x + gx * k, y + gz * k]; }, end = S.hist.length ? S.hist[S.hist.length - 1].t : 0, way = S.hist.slice(-120).filter(p => end - p.t < 2).map(p => [...P(p.gx, p.gz), (end - p.t) / 2]);
-    g.lineCap = 'round'; g.lineWidth = 3; for (let i = 1; i < way.length; i++) { g.strokeStyle = `rgba(95,179,255,${(1 - way[i][2]) * .7})`; g.beginPath(); g.moveTo(way[i - 1][0], way[i - 1][1]); g.lineTo(way[i][0], way[i][1]); g.stroke(); }
-    const [px, py] = way.length ? way[way.length - 1] : P(-a[0] / 9.81, -a[2] / 9.81); g.fillStyle = '#5fb3ff'; g.strokeStyle = '#eef1f4'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); g.stroke();
+    g.lineCap = 'round'; g.lineWidth = 3; for (let i = 1; i < way.length; i++) { g.strokeStyle = `rgba(238,241,244,${(1 - way[i][2]) * .45})`; g.beginPath(); g.moveTo(way[i - 1][0], way[i - 1][1]); g.lineTo(way[i][0], way[i][1]); g.stroke(); }
+    const [px, py] = way.length ? way[way.length - 1] : P(-a[0] / 9.81, -a[2] / 9.81); g.fillStyle = '#eef1f4'; g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill();
   } };
 }
 

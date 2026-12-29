@@ -190,7 +190,7 @@ const Panels = (() => {
       return { cell, live(l) { Lamps.forEach(([name, colour], i) => { all[i].style.setProperty('--c', colour); all[i].classList.toggle('on', !!l.state[name]); }); } };
     }
     if (it.s === 'circle') {                                       // where the driver is pushed to, 1.5 g at the edge
-      const s = svg('svg', { viewBox: '0 0 200 200' }), dot = svg('circle', { cx: 100, cy: 100, r: 9, fill: '#5fb3ff' }), value = svg('text', { x: 100, y: 190, 'font-size': 19 }), faint = { fill: 'none', stroke: 'currentColor', 'stroke-opacity': .28, 'stroke-width': 1.5 };
+      const s = svg('svg', { viewBox: '0 0 200 200' }), dot = svg('circle', { cx: 100, cy: 100, r: 9, fill: '#f3f6f9' }), value = svg('text', { x: 100, y: 190, 'font-size': 19 }), faint = { fill: 'none', stroke: 'currentColor', 'stroke-opacity': .28, 'stroke-width': 1.5 };
       if (old) { s.append(svg('circle', { cx: 100, cy: 88, r: 86, fill: '#14110f', stroke: '#cfccc3', 'stroke-width': 4 })); dot.setAttribute('fill', '#e4572e'); }
       for (const r of [26, 52, 78]) s.append(svg('circle', { cx: 100, cy: 88, r, ...faint }));
       s.append(svg('path', { d: 'M22 88h156M100 10v156', ...faint }), svg('text', { x: 162, y: 79, class: 'soft', 'font-size': 12 }, '1 g'), dot, value); cell.append(s); cell.classList.add('dial');
