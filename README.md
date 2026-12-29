@@ -66,16 +66,7 @@ Cities of the game, driven roads, markers for pits and fuel, a ruler, and an arr
 
 ## How it works
 
-```mermaid
-flowchart LR
-  subgraph D["Driver's computer"]
-    G["Euro Truck Simulator 2"] --> P["Plugin: every frame"] --> W["PitWall: timing, archive"]
-  end
-  subgraph E["Engineer's computer"]
-    V["PitWall: map, telemetry, garage"]
-  end
-  W <-->|"encrypted: telemetry, commands, radio"| V
-```
+![The plugin in the game sends every frame to PitWall on the driver's computer; it is connected to the engineer's PitWall](docs/images/how-en.svg)
 
 One person can do both: everything also works on a single computer.
 
