@@ -25,7 +25,7 @@ const EN = {
   'Журнал': 'Log', 'Газ': 'Throttle', 'Тормоз': 'Brake', 'Сцепление': 'Clutch', 'Руль': 'Steering',
   // car
   'Топливо': 'Fuel', 'Расход': 'Fuel use', 'Масло': 'Oil', 'Вода': 'Water', 'Тормоза': 'Brakes', 'Двигатель': 'Engine', 'Коробка': 'Gearbox', 'Кабина': 'Cabin', 'Шасси': 'Chassis', 'Колёса': 'Wheels', 'Машина': 'Car',
-  'Скольжение колёс': 'Wheel slip', 'Скольжение {}': 'Slide {}', 'Пробуксовка {}': 'Wheelspin {}', 'Блокировка {}': 'Lock-up {}', 'Без скольжения': 'No slip', 'Перегрузка': 'G-force', 'Телеметрия за минуту': 'Telemetry of the last minute',
+  'Скольжение колёс': 'Wheel slip', 'Занос {}': 'Drift {}', 'Пунктир — куда машина едет на самом деле, угол от носа — занос. Колёса: жёлтое буксует, красное заблокировано': 'Dashed: where the car really goes, the angle from the nose is the drift. Wheels: yellow spins, red is locked', 'Пробуксовка {}': 'Wheelspin {}', 'Блокировка {}': 'Lock-up {}', 'Без скольжения': 'No slip', 'Перегрузка': 'G-force', 'Телеметрия за минуту': 'Telemetry of the last minute',
   'Скорость': 'Speed', 'Обороты': 'RPM', 'Педали': 'Pedals', 'Скольжение': 'Slip', 'Передача': 'Gear', 'Отставание, с': 'Gap, s',
   'Круги': 'Laps', 'Круг': 'Lap', 'Заезд': 'Run', 'Этот': 'This one', 'Лучшие секторы': 'Best sectors', 'Выберите трассу вверху, и здесь появятся круги по секторам.': 'Choose a track at the top to see laps by sector here.',
   // map

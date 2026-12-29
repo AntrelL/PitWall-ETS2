@@ -175,8 +175,8 @@ function Records() {
 // Top view of the car. A wheel fills upwards when it spins and downwards when it is locked;
 // the dashed line shows where the car really moves when it slides sideways.
 function SlipView() {
-  const c = h('canvas', { 'aria-label': 'Скольжение колёс' }), label = h('div.sliptext'), el = h('div.slip', {}, c, label);
-  let held = '', until = 0;
+  const c = h('canvas', { 'aria-label': 'Скольжение колёс' }), label = h('div.sliptext'), el = h('div.slip', { title: 'Пунктир — куда машина едет на самом деле, угол от носа — занос. Колёса: жёлтое буксует, красное заблокировано' }, c, label);
+  let held = '', mild = false, until = 0, a = 0, seen = 0, on = false, since = 0, before = 0;
   return { el, update(l) {
     const [g, w, hh] = sizeCanvas(c), W = l.state.wheels, rowsN = Math.max(2, Math.ceil(W.length / 2)), x = w / 2, H = hh - 8, bw = Math.min(w * .3, H * .42), wh = Math.min(H / rowsN * .74, 40), ww = Math.max(12, wh * .42);
     if (w < 40 || hh < 40) return;
@@ -189,13 +189,25 @@ function SlipView() {
       g.fillStyle = s > 0 ? TIMING.yellow : TIMING.red; const f = Math.min(1, Math.abs(s) * 1.6) * wh / 2; g.fillRect(cx - ww / 2, s > 0 ? cy - f : cy, ww, f); g.stroke();
       g.globalAlpha = 1;
     });
-    const a = l.car.drift || 0;
-    if (Math.abs(a) > 3) { g.save(); g.translate(x, hh / 2); g.rotate(a * Math.PI / 180); g.strokeStyle = '#5fb3ff'; g.lineWidth = 2.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(0, H * .1); g.lineTo(0, -H * .46); g.stroke(); g.restore(); }
+    // The angle wanders around any single limit in a bend, so it is smoothed, comes at 4°, goes below 2° and fades instead of blinking.
+    const real = l.car.drift || 0, tick = performance.now(), dt = Math.min(tick - before, 200); before = tick;
+    a = Math.abs(real - a) > 180 ? real : a + (real - a) * (1 - Math.exp(-dt / 150));
+    if (!on && Math.abs(a) > 4) { on = true; since = tick; } else if (on && Math.abs(a) < 2 && tick - since > 800) on = false;
+    seen += ((on ? 1 : 0) - seen) * (1 - Math.exp(-dt / (on ? 120 : 300)));
+    // Drift: the car is drawn nose up, the dashed arrow is where it really goes, the angle between them is filled.
+    if (seen > .03) {
+      const len = H * .47, y = hh / 2 + H * .1, to = a * Math.PI / 180, colour = Math.abs(a) > 9 ? TIMING.yellow : '#5fb3ff';
+      g.save(); g.translate(x, y); g.fillStyle = g.strokeStyle = colour;
+      g.globalAlpha = .22 * seen; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, len * .8, Math.min(0, to) - Math.PI / 2, Math.max(0, to) - Math.PI / 2); g.fill();
+      g.globalAlpha = .5 * seen; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len * .8); g.stroke();
+      g.globalAlpha = seen; g.rotate(to); g.lineWidth = 2.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len + 7); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.moveTo(-5, -len + 8); g.lineTo(5, -len + 8); g.lineTo(0, -len); g.fill(); g.restore();
+    }
     // Short events stay readable for a moment.
-    const s = l.car.slip || 0, now = performance.now(), text = Math.abs(a) > 9 ? `Скольжение ${Math.round(Math.abs(a))}°` : s > .15 ? `Пробуксовка ${Math.round(s * 100)}%` : s < -.15 ? `Блокировка ${Math.round(-s * 100)}%` : '';
-    if (text) { held = text; until = now + 600; }
+    const s = l.car.slip || 0, now = performance.now(), text = Math.abs(a) > 9 ? `Занос ${Math.round(Math.abs(a))}°` : s > .15 ? `Пробуксовка ${Math.round(s * 100)}%` : s < -.15 ? `Блокировка ${Math.round(-s * 100)}%` : on ? `Занос ${Math.round(Math.abs(a))}°` : '';
+    if (text) { held = text; mild = Math.abs(a) <= 9 && Math.abs(s) <= .15; until = now + 600; }
     setText(label, now < until ? held : 'Без скольжения');
-    label.className = 'sliptext ' + (now >= until ? 'dim' : held.startsWith('Блок') ? 'red' : 'yellow');
+    label.className = 'sliptext ' + (now >= until ? 'dim' : held.startsWith('Блок') ? 'red' : mild ? 'blue' : 'yellow');
   } };
 }
 // Lamps of the dashboard in two rows: lights with the indicators together in the middle, warnings below.

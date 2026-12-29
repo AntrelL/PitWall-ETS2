@@ -270,3 +270,4 @@ dialog[open]{opacity:1;transform:none}dialog[open]::backdrop{opacity:1}
 .forcebox canvas{display:block;width:112px;height:104px}.telemetry>.forcebox{gap:4px}
 .lamprow{display:grid;grid-template-columns:repeat(5,24px);justify-content:center;gap:6px 14px}.lamprow i{color:#4a5562}.lamprow svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.lamprow .on{color:var(--c)}
 .lamprow .blink svg{fill:currentColor;stroke:none}.lamprow .blink.on{animation:lampblink .7s steps(1) infinite}@keyframes lampblink{50%{color:#4a5562}}
+.sliptext.blue{color:#5fb3ff}
