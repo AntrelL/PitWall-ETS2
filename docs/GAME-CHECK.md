@@ -1,7 +1,7 @@
 # First session with the game
 
 Everything so far was checked in the demo mode, by tests and with a program that plays the game. This is the order for the first evening with the
-real Euro Truck Simulator 2 **1.50.4.1**. Each step needs the ones before it. Write results into the list in [ROADMAP.md](ROADMAP.md).
+real Euro Truck Simulator 2 **1.62.4.2**. Each step needs the ones before it. Write results into the list in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Prepare
 
@@ -41,7 +41,7 @@ Only with the copy from step 1 at hand, first on an empty profile.
 
 ## 5. Cars
 
-1. One car mod, for example the Porsche 992. Does it load in 1.50.4.1 at all? Read `game.log.txt` for errors.
+1. One car mod, for example the Porsche 992. Does it load in 1.62.4.2 at all? Read `game.log.txt` for errors.
 2. A setup with an obvious change (final drive), "Install in the game", restart. The garage must say that the setup is confirmed.
 3. Position of the axles, rev zones and slip once more: mods number wheels in their own way.
 

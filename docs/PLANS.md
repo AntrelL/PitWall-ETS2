@@ -226,7 +226,7 @@ engineer should be able to set them in PitWall. Support for every wheel is not a
 
 There are two places with settings, and both matter:
 
-- **The game**: force feedback, sensitivity, dead zones and the like. To find out: which files of the profile keep them in 1.50.4.1, whether the
+- **The game**: force feedback, sensitivity, dead zones and the like. To find out: which files of the profile keep them in 1.62.4.2, whether the
   game reads them again without a restart and whether some can be changed through the console.
 - **The PXN application**: rotation angle, total force, damping, pedal curves. To find out: where it keeps its profiles, whether it can import one or be told to
   switch, and what works on the driver's Linux computer. Writing to the wheel directly comes last and only if the way is documented: a wrong command to a direct drive is dangerous.

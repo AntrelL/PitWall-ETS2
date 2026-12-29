@@ -11,7 +11,7 @@
 <a href="https://github.com/AntrelL/PitWall-ETS2/releases/latest"><img src="https://img.shields.io/github/v/release/AntrelL/PitWall-ETS2?style=flat-square&color=5fb3ff&label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F" alt="Последняя версия"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2b343e?style=flat-square" alt="Windows 10, 11">
 <img src="https://img.shields.io/badge/Linux-Proton%20%7C%20Wine-2b343e?style=flat-square" alt="Linux, Proton, Wine">
-<img src="https://img.shields.io/badge/ETS2-1.50.4.1-2b343e?style=flat-square" alt="ETS2 1.50.4.1">
+<img src="https://img.shields.io/badge/ETS2-1.62.4.2-2b343e?style=flat-square" alt="ETS2 1.62.4.2">
 <a href="LICENSE"><img src="https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-3ddc84?style=flat-square" alt="MIT"></a>
 
 [English](README.md) · **Русский**

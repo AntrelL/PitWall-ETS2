@@ -1,6 +1,6 @@
 # Tuning a car without restarting the game
 
-Status: **not implemented**, needs the installed game 1.50.4.1. This is what is known and where to begin.
+Status: **not implemented**, needs the installed game 1.62.4.2. This is what is known and where to begin.
 
 The obstacle: the SDK is read-only, and the game reads car parameters from mods when it starts.
 
@@ -17,6 +17,6 @@ The interface of the garage must stay the same for every option.
 
 ## Research plan
 
-1. Find out which console commands of 1.50.4.1 reload car definitions.
+1. Find out which console commands of 1.62.4.2 reload car definitions.
 2. Measure what changes without a restart when parts are replaced in the service.
 3. If that is not enough, evaluate option 3 with a separate profile.

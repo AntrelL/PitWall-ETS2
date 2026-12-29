@@ -11,7 +11,7 @@ The engineer sees the driver on a live map with timing, sectors and telemetry.<b
 <a href="https://github.com/AntrelL/PitWall-ETS2/releases/latest"><img src="https://img.shields.io/github/v/release/AntrelL/PitWall-ETS2?style=flat-square&color=5fb3ff&label=release" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2b343e?style=flat-square" alt="Windows 10, 11">
 <img src="https://img.shields.io/badge/Linux-Proton%20%7C%20Wine-2b343e?style=flat-square" alt="Linux, Proton, Wine">
-<img src="https://img.shields.io/badge/ETS2-1.50.4.1-2b343e?style=flat-square" alt="ETS2 1.50.4.1">
+<img src="https://img.shields.io/badge/ETS2-1.62.4.2-2b343e?style=flat-square" alt="ETS2 1.62.4.2">
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-3ddc84?style=flat-square" alt="MIT"></a>
 
 **English** · [Русский](README.ru.md)

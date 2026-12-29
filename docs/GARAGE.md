@@ -63,7 +63,7 @@ The setup of the car installed last is in effect.
 ## What was checked
 
 Porsche 992 GT3 RS, BMW M5 E39, BMW M5 F90 and Peterbilt 379 are read, setups are built, gear ratios decrease.
-Nothing of this was tried in the game itself: the mods are made for versions 1.47–1.62, not for 1.50.4.1.
+Nothing of this was tried in the game itself. The mods are made for versions 1.47–1.62, the game will be 1.62.4.2: the older ones may need an update.
 
 To check your own mods, `core-tests.exe --garage <folder>` prints the list, and `--selftest mods` walks the interface
 through the mods in `<data>/demo/mod`.

@@ -7,7 +7,7 @@
 3. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).
 4. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
 5. Routes by points, like a navigator, along these roads — [plan](PLANS.md#routes-by-points).
-6. Car mods for 1.50.4.1 and tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
+6. Car mods for 1.62.4.2 and tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
 7. Pit stop: repair, fuel and setups only there, money, recovery, bases — [plan](PLANS.md#pit-stop).
 8. Weather forecast and rain map — [plan](PLANS.md#weather).
 9. Devices: one way to connect drivers, pits, other teams and screens, with roles that change on the fly. The base for the next points — [plan](PLANS.md#devices-one-way-to-connect-everything).
@@ -20,7 +20,7 @@
 16. Steering wheel and pedals: force and curves for every car, set by the driver or the engineer, for the PXN V10 Pro. Not a priority — [plan](PLANS.md#steering-wheel-and-pedals).
 17. Smaller things: archives with a `.scs` inside, texts in the code in English instead of Russian.
 
-## To check in the real game 1.50.4.1
+## To check in the real game 1.62.4.2
 
 The game is not on the development computer yet, so this was only simulated:
 
@@ -30,13 +30,13 @@ The game is not on the development computer yet, so this was only simulated:
 - [ ] Reference point of the car: the box may have to move to the front bumper
 - [ ] The HUD is visible over the game in a borderless window
 - [ ] The console opens with `~` under the Russian keyboard layout, commands work, `g_set_weather` takes 0 and 1
-- [ ] Fields `money_account` and `experience_points` in a 1.50 save, the level after loading is the same
+- [ ] Fields `money_account` and `experience_points` in a 1.62 save, the level after loading is the same
 - [ ] Slip: near 0 when rolling straight and in bends; scale of the wheel speed, positions and order of wheels in mods
 - [ ] G-force: directions of the acceleration axes
 - [ ] Cities on the map match the game
 - [ ] Car names from mods, the car id equals the folder in the mod
 - [ ] "PitWall Setup" is visible in the mod manager and its values work
-- [ ] The car mods work in 1.50.4.1
+- [ ] The car mods work in 1.62.4.2
 - [ ] Start guide: which point of the car the game reports; the drawing assumes the middle
 - [ ] Radio: is the voice near the edge of the range too easy to understand with real microphones and unknown phrases ([what to change](PLANS.md#edge-of-the-range))
 - [ ] Radio: real microphone, wheel button, the key inside the game, delay between two computers
