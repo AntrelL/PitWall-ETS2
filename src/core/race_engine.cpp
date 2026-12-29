@@ -30,6 +30,7 @@ void RaceEngine::setPhase(Phase p) {
 
 void RaceEngine::setTrack(std::optional<Track> track) {
     if (phase_ == Phase::Running) finish(false, "Трасса изменена во время заезда");
+    together_ = jumped_ = false;
     track_ = std::move(track);
     reference_.reset();
     bestSectors_.clear();
@@ -55,12 +56,27 @@ void RaceEngine::arm() {
     if (phase_ == Phase::Idle) { falseStarts_ = 0; setPhase(Phase::Approach); }
 }
 
+bool RaceEngine::armTogether() {
+    if (phase_ == Phase::NoTrack || phase_ == Phase::Running || !track_->standingStart) return false;
+    falseStarts_ = 0; together_ = true; jumped_ = false;
+    setPhase(Phase::Approach);
+    return true;
+}
+
+bool RaceEngine::startTogether(double light, double go) {
+    if (!together_ || !ready()) return false;
+    stagedAt_ = last_; lightsAt_ = last_.t + light; goAt_ = last_.t + go;
+    setPhase(Phase::Lights);
+    return true;
+}
+
 void RaceEngine::stop() {
     if (phase_ == Phase::Running) {
         // An open-ended session ends normally here: completed laps count.
         const bool openEnded = track_->circuit && track_->laps == 0 && !run_.laps.empty();
         finish(openEnded, openEnded ? "" : "Остановлен инженером");
     }
+    together_ = jumped_ = false;
     if (phase_ != Phase::NoTrack) setPhase(Phase::Idle);
 }
 
@@ -162,7 +178,7 @@ void RaceEngine::feedStart(const MotionSample& s, bool continuous) {
     else if (st.forward > tolerance) { std::snprintf(buf, sizeof buf, "Вперёд ещё %.0f м", st.forward); st.hint = buf; }
     else if (st.forward < -tolerance) { std::snprintf(buf, sizeof buf, "Сдайте назад на %.0f м", -st.forward); st.hint = buf; }
     else if (!st.stopped) st.hint = "Стоп";
-    else st.hint = "Держите машину на месте";
+    else st.hint = together_ && ready() ? "Ждём остальных" : "Держите машину на месте";
     staging_ = st;
 
     if (phase_ == Phase::Idle) return;
@@ -184,7 +200,7 @@ void RaceEngine::feedStart(const MotionSample& s, bool continuous) {
         break;
     case Phase::Staged:
         if (!ready || !continuous) setPhase(Phase::Approach);
-        else if (s.t - stagedSince_ >= 2) {
+        else if (!together_ && s.t - stagedSince_ >= 2) {
             stagedAt_ = s;
             lightsAt_ = s.t;
             goAt_ = s.t + 5 + std::uniform_real_distribution<double>(0.4, 2.5)(rng_);
@@ -194,7 +210,9 @@ void RaceEngine::feedStart(const MotionSample& s, bool continuous) {
     case Phase::Lights: {
         const double moved = length(Vec2{s.x - stagedAt_.x, s.z - stagedAt_.z});
         if (!continuous) setPhase(Phase::Approach);
-        else if (s.t < goAt_ && moved > kFalseStartMove) {
+        else if (together_ && s.t < goAt_) {
+            if (moved > kFalseStartMove && !jumped_) { jumped_ = true; falseStarts_ = 1; emit("warning", "Фальстарт, штраф 5 с"); }
+        } else if (s.t < goAt_ && moved > kFalseStartMove) {
             ++falseStarts_;
             emit("warning", "Фальстарт! Вернитесь на место старта");
             setPhase(Phase::Approach);
@@ -245,6 +263,7 @@ void RaceEngine::begin(double t, const MotionSample& s) {
         routePos_ = nearestOnPath(route_, {first.x, first.z}).distance;
         routeEnd_ = nearestOnPath(route_, {end.x, end.z}).distance;
     }
+    if (std::exchange(jumped_, false)) { run_.penalty = kJumpPenalty; run_.valid = false; run_.notes.push_back("Фальстарт, штраф 5 с"); }
     setPhase(Phase::Running);
     emit("info", "Старт!");
 }
@@ -354,7 +373,7 @@ void RaceEngine::finish(bool finished, const std::string& reason) {
     run_.damage = std::max(0.0, last_.damage - startDamage_);
     emit("finish", finished ? "Финиш  " + fmtTime(run_.total) : "Заезд прерван: " + reason);
     Run done = run_;
-    setPhase(autoRearm ? Phase::Approach : Phase::Idle);
+    setPhase(autoRearm && !std::exchange(together_, false) ? Phase::Approach : Phase::Idle);
     // A retirement in the first seconds is noise, not a run.
     if (onRun && (finished || done.total > 10)) onRun(std::move(done));
 }
@@ -426,9 +445,9 @@ Json RaceEngine::status() const {
                         {"headingError", staging_.headingError}, {"inBox", staging_.inBox},
                         {"straight", staging_.straight}, {"stopped", staging_.stopped}, {"hint", staging_.hint}};
     // Seconds to the first light and to the start by the clock of the game: sounds are prepared ahead, so they come in time.
-    if (phase_ == Phase::Staged) j["countdown"] = {{"light", stagedSince_ + 2 - last_.t}};
+    if (phase_ == Phase::Staged && !together_) j["countdown"] = {{"light", stagedSince_ + 2 - last_.t}};
     if (phase_ == Phase::Lights) j["countdown"] = {{"light", lightsAt_ - last_.t}, {"go", goAt_ - last_.t}};
-    if (phase_ == Phase::Lights) j["lights"] = std::clamp(static_cast<int>(last_.t - lightsAt_) + 1, 1, 5);
+    if (phase_ == Phase::Lights) j["lights"] = std::clamp(static_cast<int>(std::floor(last_.t - lightsAt_)) + 1, 0, 5);
     if (phase_ == Phase::Running) {
         Json passes = Json::array(), laps = Json::array();
         for (const GatePass& p : run_.passes)

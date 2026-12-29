@@ -325,6 +325,19 @@ async function selftest(part) {
       const g0 = Draft.track.gates[0].id; click('Развернуть трассу'); check('stage reversed', Draft.track.gates[3].id === g0 && Math.abs(angleDiff(Draft.track.gates[3].heading, rally.gates[0].heading)) > .499); click('Отменить');
       go('race'); click('Ждать старт'); check('stage runs', await until(() => S.live.race.phase === 'running' && S.live.race.run.passes.length > 0, 60000), S.live.race.phase); await shot('rally-race');
     }
+    if (kind === 'event') {
+      // This copy holds the race; the guest knows only its demo tracks, so the new one has to reach it.
+      check('guest came', await until(() => (S.live.room || []).length === 2, 8000), S.room); const line = structuredClone(ring);
+      Object.assign(line, { id: '', name: 'Спринт', circuit: false, path: [], points: [], gates: line.gates.slice(0, 2), grid: { slots: 1, first: 5, spacing: 9, tolerance: 1.5, poleRight: false } });
+      let made = await rpc('tracks.save', { track: line }); S.tracks = made.tracks; await selectTrack(made.id); let refused = ''; try { await rpc('room.gather'); } catch (e) { refused = e.message; } check('too few places', refused.startsWith('На решётке'), refused);
+      line.id = made.id; line.grid.slots = 2; S.tracks = (await rpc('tracks.save', { track: line })).tracks; go('race'); await sleep(300); click('Собрать на старт');
+      const other = () => (S.live.room || []).find(d => !d.own), me = () => S.live.room.find(d => d.own); check('guest took the track', await until(() => other() && other().event && other().event === S.live.event.id && other().track.name === 'Спринт', 5000), [other(), S.live.event]);
+      await sleep(300); check('race overflow while gathering', !overflow().length, overflow()); await shot('event-gather');
+      const seen = new Set(); check('common start', await until(() => { if (S.live.race.phase === 'lights') seen.add(S.live.race.lights); return S.live.race.phase === 'running' && other().run.state === 'running'; }, 45000), [S.live.event, S.live.race.phase, other()]); check('lights come one by one', [1, 2, 3, 4, 5].every(n => seen.has(n)), [...seen]);
+      await sleep(1500); const apart = Math.abs(me().run.elapsed - other().run.elapsed); check('started together', apart < .35, apart); await shot('event-race');
+      check('result kept', await until(() => S.races.length === 1, 45000), S.live.event); const r = S.races[0]; check('both finished', r && r.rows.length === 2 && r.rows.every(q => q.finished && q.total > 10) && r.rows[1].gap >= 0 && r.own >= 0 && runById(r.run), r); check('no new start by itself', S.live.race.phase === 'idle', S.live.race.phase);
+      TeamState.tab = 'results'; go('team'); await sleep(400); check('results overflow', document.querySelectorAll('.results tbody tr').length === 2 && !overflow().length, overflow()); await shot('event-results');
+    }
     if (kind === 'room') {
       // This copy joins the race of another one. First as a rival, then with the key of the same team.
       go('team'); await sleep(300); check('squad overflow', !overflow().length, overflow()); const dialog = async (button, text) => { click(button); await sleep(150); $('#dialog input').value = text; $('#dialog button[type=submit]').click(); await sleep(350); };

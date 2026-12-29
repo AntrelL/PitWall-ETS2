@@ -59,6 +59,12 @@ public:
     const TimingCheck& timing() const { return timing_; }
     void setSlot(int slot);                            // place on the grid, from 0; not during a run
     void arm();
+    // A race with a common start: stands on the place until somebody else gives the time of the lights. No new start is awaited after the run.
+    bool armTogether();                                // false during a run or without a track
+    bool together() const { return together_; }
+    bool ready() const { return phase_ == Phase::Staged && last_.t - stagedSince_ >= 2; }
+    bool startTogether(double light, double go);       // seconds from now; false when the car is not ready
+    static constexpr double kJumpPenalty = 5;          // s for leaving before the lights go out: nobody waits for a second try
     void stop();                                       // abort the run or disarm
     void connectionLost();
     // Pit stop: the clock of the run stands while the game saves and loads, whatever happens to its own clock.
@@ -120,6 +126,7 @@ private:
     double stagedSince_ = 0, lightsAt_ = 0, goAt_ = 0;
     MotionSample stagedAt_{};
     int falseStarts_ = 0;
+    bool together_ = false, jumped_ = false;
 
     Run run_;
     double t0_ = 0, lapStart_ = 0, lastPass_ = 0, lastTrace_ = -1;

@@ -9,7 +9,7 @@ if (Test-Path $base) { Remove-Item -Recurse -Force $base }
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --mute-audio'
 # Client sizes are those of the target station: 16:9 at 1920x1080 and a 1280x1024 screen, without taskbar and title.
 $parts = @(
-    @('race', 1880, 990), @('editor', 1280, 930), @('archive', 1880, 990), @('pit', 1264, 930), @('room', 1264, 930),
+    @('race', 1880, 990), @('editor', 1280, 930), @('archive', 1880, 990), @('pit', 1264, 930), @('room', 1264, 930), @('event', 1264, 930),
     @('map', 1880, 990), @('garage', 1880, 990), @('grid', 1264, 930), @('link', 1880, 990), @('radio', 1264, 930), @('library', 1280, 930), @('english', 1264, 930), @('screens-wide', 1880, 990), @('screens-square', 1264, 930))
 $failed = 0
 # The parts "link" and "radio" are engineers. Their driver is a second copy that waits on this computer only.
@@ -19,7 +19,12 @@ New-Item -ItemType Directory -Force "$base\driver" | Out-Null
 # "room" joins the race of this driver, who is in a team with a known key.
 New-Item -ItemType Directory -Force "$base\driver\demo" | Out-Null
 [IO.File]::WriteAllText("$base\driver\demo\team.json", '{"teams":[{"id":"r","name":"Red","color":"#ff7eb6","key":"TEAM-TEAM-TEAM"}],"people":[{"id":"p","name":"Rival","role":"driver","team":"r"}],"self":"p"}')
+# "event" holds a race of its own, a third copy keeps trying to join it.
+New-Item -ItemType Directory -Force "$base\event", "$base\driver3" | Out-Null
+[IO.File]::WriteAllText("$base\event\config.json", (@{ demo = $true; lang = 'ru'; room = @{ mode = 'pc'; port = 47911; key = $key } } | ConvertTo-Json))
+[IO.File]::WriteAllText("$base\driver3\config.json", (@{ demo = $true; lang = 'ru'; room = @{ mode = 'join'; invite = "127.0.0.1:47911 $key" } } | ConvertTo-Json))
 try {
+$driver3 = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--data', "`"$base\driver3`"", '--size', 960, 640 -PassThru
 $driver = Start-Process "$root\build\PitWall-ETS2.exe" -ArgumentList '--data', "`"$base\driver`"", '--size', 960, 640 -PassThru
 # "library" copies tracks and runs from a driver without the demo mode: the demo data above moved to the usual place.
 for ($i = 0; $i -lt 100 -and @(Get-ChildItem "$base\driver\demo\tracks\*.json" -ErrorAction SilentlyContinue).Count -lt 2; $i++) { Start-Sleep -Milliseconds 100 }
@@ -50,5 +55,6 @@ for ($i = 0; $i -lt $parts.Count; $i += $batch) {
         $failed += $bad.Count
     }
 }
-} finally { foreach ($d in $driver, $driver2) { if ($d -and -not $d.HasExited) { Stop-Process -Id $d.Id } } }
+if (@(Get-ChildItem "$base\driver3\demo\races\*.json" -ErrorAction SilentlyContinue).Count -ne 1) { Write-Host 'FAIL event: the guest has not kept the result'; $failed++ }
+} finally { foreach ($d in $driver, $driver2, $driver3) { if ($d -and -not $d.HasExited) { Stop-Process -Id $d.Id } } }
 exit [int]($failed -gt 0)

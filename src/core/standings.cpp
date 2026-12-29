@@ -30,14 +30,14 @@ static std::string color(const Json& j, const char* key) {
 
 Json checkedPublic(const Json& r) {
     if (!r.is_object()) throw std::runtime_error("Неверные данные пилота");
-    Json out{{"name", text(r, "name", 80)}, {"team", text(r, "team", 80)}, {"teamColor", color(r, "teamColor")}, {"color", color(r, "color")}, {"vehicle", text(r, "vehicle", 120)}, {"live", flag(r, "live")}};
+    Json out{{"name", text(r, "name", 80)}, {"team", text(r, "team", 80)}, {"teamColor", color(r, "teamColor")}, {"color", color(r, "color")}, {"vehicle", text(r, "vehicle", 120)}, {"live", flag(r, "live")}, {"event", text(r, "event", 40)}};
     if (r.contains("car") && r["car"].is_array() && r["car"].size() == 5) { Json c = Json::array(); for (const Json& v : r["car"]) c.push_back(number(v, 1e9)); out["car"] = c; }
     if (r.contains("track") && r["track"].is_object()) out["track"] = {{"id", text(r["track"], "id", 16)}, {"name", text(r["track"], "name", 240)}};
     const Json q = r.contains("run") && r["run"].is_object() ? r["run"] : Json::object();
     const std::string state = text(q, "state", 10);
-    Json run{{"state", state == "waiting" || state == "running" || state == "finished" || state == "dnf" ? state : "none"}, {"circuit", flag(q, "circuit")}, {"pit", flag(q, "pit")}, {"passes", Json::array()}};
+    Json run{{"state", state == "waiting" || state == "running" || state == "finished" || state == "dnf" ? state : "none"}, {"circuit", flag(q, "circuit")}, {"pit", flag(q, "pit")}, {"ready", flag(q, "ready")}, {"passes", Json::array()}};
     for (const char* k : {"gates", "lap", "laps", "stops"}) run[k] = int(std::max(0.0, number(q, k, 10000)));
-    for (const char* k : {"elapsed", "total", "best"}) run[k] = std::max(0.0, number(q, k, 1e7));
+    for (const char* k : {"elapsed", "total", "best", "penalty"}) run[k] = std::max(0.0, number(q, k, 1e7));
     if (q.contains("passes") && q["passes"].is_array()) for (const Json& p : q["passes"]) {
         if (run["passes"].size() >= 200) break;
         if (p.is_array() && p.size() == 3) run["passes"].push_back({int(std::max(0.0, number(p[0], 10000))), int(std::max(0.0, number(p[1], 1000))), std::max(0.0, number(p[2], 1e7))});
@@ -58,8 +58,9 @@ Json standings(const std::vector<Json>& records, const std::string& print) {
         Car c; c.at = i; c.rank = state == "waiting" ? 2 : state == "dnf" ? 1 : 0; c.gates = std::max(1, run.at("gates").get<int>());
         if (state != "waiting") for (const Json& p : run.at("passes")) {
             const int gate = p.at(1), n = p.at(0).get<int>() * c.gates + (gate == 0 && run.at("circuit").get<bool>() ? c.gates : gate);
-            c.line[n] = p.at(2);
-            if (n > c.last) { c.last = n; c.t = p.at(2); }
+            const double t = p.at(2).get<double>() + run.value("penalty", 0.0);
+            c.line[n] = t;
+            if (n > c.last) { c.last = n; c.t = t; }
         }
         cars.push_back(std::move(c));
     }
@@ -74,6 +75,24 @@ Json standings(const std::vector<Json>& records, const std::string& print) {
         o["gap"] = to(cars[0]); o["interval"] = to(cars[k - 1]);
         o["laps"] = (cars[0].last - c.last) / c.gates;
     }
+    return out;
+}
+
+Json checkedResult(const Json& r) {
+    if (!r.is_object() || !r.contains("rows") || !r["rows"].is_array() || r["rows"].size() > 100) throw std::runtime_error("Итог гонки повреждён");
+    const std::string id = text(r, "id", 40);
+    if (id.empty() || id.find_first_not_of("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_") != std::string::npos) throw std::runtime_error("Итог гонки повреждён");       // names a file
+    Json out{{"id", id}, {"at", text(r, "at", 40)}, {"track", text(r, "track", 240)}, {"circuit", flag(r, "circuit")}, {"laps", int(std::max(0.0, number(r, "laps", 1000)))}, {"run", text(r, "run", 64)}, {"rows", Json::array()}};
+    for (const Json& q : r["rows"]) {
+        if (!q.is_object()) throw std::runtime_error("Итог гонки повреждён");
+        Json row{{"name", text(q, "name", 80)}, {"team", text(q, "team", 80)}, {"teamColor", color(q, "teamColor")}, {"color", color(q, "color")}, {"vehicle", text(q, "vehicle", 120)}, {"finished", flag(q, "finished")}};
+        for (const char* k : {"place", "stops", "laps"}) row[k] = int(std::max(0.0, number(q, k, 10000)));
+        for (const char* k : {"total", "penalty", "best"}) row[k] = std::max(0.0, number(q, k, 1e7));
+        row["gap"] = q.contains("gap") && q["gap"].is_number() ? Json(number(q["gap"], 1e7)) : Json();
+        out["rows"].push_back(std::move(row));
+    }
+    const double own = r.contains("own") ? number(r, "own", 1000) : -1;
+    out["own"] = own >= 0 && own < double(out["rows"].size()) ? int(own) : -1;
     return out;
 }
 

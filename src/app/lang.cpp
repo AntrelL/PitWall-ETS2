@@ -29,6 +29,7 @@ std::string english(const std::string& s) {
         {"Вперёд ещё # м", "Forward # m"}, {"Сдайте назад на # м", "Back # m"},
         {"Стоп", "Stop"},
         {"Держите машину на месте", "Hold the car still"},
+        {"Ждём остальных", "Waiting for the others"},
         {"Фальстарт! Вернитесь на место старта", "False start! Return to your grid slot"},
         {"Круг #", "Lap #"}, {"Круг # / #", "Lap # / #"}, {"к лучшему", "to best"}, {"Назад на трассу", "Back to the track"},
         {"# м", "# m"}, {"# км", "# km"}, {"вбок # м     до места # м     угол #°", "offset # m     to box # m     angle #°"},

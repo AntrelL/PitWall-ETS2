@@ -47,6 +47,7 @@ struct Run {
     double total = 0;             // s, finish time or time until retirement
     double reaction = -1;         // s after lights out, -1 = flying start
     int    falseStarts = 0;
+    double penalty = 0;           // s, not part of the total; counts in the result of a race
     double distance = 0, topSpeed = 0, fuelUsed = 0, damage = 0;
     std::vector<GatePass> passes;
     std::vector<Lap> laps;

@@ -9,6 +9,7 @@
 #include "hud.h"
 #include "link.h"
 #include "pit_stop.h"
+#include "race_event.h"
 #include "room.h"
 #include "updater.h"
 #include "store.h"
@@ -73,6 +74,19 @@ private:
     void startRoom();                                                   // throws when the port is busy
     Json publicRecord() const;
     void roomStep(double seconds);
+    // ---- common start and results, event.cpp
+    std::unique_ptr<RaceEvent> event_;                                  // only where the race is held
+    int eventVersion_ = 0;
+    Json told_;                                                         // newest message about the race, the same for the host and the guests
+    std::string joined_, eventTrack_, eventSeen_, eventProblem_, resultSeen_;
+    int eventSlot_ = -1;
+    bool started_ = false;
+    std::string eventTrack(const Json& given);
+    void eventStep();
+    Json eventState() const;
+    Json eventCall(const std::string& method, const Json& p);
+    Json races() const;
+    void saveResult(const Json& given);
     void saveTeam(const Json& change);                                  // fields that are left out stay
     // ---- pit stop, pit.cpp
     enum class PitPhase { Idle, Called, Save, Load };

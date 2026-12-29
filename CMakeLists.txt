@@ -31,14 +31,14 @@ target_include_directories(ets2-pitwall SYSTEM PRIVATE thirdparty/scs-sdk/includ
 add_library(core STATIC
     src/core/track.cpp src/core/run.cpp src/core/race_engine.cpp src/core/files.cpp
     src/core/store.cpp src/core/road_graph.cpp src/core/game_map.cpp src/core/game_graph.cpp src/core/saves.cpp src/core/demo.cpp
-    src/core/archive.cpp src/core/save_cipher.cpp src/core/sii.cpp src/core/garage.cpp src/core/setups.cpp src/core/team.cpp src/core/pit_stop.cpp src/core/standings.cpp)
+    src/core/archive.cpp src/core/save_cipher.cpp src/core/sii.cpp src/core/garage.cpp src/core/setups.cpp src/core/team.cpp src/core/pit_stop.cpp src/core/standings.cpp src/core/race_event.cpp)
 target_include_directories(core PUBLIC src/core src/shared)
 target_include_directories(core SYSTEM PUBLIC thirdparty/nlohmann)
 
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/app/main.cpp")
     # The single executable carries the UI, the plugin and the WebView2 loader as resources.
     add_executable(PitWall-ETS2 WIN32
-        src/app/main.cpp src/app/app.cpp src/app/pit.cpp src/app/race.cpp src/app/room.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
+        src/app/main.cpp src/app/app.cpp src/app/pit.cpp src/app/race.cpp src/app/event.cpp src/app/room.cpp src/app/game.cpp src/app/hud.cpp src/app/telemetry_source.cpp
         src/app/updater.cpp src/app/lang.cpp src/app/channel.cpp src/app/link.cpp src/app/screens.cpp src/app/input.cpp src/app/plugin_file.cpp
         src/app/resources.rc)
     target_include_directories(PitWall-ETS2 PRIVATE src/app)

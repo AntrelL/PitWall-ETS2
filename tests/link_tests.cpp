@@ -81,6 +81,11 @@ int main() {
         CHECK((openFromTeam(red, of(b, "H").sealed) == Json{{"fuel", 11}} && openFromTeam(red, of(h, "B").sealed) == Json{{"fuel", 33}}));
         CHECK(!openFromTeam(red, of(b, "A").sealed) && !openFromTeam(blue, of(a, "B").sealed) && !openFromTeam("", of(a, "B").sealed) && !of(b, "A").pub.contains("fuel"));
         std::string bent = of(b, "H").sealed; bent[60] = bent[60] == '0' ? '1' : '0'; CHECK(!openFromTeam(red, bent) && !openFromTeam(red, "zz") && sealForTeam("", Json::object()).empty());
+        // News reach each guest separately, also one that comes later; the clocks of one computer agree.
+        h.announce([](const std::string& id) { return Json{{"for", id}}; }); std::optional<Json> na, nb;
+        CHECK(until([&] { all(); if (auto n = a.takeNews(); n && !n->empty()) na = n; if (auto n = b.takeNews(); n && !n->empty()) nb = n; return na && nb; })); CHECK(na && nb && (*na)["for"] != (*nb)["for"] && h.others().count((*na)["for"].get<std::string>()));
+        for (int i = 0; i < 700; ++i) { all(); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } CHECK(std::abs(a.hostAhead()) < 0.02);
+        { Room late; late.join(where); std::optional<Json> n; CHECK(until([&] { all(); late.poll(); if (auto x = late.takeNews()) n = x; return !!n; })); CHECK(n && n->contains("for")); }
         a.leave(); CHECK(until([&] { all(); return h.others().size() == 1 && b.others().size() == 1; }));
         h.leave(); CHECK(until([&] { b.poll(); return b.others().empty() && !b.state()["ready"].get<bool>(); }));
         Room c; c.join(makeInvite("127.0.0.1", l.port(), newLinkKey())); CHECK(!thrown([&] { c.join("nonsense"); }).empty() && c.on());

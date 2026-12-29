@@ -114,10 +114,16 @@ the team are then used on the map, in the pit stop and in the journal. Only your
 ### Race with other drivers
 
 1. One driver presses "Open a race" and sends the invitation. The port is 47802; other networks need the same as in [REMOTE.md](REMOTE.md).
-2. The others paste it and press "Join". Everybody needs the same version of PitWall and the same track: send it with "To file" in "Tracks".
+2. The others paste it and press "Join". Everybody needs the same version of PitWall.
 3. All cars are on every map; the table with places and gaps is in "Race" and here. Engineers see it through their driver.
 
-The clock of each run is its own: gaps compare the times at the same line, so drivers can also start one after another. There is no common start signal yet.
+The clock of each run is its own: gaps compare the times at the same line, so drivers can also start one after another.
+
+**Common start.** The one who opened the race chooses a track with a standing start, a number of laps and enough places on the grid, and presses "Gather for the start". Everybody
+gets the track (it is added to "Tracks" when it is new) and a place. When all stand still in their places, the lights come on for everybody at the same moment; "Start without
+waiting" leaves out those who are not ready. Leaving early costs 5 s, nobody waits for a second try. Whoever is still driving a run joins after it.
+
+When the last one has finished or retired, the result is saved by everybody: "Team" → "Results". "End the race" does it earlier, the rest are retired.
 A rival gets only the place, times, laps, stops, name, team and car. Team mates enter the same "Team key" and also see fuel and damage of each other; this part is
 encrypted, the one who holds the race cannot read it either.
 

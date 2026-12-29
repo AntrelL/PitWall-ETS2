@@ -36,6 +36,8 @@ Json App::publicRecord() const {
     const bool seen = connection_ == Connection::Live || connection_ == Connection::Paused || pit_.phase >= PitPhase::Save;
     Json out{{"name", name}, {"team", own.value("name", "")}, {"teamColor", own.value("color", "")}, {"color", color}, {"vehicle", vehicleName_}, {"live", seen}};
     if (seen) out["car"] = {car_.t, car_.x, car_.z, car_.heading, car_.speed};
+    const bool racing = !joined_.empty() && engine_.track() && engine_.track()->id == eventTrack_;
+    if (racing) out["event"] = joined_;
     Json run{{"state", "none"}};
     if (engine_.track()) {
         const Track& t = *engine_.track();
@@ -44,7 +46,9 @@ Json App::publicRecord() const {
         const Run* r = running ? &engine_.current() : lastRun_ ? &*lastRun_ : nullptr;
         run = {{"state", running ? "running" : r ? r->finished ? "finished" : "dnf" : engine_.phase() == Phase::Idle || engine_.phase() == Phase::NoTrack ? "none" : "waiting"},
                {"circuit", t.circuit}, {"gates", t.gates.size()}, {"laps", t.circuit ? t.laps : 1}, {"pit", pit_.phase >= PitPhase::Save}, {"passes", Json::array()}};
+        run["ready"] = engine_.together() && engine_.ready();
         if (r) {
+            run["penalty"] = r->penalty;
             run["lap"] = running ? engine_.lap() : int(r->laps.size()); run["elapsed"] = running ? engine_.elapsed() : r->total; run["total"] = running ? 0 : r->total;
             run["best"] = r->bestLap(); run["stops"] = r->stops.size();
             for (size_t i = r->passes.size() > 100 ? r->passes.size() - 100 : 0; i < r->passes.size(); ++i) if (const GatePass& p = r->passes[i]; !p.missed) run["passes"].push_back({p.lap, p.gate, std::round(p.t * 1000) / 1000});
@@ -57,6 +61,7 @@ Json App::publicRecord() const {
 void App::roomStep(double seconds) {
     room_.poll();
     if (room_.takeChange()) send("room", room_.state());
+    eventStep();
     if ((sinceRoom_ += seconds) < 0.1) return;
     sinceRoom_ = 0;
     if (!room_.on()) { race_ = Json(); return; }

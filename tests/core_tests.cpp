@@ -11,6 +11,7 @@
 #include "saves.h"
 #include "save_cipher.h"
 #include "sii.h"
+#include "race_event.h"
 #include "standings.h"
 #include "store.h"
 
@@ -563,6 +564,42 @@ static void teams() {
     CHECK(checkedPublic(Json::object())["live"] == false); bool threw = false; try { checkedPublic(5); } catch (const std::exception&) { threw = true; } CHECK(threw);
     Track a = DemoDriver::demoTrack(), b = a; b.name = "other name"; CHECK(trackPrint(a) == trackPrint(b)); b.gates[1].x += 5; CHECK(trackPrint(a) != trackPrint(b));
 }
+static void together() {
+    // The engine: waits for the order, starts by it, a jump costs time instead of a new start, no second run by itself.
+    for (const bool jump : {false, true}) {
+        Rig r(sprint(true)); CHECK(!r.e.startTogether(1, 6) && r.e.armTogether());
+        r.drive(0, -96 / 4.0, 4); r.drive(0, 0, 10);
+        CHECK(r.e.phase() == Phase::Staged && r.e.ready() && !r.e.status().contains("countdown") && r.e.staging().hint == "Ждём остальных");
+        CHECK(r.e.startTogether(1, 6.5) && r.e.status()["lights"] == 0);
+        r.drive(0, 0, 1.5); CHECK(r.e.status()["lights"] == 1); r.drive(0, 0, 4.5); CHECK(r.e.status()["lights"] == 5 && r.e.phase() == Phase::Lights);
+        if (jump) { r.drive(0, -2, .3); r.drive(0, 0, .3); } else r.drive(0, 0, .6);
+        CHECK(r.e.phase() == Phase::Running); r.drive(0, -40, 7);
+        CHECK(r.runs.size() == 1 && r.runs[0].finished && r.runs[0].penalty == (jump ? 5 : 0) && r.runs[0].valid == !jump && r.e.phase() == Phase::Idle && !r.e.together());
+        CHECK(runFromJson(runToJson(r.runs[0])).penalty == r.runs[0].penalty);
+    }
+    // The race: places, ready, lights, results.
+    const auto rec = [](const char* name, const char* state, bool ready, double total, double penalty = 0) {
+        Json passes = Json::array(); if (total > 0) { passes.push_back({0, 1, total / 2}); passes.push_back({0, 2, total}); }
+        return checkedPublic({{"name", name}, {"live", true}, {"event", "e1"}, {"run", {{"state", state}, {"ready", ready}, {"gates", 3}, {"elapsed", total}, {"total", total}, {"penalty", penalty}, {"passes", passes}}}});
+    };
+    Track t = sprint(true); t.grid.slots = 2;
+    RaceEvent e("e1", t, 1);
+    using S = RaceEvent::State;
+    e.update(0, {{"host", rec("H", "waiting", true, 0)}}); CHECK(e.state() == S::Gather && e.ready() == 1);                      // nobody races alone by accident
+    e.update(1, {{"host", rec("H", "waiting", true, 0)}, {"a", rec("A", "waiting", false, 0)}, {"b", rec("B", "waiting", false, 0)}});
+    CHECK(e.message("host")["slot"] == 0 && e.message("a")["slot"] == 1 && e.message("b")["slot"] == -1 && e.message("a")["track"]["gates"].size() == 3 && e.state() == S::Gather);
+    e.update(2, {{"host", rec("H", "waiting", true, 0)}, {"a", rec("A", "waiting", true, 0)}, {"b", rec("B", "waiting", false, 0)}}); CHECK(e.state() == S::Start);
+    const double go = e.message("a")["go"], light = e.message("host")["light"]; CHECK(light == 3.5 && go > light + 5 && go < light + 8);
+    e.update(go + 1, {{"host", rec("H", "running", false, 0)}, {"a", rec("A", "running", false, 0)}}); CHECK(e.state() == S::Race);
+    e.update(go + 50, {{"host", rec("H", "finished", false, 40, 5)}, {"a", rec("A", "running", false, 0)}}); CHECK(e.state() == S::Race);
+    e.update(go + 51, {{"host", rec("H", "running", false, 1)}, {"a", rec("A", "finished", false, 42)}}); CHECK(e.state() == S::Done);      // a new run of the first one changes nothing
+    const Json res = e.message("a")["result"]; CHECK(res["rows"][0]["name"] == "A" && res["own"] == 0 && res["rows"][1]["total"] == 45 && res["rows"][1]["gap"] == 3 && e.message("host")["result"]["own"] == 1 && e.message("b")["result"]["own"] == -1);
+    RaceEvent q("e1", t, 1); const auto both = RaceEvent::Records{{"host", rec("H", "waiting", true, 0)}, {"a", rec("A", "waiting", true, 0)}}; q.update(0, both); CHECK(q.state() == S::Start);
+    q.update(20, {{"host", rec("H", "running", false, 0)}}); q.update(35, {{"host", rec("H", "finished", false, 30)}}); CHECK(q.state() == S::Race); q.update(60, {}); CHECK(q.state() == S::Done && q.message("host")["result"]["rows"][1]["finished"] == false);
+    const auto refuse = [](auto f) { try { f(); } catch (const std::exception&) { return true; } return false; };
+    CHECK(refuse([&] { RaceEvent x("e", sprint(false)); }) && refuse([&] { RaceEvent x("e1", t); x.start(0); }));
+    CHECK(refuse([] { checkedResult({{"id", "../x"}, {"rows", Json::array()}}); }) && refuse([] { checkedResult({{"id", "x"}}); }) && checkedResult(res) == res);
+}
 // Hard acceleration at an uneven frame rate, 15 to 60 fps: the time is still right to a fraction of a millisecond.
 static void accuracy() {
     Rig r(sprint(false));
@@ -642,7 +679,7 @@ int main(int argc, char** argv) {
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); pitStop(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
-    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); teams(); accuracy(); gameRoads(dir / "a");
+    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); teams(); together(); accuracy(); gameRoads(dir / "a");
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

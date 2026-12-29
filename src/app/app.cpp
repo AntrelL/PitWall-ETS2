@@ -452,7 +452,7 @@ void App::openLibrary(bool demo) {
         writeFileAtomic(root / "markers.json", dump(Json::array({{{"id", "demopit"}, {"name", english() ? "Pits" : "Питы"}, {"kind", "pit"}, {"x", b.x}, {"z", b.z}}})));
     }
     try { team_ = checkedTeam(Json::parse(readFile(root / "team.json").value_or("{}"))); } catch (const std::exception&) { team_ = checkedTeam(Json::object()); }
-    lastRun_.reset(); race_ = Json();
+    lastRun_.reset(); race_ = Json(); event_.reset(); told_ = Json(); joined_.clear(); std::filesystem::create_directories(root / "races");
     pitRead();
     if (demo && store_->tracks().empty() && store_->runs().empty()) seedDemo();
     selectTrack(config_.value(demo ? "demoTrack" : "track", ""));
@@ -547,7 +547,10 @@ void App::tick(double seconds) {
                 before = t.grid.first + engine_.slot() * t.grid.spacing;
                 side = t.grid.slots < 2 ? 0 : t.gates[0].width / 4 * ((engine_.slot() % 2 == 0) == t.grid.poleRight ? 1 : -1);
             }
-            feed(driver_->step(1 / 60.0, wait, !wait, before, side));
+            // A guest of a race waits behind the grid until it is gathered.
+            const bool guest = !wait && p != Phase::Running && room_.on() && !room_.hosting() && !recording_;
+            if (guest) { before = 40; side = 0; }
+            feed(driver_->step(1 / 60.0, wait || guest, !wait && !guest, before, side));
         }
         // The demo game "loads" the setup mod at once, the real one does it only on start.
         const auto [limit, differential, ratios] = std::tuple(fitted_.rpmLimit, fitted_.differential, fitted_.ratios);
@@ -622,6 +625,7 @@ void App::pushLive() {
     if (target_) j["target"] = {{"x", target_->x}, {"z", target_->z}, {"name", targetName_}};
     if (target_ && !guide_.empty()) j["target"]["left"] = guideLeft_;
     if (!race_.is_null()) j["room"] = race_;
+    if (Json e = eventState(); !e.is_null()) j["event"] = std::move(e);
     if (recording_) j["recordedPoints"] = recorded_.size();
     if (connection_ == Connection::Live || connection_ == Connection::Paused) {
         const Snapshot& s = snapshot_;
@@ -676,7 +680,7 @@ Json App::state() const {
     Json out{{"demo", demo_}, {"hud", hud_.enabled()}, {"hudAvailable", Hud::kAvailable},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
-            {"markers", markers()}, {"team", team()}, {"pit", pitSettings()}, {"room", room_.state()}, {"guide", pairs(guide_)}, {"world", worldState()}};
+            {"markers", markers()}, {"team", team()}, {"pit", pitSettings()}, {"room", room_.state()}, {"races", races()}, {"guide", pairs(guide_)}, {"world", worldState()}};
     out.update(ownState());
     return out;
 }
@@ -874,12 +878,14 @@ Json App::call(const std::string& method, const Json& p) {
     if (method == "race.arm") {
         if (engine_.track() && !engine_.track()->problem().empty()) throw std::runtime_error(engine_.track()->problem());
         if (!engine_.track()) throw std::runtime_error("Сначала выберите трассу");
+        if (eventState().is_object() && told_.value("state", "") == "gather" && joined_ == told_["id"].get<std::string>() && engine_.track()->id == eventTrack_ && engine_.armTogether()) return true;     // back to the common start
         engine_.arm(); return true;
     }
     if (method == "race.stop") { engine_.stop(); return true; }
     if (method == "race.autoRearm") { engine_.autoRearm = p.at("on"); config_["autoRearm"] = engine_.autoRearm; saveConfig(); return true; }
     if (method == "race.slot") {
         if (engine_.phase() == Phase::Running) throw std::runtime_error("Сначала закончите заезд");
+        if (engine_.together()) throw std::runtime_error("Место на решётке назначила гонка");
         engine_.setSlot(p.at("slot")); refreshReference();
         return {{"tracks", trackList()}};
     }
@@ -1081,6 +1087,7 @@ Json App::call(const std::string& method, const Json& p) {
         startRoom(); saveConfig();
         return room_.state();
     }
+    if (method.starts_with("room.")) return eventCall(method, p);
     if (method == "ui.set") { if (!config_["ui"].is_object()) config_["ui"] = Json::object(); config_["ui"].update(p); saveConfig(); readTalkButton(); if (p.contains("h12")) showLayout(""); return true; }
     if (method == "ui.learn") { if ((learning_ = p.at("on").get<bool>())) input::startLearning(); return true; }
 

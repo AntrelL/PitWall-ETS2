@@ -17,7 +17,7 @@ $cc = @('-target', 'x86_64-linux-musl', '-O2')
 # The resources are read by the assembler, which the cache of Zig does not notice, so their checksum is part of the command.
 $stamp = (Get-FileHash "$out/res/*" | ForEach-Object { $_.Hash.Substring(0, 8) }) -join ''
 & .tools\zig\zig.exe c++ @common "-DSTAMP=x$stamp" "-Wa,-I$out/res" -c src/linux/main.cpp -o "$out/main.o"; if ($LASTEXITCODE) { exit 1 }
-& .tools\zig\zig.exe c++ @common -o "$out/PitWall-ETS2-linux" "$out/main.o" @core @linux src/app/app.cpp src/app/pit.cpp src/app/race.cpp src/app/room.cpp src/app/lang.cpp src/app/channel.cpp src/app/link.cpp src/app/screens.cpp src/app/updater.cpp src/app/telemetry_source.cpp src/app/plugin_file.cpp "$out/monocypher.o"
+& .tools\zig\zig.exe c++ @common -o "$out/PitWall-ETS2-linux" "$out/main.o" @core @linux src/app/app.cpp src/app/pit.cpp src/app/race.cpp src/app/event.cpp src/app/room.cpp src/app/lang.cpp src/app/channel.cpp src/app/link.cpp src/app/screens.cpp src/app/updater.cpp src/app/telemetry_source.cpp src/app/plugin_file.cpp "$out/monocypher.o"
 if ($LASTEXITCODE) { exit 1 }
 & .tools\zig\zig.exe c++ @common -o "$out/car" @core src/tools/car.cpp src/linux/game.cpp src/app/plugin_file.cpp; if ($LASTEXITCODE) { exit 1 }
 & .tools\zig\zig.exe c++ @common -o "$out/core-tests" @core tests/core_tests.cpp; if ($LASTEXITCODE) { exit 1 }

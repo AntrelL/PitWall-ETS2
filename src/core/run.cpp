@@ -15,7 +15,7 @@ Json runSummary(const Run& r) {
     return {{"id", r.id}, {"trackId", r.trackId}, {"trackName", r.trackName}, {"trackRevision", r.trackRevision},
             {"startedAt", r.startedAt}, {"vehicle", r.vehicle}, {"comment", r.comment}, {"plannedLaps", r.plannedLaps},
             {"circuit", r.circuit}, {"standingStart", r.standingStart}, {"slot", r.slot}, {"finished", r.finished}, {"valid", r.valid},
-            {"notes", r.notes}, {"total", r3(r.total)}, {"reaction", r3(r.reaction)}, {"falseStarts", r.falseStarts},
+            {"notes", r.notes}, {"total", r3(r.total)}, {"reaction", r3(r.reaction)}, {"falseStarts", r.falseStarts}, {"penalty", r3(r.penalty)},
             {"distance", r3(r.distance)}, {"topSpeed", r3(r.topSpeed)}, {"fuelUsed", r3(r.fuelUsed)},
             {"damage", std::round(r.damage * 1e5) / 1e5}, {"bestLap", r3(r.bestLap())},
             {"passes", std::move(passes)}, {"laps", std::move(laps)}, {"stops", std::move(stops)}};
@@ -61,7 +61,7 @@ Run runFromJson(const Json& j) {
     r.circuit = j.value("circuit", true); r.standingStart = j.value("standingStart", true); r.slot = j.value("slot", 0); r.grid = j.value("grid", Grid{});
     r.finished = j.value("finished", false); r.valid = j.value("valid", false);
     r.notes = j.value("notes", std::vector<std::string>{});
-    r.total = j.value("total", 0.0); r.reaction = j.value("reaction", -1.0); r.falseStarts = j.value("falseStarts", 0);
+    r.total = j.value("total", 0.0); r.reaction = j.value("reaction", -1.0); r.falseStarts = j.value("falseStarts", 0); r.penalty = j.value("penalty", 0.0);
     r.distance = j.value("distance", 0.0); r.topSpeed = j.value("topSpeed", 0.0);
     r.fuelUsed = j.value("fuelUsed", 0.0); r.damage = j.value("damage", 0.0);
     for (const Json& p : j.value("passes", Json::array()))

@@ -37,13 +37,18 @@ After connecting and after every change the engineer's program asks for `library
 ## Race of several drivers
 
 A second, separate connection (`src/app/room.cpp`, port 47802, `config.json` → `room`): one program holds the race, the programs of the other drivers join it. It only
-exchanges records ten times a second, nobody controls anybody. Engineers stay connected to their driver and get the table in the driver's `live` event.
+exchanges records ten times a second. The host can only gather the drivers for a common start; a guest who is driving a run or recording a route is left alone. Engineers stay connected to their driver and get the table in the driver's `live` event.
 
 - **Public record**: name, team, car, place on the map, track, state and times of the run. `checkedPublic()` builds it and also filters what comes in, so a changed program
   can neither leak more by accident nor send rubbish to the interface.
 - **Sealed part**: pedals, revs, fuel, damage, temperatures; XChaCha20-Poly1305 with a key made of the team key. A program that opens it is a team mate, there is no list of teams to trust.
 - Places and gaps are calculated by every program for itself (`standings()` in `src/core/standings.cpp`), only among cars on a track with the same lines (`trackPrint()`).
-- Not done: a common start by the clock of the race, sending the track to the guests, results of a race, replay with all cars.
+- **Common start** (`RaceEvent` in `src/core/race_event.cpp`, `src/app/event.cpp`): the host sends the track and the places, waits until all are ready and orders the lights 1.5 s ahead
+  by its own clock. Guests know the difference of the clocks from ping answers, the quickest one of the last half a minute counts. An error of this difference shifts only what is seen:
+  each run is timed from its own lights.
+- A lost connection does not end a race: the guest comes back with the same id. After 30 s of silence it is retired. The host closing the program ends the race without a result.
+- A received track is checked, saved under a new id and never replaces an own one.
+- Not done: replay with all cars, starting order by results.
 
 ## Inside
 

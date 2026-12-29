@@ -11,7 +11,7 @@ On 2026-12-29 the owner put general improvements first, teams next (both done); 
 | 2 | **Variants of parts** in the mod, changed in the service of the game — [options](LIVE-TUNING.md#options) | another engine or suspension is fitted without leaving the profile |
 | ✓ | **Pit stop with a place and a price**: only inside the box, fuel by litres or laps, cost in the journal, time in the run | done, tried in demo mode |
 | ✓ | **Teams and several drivers**: teams with members, colours, boxes; a race that others join, places and gaps, data of the own team only with its key — [how](REMOTE.md#race-of-several-drivers) | done, tried with two copies in demo mode |
-| 3 | **Race events, the first part**: common start by the lights, the track is sent to the guests, results of a race are kept — [plan](PLANS.md#race-events) | a race of two from the lights to the result table |
+| ✓ | **Race events, the first part**: common start by the lights, the track reaches the guests, results are kept — [how](REMOTE.md#race-of-several-drivers) | done, tried with two copies in demo mode |
 | 4 | **Real sound of the game behind the driver's voice**, Windows first — [plan](PLANS.md#radio) | the engineer hears the engine of the car |
 | 5 | **Map, the rest**: roads of map mods, ferries, one-way roads in Britain, "fastest" — [plan](PLANS.md#routes-by-points) | a route through Britain and over a ferry is right |
 | 6 | **Linux of the driver**: check with the real game, then HUD and console — [LINUX.md](LINUX.md#checked) | an evening with two computers without workarounds |

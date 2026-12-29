@@ -7,6 +7,7 @@ Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, on Linux `$XDG_DATA_HOME/PitWall-ETS
 | `config.json` | Game folder, chosen track, HUD, demo, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `screens` (`on`, `port`, `key`, `devices`; `local`: only this computer, for tests), `windows` (layout), `ui` (map layers, quick messages, `drivers`, `role`, `h12` (12-hour clock), `volume` 0–1, `radio`: `on, channel, memory, volume, noise, cabin, squelch, distance, roger, scan, prompts, voice, mic, key, keyName`) |
 | `garage.json` | Car setups: `cars.<id>.{active, setups[{id, name, values, history}], zones}`, `presets`, `physicsCar` |
 | `panels.json` | Panels of this computer, next to `config.json`: `[{id, name, look, w, h, items}]`, see `panels.save` in [API.md](API.md) |
+| `races/<id>.json` | Result of a race: `at, track, circuit, laps, own` (own row or -1), `run` (id of the own run), `rows[{place, name, team, teamColor, color, vehicle, finished, total, penalty, gap, best, stops, laps}]`; `total` contains the penalty |
 | `team.json` | `teams[{id, name, color, pit, key}]`, `people[{id, name, role, team, color, car}]`, `self` (who drives on this computer), accounts `entries[{id, at, driver, car, kind, sum, note}]` |
 | `pit.json` | Pit stop: `rules` and the last `order`, see `pit.save` in [API.md](API.md) |
 | `markers.json` | Map markers: `id, name, kind, x, z` |

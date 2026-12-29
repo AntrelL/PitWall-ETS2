@@ -1,4 +1,6 @@
 #include "room.h"
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <set>
 #include <stdexcept>
@@ -41,10 +43,15 @@ std::optional<Json> openFromTeam(const std::string& key, const std::string& seal
 }
 
 // ---- the room ----
+static double seconds() { return std::chrono::duration<double>(Clock::now().time_since_epoch()).count(); }
+static bool knownToken(const std::string& s) { return s.size() == 8 && s.find_first_not_of("0123456789abcdef") == std::string::npos; }
+
+void Room::announce(std::function<Json(const std::string&)> news) { tell_ = std::move(news); ++tellVersion_; }
 void Room::leave() {
     if (on()) changed_ = true;
     guests_.clear(); listener_.reset(); invite_.reset(); channel_.reset(); others_.clear();
     ready_ = false; mode_ = "off"; error_.clear();
+    tell_ = nullptr; news_.reset(); beats_.clear(); ahead_ = 0;
 }
 void Room::host(const std::string& mode, uint16_t port, const std::string& key) {
     leave(); changed_ = true;
@@ -55,6 +62,8 @@ void Room::join(const std::string& invite) {
     Invite i = parseInvite(invite);
     leave(); changed_ = true;
     invite_ = std::move(i); mode_ = "join"; retry_ = {};
+    token_.clear();
+    for (const char c : randomString(8)) token_ += "0123456789abcdef"[uint8_t(c) & 15];
 }
 
 void Room::take(const std::string& id, const Json& m) {
@@ -85,14 +94,20 @@ void Room::poll() {
             bool gone = g.channel->poll(in) == Channel::State::Closed;
             for (const std::string& m : in) {
                 if (!g.welcome) {
-                    if (m == "J1") { g.welcome = changed_ = true; g.channel->send("W"); }
+                    if (m.starts_with("J2 ") && knownToken(m.substr(3))) {
+                        const std::string id = "g" + m.substr(3);
+                        for (size_t k = 0; k < guests_.size(); ++k) if (k != i && guests_[k].id == id) guests_[k].channel->send("X");     // the same program again: its old connection hangs
+                        g.id = id; g.welcome = changed_ = true; g.channel->send("W");
+                    }
                     else g.channel->send(std::string("W") + "У участников разные версии PitWall. Обновите программу на всех компьютерах");
-                } else if (m.starts_with("S") && m.size() < kMessageLimit) {
+                } else if (m.starts_with("P") && m.size() < 40) { char b[40]; std::snprintf(b, sizeof b, " %.6f", seconds()); g.channel->send(m + b); }
+                else if (m.starts_with("S") && m.size() < kMessageLimit) {
                     try { take(g.id, Json::parse(m.begin() + 1, m.end())); } catch (const std::exception&) { gone = true; }      // not one of ours
                 } else gone = true;
                 if (gone) break;
             }
-            if (gone) { changed_ = true; others_.erase(g.id); guests_.erase(guests_.begin() + std::ptrdiff_t(i--)); }
+            if (!gone && g.welcome && g.told != tellVersion_) { g.told = tellVersion_; g.channel->send("V" + text(tell_ ? tell_(g.id) : Json::object())); }
+            if (gone) { changed_ = true; if (std::none_of(guests_.begin(), guests_.end(), [&](const Guest& o) { return &o != &g && o.id == g.id; })) others_.erase(g.id); guests_.erase(guests_.begin() + std::ptrdiff_t(i--)); }
         }
         return;
     }
@@ -103,13 +118,24 @@ void Room::poll() {
     };
     if (!channel_) {
         if (Clock::now() < retry_) return;
-        try { channel_ = tcpConnect(invite_->ip, invite_->port, invite_->key); channel_->send("J1"); } catch (const std::exception& e) { lost(e.what()); return; }
+        try { channel_ = tcpConnect(invite_->ip, invite_->port, invite_->key); channel_->send("J2 " + token_); } catch (const std::exception& e) { lost(e.what()); return; }
     }
     const auto state = channel_->poll(in);
     const std::string why = channel_->error();
     for (const std::string& m : in) {
-        if (m == "W") { ready_ = changed_ = true; error_.clear(); }
+        if (m == "W") { ready_ = changed_ = true; error_.clear(); beats_.clear(); beat_ = {}; }
         else if (m.starts_with("W")) { lost(m.substr(1, 400)); return; }
+        else if (m.starts_with("P")) {
+            double sent = 0, host = 0;
+            if (m.size() < 80 && std::sscanf(m.c_str(), "P%lf %lf", &sent, &host) == 2) {
+                const double now = seconds(), trip = now - sent;
+                if (trip < 0 || trip > 20) continue;
+                while (!beats_.empty() && now - beats_.front().at > 30) beats_.pop_front();
+                beats_.push_back({now, trip, host - (sent + now) / 2});
+                ahead_ = std::min_element(beats_.begin(), beats_.end(), [](const Beat& a, const Beat& b) { return a.trip < b.trip; })->ahead;      // the quickest answer tells it best
+            }
+        }
+        else if (m.starts_with("V")) try { news_ = Json::parse(m.begin() + 1, m.end()); } catch (const std::exception&) { lost("Данные связи повреждены"); return; }
         else if (m.starts_with("T")) try {
             const Json all = Json::parse(m.begin() + 1, m.end());
             std::set<std::string> here;
@@ -117,7 +143,8 @@ void Room::poll() {
             changed_ |= std::erase_if(others_, [&](const auto& o) { return !here.count(o.first); }) > 0;
         } catch (const std::exception&) { lost("Данные связи повреждены"); return; }
     }
-    if (state == Channel::State::Closed) lost(why);
+    if (state == Channel::State::Closed) { lost(why); return; }
+    if (ready_ && Clock::now() > beat_) { beat_ = Clock::now() + std::chrono::milliseconds(beats_.size() < 5 ? 200 : 2000); char b[40]; std::snprintf(b, sizeof b, "P%.6f", seconds()); channel_->send(b); }
 }
 
 Json Room::state() const {

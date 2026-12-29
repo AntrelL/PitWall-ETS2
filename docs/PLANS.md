@@ -97,7 +97,7 @@ It sends the values about 20 times a second as server-sent events. Left: every f
 
 ## Several drivers
 
-Done for 0.12.0: teams, a race that others join, the table of places, the limit between teams ([REMOTE.md](REMOTE.md#race-of-several-drivers)). Left from the text below: common lights, matched clocks, merging of team settings, radio channels with a team key, one engineer with two drivers in full.
+Done for 0.12.0: teams, a race that others join, the table of places, the limit between teams ([REMOTE.md](REMOTE.md#race-of-several-drivers)). Common lights and matched clocks are done too. Left from the text below: merging of team settings, radio channels with a team key, one engineer with two drivers in full.
 
 - The grid already has places. Names, colours and the compass go through `driversNow()` in `map.js`, which returns a list. Needed: `Link` with several drivers, a race engine for each of them, common lights, positions and gaps.
 - The clocks of the computers must be matched for the common start: the lights go out at an agreed moment, not when a message arrives.
@@ -227,6 +227,8 @@ Left: the roads of the game files, directions and ferries, "fastest", crossings 
 - Coordinates: a point can also be entered as `x; z`, and copied from any place on the map.
 
 ## Race events
+
+Done for 0.12.0: common start, places on the grid, positions and gaps, penalties for a false start, results. Left: replay with all cars, saved setups of a race, starting order by results.
 
 Asked for by the owner on 2026-12-29. Needs several drivers on the link and the team accounting.
 

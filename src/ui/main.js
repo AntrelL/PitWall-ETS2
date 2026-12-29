@@ -88,6 +88,7 @@ on('live', l => {
   if (S.view) S.view.live(l);
 });
 on('room', r => { S.room = r; if (S.view && S.view.room) S.view.room(); });
+on('races', d => { S.races = d.races; if (S.view && S.view.races) S.view.races(); if (d.added) { const r = S.races.find(r => r.id === d.added), own = r && r.rows[r.own]; toast(own && own.finished ? `Гонка закончена, ваше место ${own.place}` : 'Гонка закончена', { action: 'Итог', onaction: () => { TeamState.tab = 'results'; go('team'); } }); } });
 on('guide', d => { S.guide = d.path; if (S.view && S.view.map) S.view.map.dirty = true; });
 on('race', e => {
   if (e.type === 'phase') return;
