@@ -46,7 +46,7 @@ async function selftest(part) {
     }
     if (kind === 'screens') {
       click('Ждать старт'); await until(() => S.live.race.staging && S.live.race.staging.distance < 9, 30000); await shot('startbox'); await until(() => S.live.race.phase === 'running', 45000); await sleep(1500); await shot('launch'); await sleep(10500);
-      for (const k of ['race', 'board', 'garage', 'map', 'pit', 'tracks', 'runs', 'settings']) await page(k);
+      for (const k of ['race', 'board', 'garage', 'team', 'map', 'pit', 'tracks', 'runs', 'settings']) await page(k);
     }
     if (kind === 'radio') {
       // The engineer of a second pair. Transmissions really travel to the driver's program and back.
@@ -85,7 +85,7 @@ async function selftest(part) {
       check('zones set by car.exe arrive', await until(() => S.live.state.revZones.join() === '3100,5200,7100', 6000), S.live.state.revZones);
       // The driver's mode of the program.
       go('settings'); await sleep(200); click('Гонщик'); check('driver screen', await until(() => S.viewName === 'driver' && document.querySelectorAll('nav button').length === 5, 1500)); await sleep(300); check('driver overflow', !overflow().length, overflow()); await shot('driver');
-      go('settings'); await sleep(200); click('Инженер'); check('engineer again', await until(() => document.querySelectorAll('nav button').length === 9, 1500), document.querySelectorAll('nav button').length); go('radio'); await sleep(200);
+      go('settings'); await sleep(200); click('Инженер'); check('engineer again', await until(() => document.querySelectorAll('nav button').length === 10, 1500), document.querySelectorAll('nav button').length); go('radio'); await sleep(200);
       click('Выключить'); check('turns off', await until(() => Radio.state === 'off' && !Radio.stream, 1000));
     }
     if (kind === 'grid') {
@@ -132,7 +132,17 @@ async function selftest(part) {
       click('Установить в игру'); check('installed', await until(() => d().status === 'installed', 3000), [d().status, d().error]);
       check('confirmed by the game', await until(() => S.live.state.setup.state === 'setup', 1000), S.live.state.setup); await shot('garage-installed');
       check('garage overflow', !overflow().length, overflow());
-      await v.store({ ...v.stored(), active: '' }); v.render(); await sleep(200); click('Установить в игру'); check('mod removed', await until(() => d().status === 'none', 3000), d().status);
+      // History, a preset and a new setup made from it.
+      const hist = d().setups[id].setups[0].history; check('changes are kept', hist.length >= 3 && hist.some(e => e.key === 'differential_ratio' && e.now === 4.4 && e.by === 'engineer'), hist);
+      click('Сохранить настройку как пресет'); await sleep(100); $('#dialog input').value = 'Мокрая'; click('Сохранить'); check('preset saved', await until(() => d().presets.length === 1, 2000), d().presets); await sleep(200);
+      click('Взять'); check('setup from a preset', await until(() => d().setups[id].setups.length === 2, 2000) && d().missing.length === 0 && v.stored().active === d().setups[id].setups[1].id && d().setups[id].setups[1].values[file].differential_ratio === 4.4, d().setups[id]);
+      $('.garage .setup').scrollTop = 1e6; await shot('garage-presets'); check('presets overflow', !overflow().length, overflow());
+      // Accounts of the team.
+      go('team'); await sleep(300); const line = async (kind, sum) => { $('.teamform select').value = kind; $('.teamform input.num').value = sum; $('.teamform button').click(); await sleep(250); };
+      await line('fuel', '1 200'); await line('prize', '5000'); await line('repair', '+300'); await line('fine', 'x');
+      check('journal of the team', S.team.entries.length === 3 && S.team.totals.all.balance === 4100 && S.team.totals.all.expense === 1200, S.team); check('team overflow', !overflow().length, overflow()); await shot('team');
+      $('.team tbody button').click(); check('entry deleted', await until(() => S.team.entries.length === 2, 1000)); go('garage'); await until(() => $('.garage .setuphead'), 2000); const w = S.view.api;
+      await w.store({ ...w.stored(), active: '' }); w.render(); await sleep(200); click('Установить в игру'); check('mod removed', await until(() => d().status === 'none', 3000), d().status);
     }
     if (kind === 'mods') {
       // Not a part of the usual run: put real mods into <data>/demo/mod first. Every car gets a setup and goes into the mod.
@@ -173,7 +183,7 @@ async function selftest(part) {
       const race = () => until(() => S.live && S.live.race.phase === 'running', 45000);
       await rpc('lang.set', { lang: 'en' }); check('switched', await until(() => Lang.en && $('nav button').textContent === 'Race', 2000)); Lang.missing.clear();
       const runs = S.runs.filter(r => r.finished); await rpc('race.arm');
-      for (const k of ['race', 'board', 'garage', 'map', 'pit', 'tracks', 'runs', 'settings']) { go(k); await sleep(700); check(k + ' overflow', !overflow().length, overflow()); await shot(k); }
+      for (const k of ['race', 'board', 'garage', 'team', 'map', 'pit', 'tracks', 'runs', 'settings']) { go(k); await sleep(700); check(k + ' overflow', !overflow().length, overflow()); await shot(k); }
       await S.view.api?.ready; openReplay(runs[0].id, runs[1].id); await S.view.api.ready; S.view.api.seek(30); await shot('replay');
       go('race'); check('running', await race()); await sleep(1500); await rpc('dev.hud', { name: 'hud-running', message: 'Box' }); await sleep(300); await shot('running');
       const left = () => [...document.querySelectorAll('body *')].flatMap(e => [...e.childNodes].filter(n => n.nodeType === 3 && /[А-Яа-я]/.test(n.data) && e.tagName !== 'SCRIPT').map(n => n.data)).filter(t => t !== 'Русский');

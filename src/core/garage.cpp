@@ -152,7 +152,7 @@ static std::string plain(std::string s) {
 
 void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
     cars_.clear(); texts_.clear(); unreadable_.clear(); physics_.reset();
-    struct Package { std::string name; std::unique_ptr<Archive> files; fs::file_time_type time; std::vector<std::string> vehicles, complete; };
+    struct Package { std::string name; std::unique_ptr<Archive> files; fs::file_time_type time; std::vector<std::string> vehicles, complete; bool packed = false; };
     std::vector<Package> packages;
     std::error_code ec;
     for (const fs::path& folder : folders)
@@ -165,21 +165,28 @@ void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
             if (dir ? !fs::is_directory(p / "def", e) : ext != ".scs" && ext != ".zip") continue;
             const std::string name = pathUtf8(p.filename());
             if (name == kPackage) continue;
-            Package k{name, Archive::open(p), fs::last_write_time(p, e), {}, {}};
-            if (!k.files) { unreadable_.push_back(name); continue; }
-            for (const auto& v : k.files->list("def/vehicle/truck")) {
-                if (!v.folder) continue;
-                k.vehicles.push_back(v.name);
-                for (const auto& f : k.files->list("def/vehicle/truck/" + v.name)) if (!f.folder && f.name == "data.sii") k.complete.push_back(v.name);
-            }
-            packages.push_back(std::move(k));
+            const auto take = [&](const std::string& name, std::unique_ptr<Archive> files, bool packed) {
+                Package k{name, std::move(files), fs::last_write_time(p, e), {}, {}, packed};
+                if (!k.files) { unreadable_.push_back(name); return; }
+                for (const auto& v : k.files->list("def/vehicle/truck")) {
+                    if (!v.folder) continue;
+                    k.vehicles.push_back(v.name);
+                    for (const auto& f : k.files->list("def/vehicle/truck/" + v.name)) if (!f.folder && f.name == "data.sii") k.complete.push_back(v.name);
+                }
+                packages.push_back(std::move(k));
+            };
+            auto files = Archive::open(p);
+            auto inside = files ? files->packages() : decltype(files->packages()){};
+            for (auto& [path, a] : inside) if (path != kPackage) take(name + " / " + path, std::move(a), true);
+            if (inside.empty() || files->list("def").size()) take(name, std::move(files), false);
         }
 
     // The order of mods is chosen in the game and is unknown here. An add-on without a car of its own exists only to
     // replace files of the car, so it goes first; among equals the newer package does.
+    std::stable_partition(packages.begin(), packages.end(), [](const Package& p) { return !p.packed; });     // an unpacked copy goes first
     std::vector<const Package*> order;
     for (const Package& p : packages) order.push_back(&p);
-    std::stable_sort(order.begin(), order.end(), [](const Package* a, const Package* b) { return a->complete.empty() != b->complete.empty() ? a->complete.empty() : a->time > b->time; });
+    std::stable_sort(order.begin(), order.end(), [](const Package* a, const Package* b) { return a->packed != b->packed ? b->packed : a->complete.empty() != b->complete.empty() ? a->complete.empty() : a->time > b->time; });
     const auto load = [&](const std::string& path, std::string* source) -> std::optional<std::string> {
         std::optional<std::string> encoded;
         for (const Package* p : order) {
@@ -211,7 +218,7 @@ void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
             if (cars_.count(id)) continue;
             Car c;
             c.id = id;
-            c.package = owner.name;
+            c.package = owner.name; c.packed = owner.packed;
             const std::string root = "def/vehicle/truck/" + id + "/";
             const auto collect = [&](const char* kind) {
                 std::vector<std::string> files;

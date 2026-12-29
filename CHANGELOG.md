@@ -4,6 +4,9 @@
 
 - Tracks: "By points" finds the route along driven roads through the places you click. Points can be dragged, added in the middle and removed.
 - Map: the driver is guided along known roads, on the HUD and on the maps, and a new way is found when they leave it.
+- Garage: presets carry a setup to other cars, whole or in parts. Every change of a setup is kept with its author and can be taken back.
+- Garage: cars inside a downloaded zip are found too.
+- Team: a journal of money with totals by driver, car and kind, export to CSV.
 - Map: coordinates can be typed into the search and copied from any place.
 
 ## 0.9.4 — 2026-12-29

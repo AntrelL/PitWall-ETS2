@@ -22,6 +22,7 @@ struct Part { std::string file, name, source; bool readable = false; Json values
 
 struct Car {
     std::string id, name, package, icon;                  // icon: jpg bytes
+    bool packed = false;                                  // the package is inside a zip: the game sees it only after unpacking
     std::vector<Part> engines, transmissions, chassis;
 };
 

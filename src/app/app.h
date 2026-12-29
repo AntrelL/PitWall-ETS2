@@ -54,6 +54,9 @@ private:
     Json runList() const;
     Json trackList() const;
     Json markers() const;
+    Json team() const;                                                  // entries and totals
+    std::string author() const;                                         // of the request being answered: engineer or driver
+    bool remoteCall_ = false;
     Json updateState() const;
     std::vector<fs::path> modFolders() const;                           // the first one belongs to the game
     void scanGarage();

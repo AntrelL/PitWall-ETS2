@@ -11,25 +11,39 @@ namespace pitwall {
 namespace {
 constexpr size_t kMaxFile = 32u << 20;            // definitions are tiny, nothing larger is ever needed
 constexpr size_t kMaxTable = 512u << 20;
+constexpr size_t kMaxInner = 256u << 20;          // a compressed package inside another one is unpacked in memory
 
 template <class T> T get(const char* p) { T v; std::memcpy(&v, p, sizeof v); return v; }
 
+// A file, a part of a file or a piece of memory.
 class File {
 public:
-    explicit File(const fs::path& p) : f_(p, std::ios::binary) { f_.seekg(0, std::ios::end); size_ = f_ ? uint64_t(f_.tellg()) : 0; }
+    explicit File(const fs::path& p) : path_(p), f_(p, std::ios::binary) { f_.seekg(0, std::ios::end); size_ = f_ ? uint64_t(f_.tellg()) : 0; }
+    explicit File(std::string data) : memory_(std::move(data)) { size_ = memory_->size(); }
+    std::unique_ptr<File> part(uint64_t offset, uint64_t count) const {
+        if (offset > size_ || count > size_ - offset) return nullptr;
+        if (memory_) return std::make_unique<File>(memory_->substr(size_t(offset), size_t(count)));
+        auto p = std::make_unique<File>(path_);
+        if (base_ + offset + count > p->size_) return nullptr;
+        p->base_ = base_ + offset; p->size_ = count;
+        return p;
+    }
     uint64_t size() const { return size_; }
     std::optional<std::string> at(uint64_t offset, uint64_t count) {
         if (offset > size_ || count > size_ - offset || count > kMaxTable) return std::nullopt;
+        if (memory_) return memory_->substr(size_t(offset), size_t(count));
         std::string s(size_t(count), '\0');
         f_.clear();
-        f_.seekg(std::streamoff(offset));
+        f_.seekg(std::streamoff(base_ + offset));
         f_.read(s.data(), std::streamsize(count));
         if (uint64_t(f_.gcount()) != count) return std::nullopt;
         return s;
     }
 private:
+    fs::path path_;
     std::ifstream f_;
-    uint64_t size_ = 0;
+    std::optional<std::string> memory_;
+    uint64_t base_ = 0, size_ = 0;
 };
 
 // ---- HashFS: files are found by the hash of the path, folders are files with a list of names ----
@@ -147,6 +161,8 @@ private:
 
 // ---- zip ----
 
+std::unique_ptr<Archive> openFile(std::unique_ptr<File> f);
+
 class Zip final : public Archive {
 public:
     static std::unique_ptr<Archive> make(std::unique_ptr<File> f) {
@@ -184,6 +200,22 @@ public:
         auto data = file_->at(uint64_t(e.offset) + 30 + get<uint16_t>(&(*head)[26]) + get<uint16_t>(&(*head)[28]), e.packed);
         if (!data || e.method == 0) return data;
         return e.method == 8 ? inflateRaw(data->data(), data->size(), e.size) : std::nullopt;
+    }
+    std::vector<std::pair<std::string, std::unique_ptr<Archive>>> packages() override {
+        std::vector<std::pair<std::string, std::unique_ptr<Archive>>> out;
+        for (const auto& [path, e] : std::map<std::string, Item>(files_.begin(), files_.end())) {
+            std::string end = path.size() > 4 ? path.substr(path.size() - 4) : "";
+            for (char& c : end) if (c >= 'A' && c <= 'Z') c = char(c + 32);
+            if (end != ".scs" || (e.flags & 1)) continue;
+            std::unique_ptr<Archive> a;
+            if (const auto head = file_->at(e.offset, 30); head && head->compare(0, 4, "PK\x03\x04") == 0) {
+                const uint64_t from = uint64_t(e.offset) + 30 + get<uint16_t>(&(*head)[26]) + get<uint16_t>(&(*head)[28]);
+                if (e.method == 0) { if (auto part = file_->part(from, e.packed)) a = openFile(std::move(part)); }
+                else if (e.method == 8 && e.size <= kMaxInner) if (const auto packed = file_->at(from, e.packed)) if (auto data = inflateRaw(packed->data(), packed->size(), e.size)) a = openFile(std::make_unique<File>(std::move(*data)));
+            }
+            out.push_back({path, std::move(a)});
+        }
+        return out;
     }
     std::vector<Entry> list(const std::string& folder) override {
         std::vector<Entry> out;
@@ -228,6 +260,16 @@ private:
     fs::path root_;
 };
 
+std::unique_ptr<Archive> openFile(std::unique_ptr<File> f) {
+    const auto magic = f->at(0, 4);
+    if (!magic) return nullptr;
+    if (magic->compare(0, 2, "PK") == 0) return Zip::make(std::move(f));
+    const auto head = f->at(0, 44);
+    if (!head || head->compare(0, 4, "SCS#") != 0 || head->compare(8, 4, "CITY") != 0) return nullptr;
+    const uint16_t version = get<uint16_t>(&(*head)[4]);
+    return version == 1 ? HashV1::make(std::move(f), *head) : version == 2 ? HashV2::make(std::move(f), *head) : nullptr;
+}
+
 uint32_t crc32(const std::string& s) {
     static const auto table = [] {
         std::array<uint32_t, 256> t{};
@@ -243,14 +285,7 @@ uint32_t crc32(const std::string& s) {
 std::unique_ptr<Archive> Archive::open(const fs::path& p) {
     std::error_code ec;
     if (fs::is_directory(p, ec)) return std::make_unique<Folder>(p);
-    auto f = std::make_unique<File>(p);
-    const auto magic = f->at(0, 4);
-    if (!magic) return nullptr;
-    if (magic->compare(0, 2, "PK") == 0) return Zip::make(std::move(f));
-    const auto head = f->at(0, 44);
-    if (!head || head->compare(0, 4, "SCS#") != 0 || head->compare(8, 4, "CITY") != 0) return nullptr;
-    const uint16_t version = get<uint16_t>(&(*head)[4]);
-    return version == 1 ? HashV1::make(std::move(f), *head) : version == 2 ? HashV2::make(std::move(f), *head) : nullptr;
+    return openFile(std::make_unique<File>(p));
 }
 
 // ---- inflate, RFC 1951 ----

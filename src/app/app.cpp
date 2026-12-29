@@ -1,6 +1,7 @@
 #include "app.h"
 #include "input.h"
 #include "setups.h"
+#include "team.h"
 #include "game.h"
 #include "lang.h"
 #include "saves.h"
@@ -134,7 +135,7 @@ Json App::garageState() const {
     for (const auto& [id, c] : garage_->cars()) {
         Json engines = parts(c.engines);                                     // each with its calculated zones
         for (size_t i = 0; i < engines.size(); ++i) engines[i]["zones"] = autoZones(c, c.engines[i], setups_, id == fitted_.id ? fitted_.rpmLimit : 0);
-        cars.push_back({{"id", id}, {"name", clean(c.name)}, {"package", c.package}, {"icon", c.icon.empty() ? "" : "data:image/jpeg;base64," + base64(c.icon)},
+        cars.push_back({{"id", id}, {"name", clean(c.name)}, {"package", c.package}, {"packed", c.packed}, {"icon", c.icon.empty() ? "" : "data:image/jpeg;base64," + base64(c.icon)},
                         {"engine", engines}, {"transmission", parts(c.transmissions)}, {"chassis", parts(c.chassis)}});
     }
     bool first = true;
@@ -148,7 +149,7 @@ Json App::garageState() const {
         status = mod.empty() && !now ? "none" : now && *now == mod ? "installed" : "changed";
     } catch (const std::exception& e) { status = "changed"; error = e.what(); }
     Json out{{"cars", cars}, {"fields", fields}, {"folders", folders}, {"unreadable", garage_->unreadable()}, {"setups", setups_.value("cars", Json::object())},
-             {"physicsCar", setups_.value("physicsCar", "")}, {"status", status}, {"error", error}, {"physics", nullptr}};
+             {"physicsCar", setups_.value("physicsCar", "")}, {"presets", setups_.value("presets", Json::array())}, {"status", status}, {"error", error}, {"physics", nullptr}};
     if (const auto& p = garage_->physics()) out["physics"] = {{"source", p->source}, {"values", p->values}};
     return out;
 }
@@ -199,7 +200,7 @@ static bool starts(const std::string& s, std::initializer_list<const char*> list
 // What the driver's computer does for the engineer. Files, saves, settings and the installation stay in the driver's hands.
 static bool allowedRemotely(const std::string& m) {
     return m == "state" || m == "library" || m == "game.state" || m == "game.command" || m == "roads.clear" || m == "roads.route" ||
-           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio."});
+           m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team."});
 }
 // Requests about this computer itself are never sent to the driver.
 static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo."}); }
@@ -530,7 +531,7 @@ Json App::state() const {
     Json out{{"demo", demo_}, {"hud", hud_.enabled()}, {"hudAvailable", Hud::kAvailable},
             {"game", gameState()}, {"tracks", trackList()}, {"runs", runList()}, {"roads", std::move(roads)},
             {"selectedTrack", engine_.track() ? engine_.track()->id : ""}, {"pinnedReference", pinnedReference_},
-            {"markers", markers()}, {"guide", pairs(guide_)}};
+            {"markers", markers()}, {"team", team()}, {"guide", pairs(guide_)}};
     out.update(ownState());
     return out;
 }
@@ -566,6 +567,7 @@ void App::onMessage(int window, const std::string& text) {
             post(window, dump({{"id", id}, {"result", true}}));
             return;
         }
+        remoteCall_ = window >= Link::kStep;
         const Json result = method.starts_with("window.") ? host_.window(window, method, p) : call(method, p);
         post(window, dump({{"id", id}, {"result", result}}));
         sync(window, method);
@@ -588,6 +590,7 @@ void App::sync(int from, const std::string& method) {
         d["pinnedReference"] = pinnedReference_;
         if (group("runs.")) d["runs"] = runList();
     } else if (method == "markers.save") d["markers"] = markers();
+    else if (method == "team.save") d["team"] = team();
     else if (method == "ui.set") d["ui"] = config_.value("ui", Json::object());
     else if (group("garage.") && method != "garage.state") d["garage"] = garageState();
     else if (method == "pit.hud") d["hud"] = hud_.enabled();
@@ -600,6 +603,14 @@ Json App::markers() const {
     const Json j = Json::parse(readFile(store_->root() / "markers.json").value_or("[]"), nullptr, false);
     return j.is_array() ? j : Json::array();
 }
+
+Json App::team() const {
+    Json t = Json::object();
+    try { t = checkedTeam(Json::parse(readFile(store_->root() / "team.json").value_or("{\"entries\":[]}"))); } catch (const std::exception&) { t = {{"entries", Json::array()}}; }
+    t["totals"] = teamTotals(t);
+    return t;
+}
+std::string App::author() const { return !remoteCall_ && config_.value("ui", Json::object()).value("role", "") == "driver" ? "driver" : "engineer"; }
 
 // Editing the selected track must reach race control; cosmetic edits keep it armed.
 void App::applyTrack(const Track& t) {
@@ -717,11 +728,49 @@ Json App::call(const std::string& method, const Json& p) {
     }
     if (method == "garage.save") {                             // all setups of one car
         Json next = setups_;
-        next["cars"][p.at("car").get<std::string>()] = checkedEntry(p);
+        Json entry = checkedEntry(p);
+        const std::string car = p.at("car");
+        keepHistory(next.value("cars", Json::object()).value(car, Json::object()), entry, author(), nowIso());
+        next["cars"][car] = std::move(entry);
         if (!writeFileAtomic(store_->root() / "garage.json", dump(next))) throw std::runtime_error("Не удалось сохранить настройки машины");
         setups_ = std::move(next);
         vehicleChanged();
         return garageState();
+    }
+    if (method.starts_with("garage.preset.")) {                // setups that belong to no car
+        Json next = setups_, missing = Json::array();
+        if (!next["presets"].is_array()) next["presets"] = Json::array();
+        Json& list = next["presets"];
+        const auto find = [&](const Json& in, const std::string& id) -> const Json& { for (const Json& s : in) if (s["id"] == id) return s; throw std::runtime_error("Настройка не найдена"); };
+        if (method == "garage.preset.save") {
+            const std::string car = p.at("car");
+            const Json& s = find(next.at("cars").at(car).at("setups"), p.at("setup"));
+            if (!garage_) scanGarage();
+            const auto it = garage_->cars().find(car);
+            const Json preset{{"id", newId()}, {"name", p.at("name").get<std::string>()}, {"from", it == garage_->cars().end() ? car : clean(it->second.name)}, {"by", author()}, {"at", nowIso()}, {"values", presetValues(s["values"])}};
+            list.push_back(preset);
+        } else if (method == "garage.preset.delete") {
+            Json left = Json::array();
+            for (const Json& s : list) if (s["id"] != p.at("id")) left.push_back(s);
+            list = left;
+        } else if (method == "garage.preset.apply") {               // becomes a new setup of the car, in use at once
+            if (!garage_) scanGarage();
+            const std::string car = p.at("car");
+            const auto it = garage_->cars().find(car);
+            if (it == garage_->cars().end()) throw std::runtime_error("Мода этой машины нет в папках");
+            const Json preset = find(list, p.at("id")), values = presetFor(preset["values"], *garage_, it->second, p.at("parts"), missing);
+            if (values.empty() && !missing.empty()) throw std::runtime_error("Этой машине из пресета ничего не подходит");
+            Json& e = next["cars"][car];
+            if (!e.is_object()) e = {{"active", ""}, {"setups", Json::array()}};
+            const std::string id = newId();
+            e["setups"].push_back({{"id", id}, {"name", preset["name"]}, {"values", values}, {"history", Json::array()}});
+            e["active"] = id;
+        } else throw std::runtime_error("Неизвестный метод " + method);
+        if (!writeFileAtomic(store_->root() / "garage.json", dump(next))) throw std::runtime_error("Не удалось сохранить настройки машины");
+        setups_ = std::move(next);
+        vehicleChanged();
+        Json out = garageState(); out["missing"] = missing;
+        return out;
     }
     if (method == "garage.install") {
         if (!garage_) scanGarage();
@@ -817,6 +866,11 @@ Json App::call(const std::string& method, const Json& p) {
             out.push_back({{"id", m.at("id").get<std::string>()}, {"name", m.at("name").get<std::string>()}, {"kind", m.value("kind", "")}, {"x", m.at("x").get<double>()}, {"z", m.at("z").get<double>()}});
         if (!writeFileAtomic(store_->root() / "markers.json", dump(out))) throw std::runtime_error("Не удалось сохранить метки");
         return true;
+    }
+    if (method == "team.save") {
+        const Json t = checkedTeam(p);
+        if (!writeFileAtomic(store_->root() / "team.json", dump(t))) throw std::runtime_error("Не удалось сохранить журнал команды");
+        return team();
     }
     if (method == "ui.set") { if (!config_["ui"].is_object()) config_["ui"] = Json::object(); config_["ui"].update(p); saveConfig(); readTalkButton(); return true; }
     if (method == "ui.learn") { if ((learning_ = p.at("on").get<bool>())) input::startLearning(); return true; }

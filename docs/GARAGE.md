@@ -6,7 +6,8 @@ The program reads the mod folder of the game and the folders added in "Garage". 
 `def/vehicle/truck/<id>/data.sii` and at least one chassis. Helper mods have no such file, so they are not listed.
 If a helper mod replaces parts of a car, the values are taken from it.
 
-HashFS archives of versions 1 and 2, zip files and unpacked folders are read. An archive with another `.scs` inside must be unpacked.
+HashFS archives of versions 1 and 2, zip files and unpacked folders are read, also a `.scs` inside a zip, as mods are often downloaded. The game does not read
+those, so the garage says that the archive has to be unpacked; an unpacked copy of the same car is preferred.
 
 ## Encoded files
 
@@ -23,6 +24,15 @@ Often there is an open copy next to it: the parts of the Porsche 992 are open in
 
 The plugin reports the rev limit, gear ratios and final drive of the car the driver is in. From them the program tells what is
 really fitted: the setup, factory values or another mod. Torque, weight and physics are not visible in telemetry.
+
+## Presets and history
+
+A preset is a setup without a car (`presets` in `garage.json`). "Use" makes a new setup of the chosen car from it, whole or only some parts (engine, gearbox,
+chassis, physics). What the car cannot take is named: axles must be as many as the car has, and an encoded part takes nothing. The numbers are copied as they are,
+so the torque of a truck is also a truck's torque in a small car.
+
+Every change of a setup keeps who made it, when and the previous value (`history`, the last 60). Several steps of one value within a minute are one change.
+Rules: `presetFor()` and `keepHistory()` in `src/core/setups.cpp`.
 
 ## Rev zones
 
@@ -49,6 +59,8 @@ car.exe set porsche992 engine.torque=factory      back to the value of the mod
 car.exe zones porsche992 auto                     or: zones porsche992 5200 7800 8700
 car.exe export porsche992 > porsche992.json       keep it, edit it
 car.exe apply porsche992.json
+car.exe preset porsche992 Wet                     saves the setup in use as a preset; car.exe presets lists them
+car.exe take bte39 Wet engine physics             a new setup of another car from it, only these parts
 car.exe install porsche992                        writes the mod, the game must be closed
 ```
 

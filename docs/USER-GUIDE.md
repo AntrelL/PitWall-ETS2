@@ -71,8 +71,15 @@ with Shift ten times faster. Points of the torque curve can be dragged.
 "Rev zones" are the colours of the rev counter for this car: working range, time to shift, danger. They are calculated from the engine and
 the gears, can be changed without a setup and do not go into the game.
 
+"Presets" keep a setup under a name for other cars: tick the parts and press "Use". "History of changes" shows who changed what, with a button to take it back.
+
 "Install in the game" writes the mod "PitWall Setup". Close the game first, put this mod above the cars in the mod manager and
 start the game. The bottom line tells whether the game has confirmed the setup. Details: [GARAGE.md](GARAGE.md).
+
+## Team
+
+A journal of money: driver, car, kind, amount, comment, with totals for the team, every driver, car and kind. A prize is added, everything else is subtracted;
+a sign typed before the amount decides otherwise. The program does not read spending from the game yet. "To CSV" saves the filtered table.
 
 ## Tracks
 

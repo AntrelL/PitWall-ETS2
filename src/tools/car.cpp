@@ -23,6 +23,9 @@ const char* kHelp = R"(car.exe <command>            answers with JSON, errors go
   zones <car> auto | GREEN YELLOW RED  rev counter: calculated or by hand
   export <car>                         everything about the car as text, to keep in a file
   apply <file.json>                    brings an exported file back
+  presets                              setups that belong to no car
+  preset <car> <name>                  saves the setup in use as a preset
+  take <car> <preset name> [part ...]  makes a new setup of the car from a preset, only the given parts
   install [car]                        writes the mod for the game; the physics comes from this car
 Options: --data FOLDER, --mods FOLDER (instead of the game's), --demo
 )";
@@ -35,7 +38,7 @@ void save() { if (!writeFileAtomic(g_root / "garage.json", g_all.dump(2))) throw
 void print(const Json& j) { std::cout << j.dump(2, ' ', false, Json::error_handler_t::replace) << "\n"; }
 std::string fileName(const Part& p) { return p.file.substr(p.file.rfind('/') + 1); }
 Json entry(const std::string& car) { return g_all.value("cars", Json::object()).value(car, Json{{"active", ""}, {"setups", Json::array()}}); }
-void put(const std::string& car, const Json& e) { g_all["cars"][car] = checkedEntry(e); save(); }
+void put(const std::string& car, const Json& e) { Json n = checkedEntry(e); keepHistory(entry(car), n, "car.exe", nowIso()); g_all["cars"][car] = n; save(); }
 const Car& find(const Garage& g, const std::string& id) {
     if (const auto it = g.cars().find(id); it != g.cars().end()) return it->second;
     std::string known; for (const auto& [k, c] : g.cars()) known += " " + k;
@@ -157,6 +160,21 @@ int run(std::vector<std::string> a) {
     }
     if (cmd == "show") { need(1); print(show(g, find(g, words[1]))); return 0; }
     if (cmd == "set") { need(2); set(g, words[1], {words.begin() + 2, words.end()}, setup, file); return 0; }
+    if (cmd == "presets") { print(g_all.value("presets", Json::array())); return 0; }
+    if (cmd == "preset") {
+        need(2); const Car& c = find(g, words[1]); const Json v = activeValues(g_all, c.id);
+        if (v.empty()) throw std::runtime_error("The car has no setup in use, or it changes nothing");
+        const Json p{{"id", newId()}, {"name", words[2]}, {"from", c.name}, {"by", "car.exe"}, {"at", nowIso()}, {"values", presetValues(v)}};
+        g_all["presets"].push_back(p); save(); print(p); return 0;
+    }
+    if (cmd == "take") {
+        need(2); const Car& c = find(g, words[1]); Json missing, e = entry(c.id); const Json* preset = nullptr;
+        const Json all = g_all.value("presets", Json::array()); for (const Json& p : all) if (p["name"] == words[2]) preset = &p;
+        if (!preset) throw std::runtime_error("No preset \"" + words[2] + "\"");
+        const std::vector<std::string> parts = words.size() > 3 ? std::vector<std::string>(words.begin() + 3, words.end()) : std::vector<std::string>{"engine", "transmission", "chassis", "physics"};
+        const std::string id = newId(); e["setups"].push_back({{"id", id}, {"name", words[2]}, {"values", presetFor((*preset)["values"], g, c, parts, missing)}}); e["active"] = id;
+        put(c.id, e); Json out = show(g, c); out["missing"] = missing; print(out); return 0;
+    }
     if (cmd == "install") {
         if (!demo && game::isRunning()) throw std::runtime_error("Close the game first: it reads setups only when it starts");
         if (words.size() > 1) { find(g, words[1]); g_all["physicsCar"] = words[1]; }

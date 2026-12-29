@@ -1,4 +1,5 @@
 #include "setups.h"
+#include <algorithm>
 #include <stdexcept>
 
 namespace pitwall {
@@ -47,6 +48,59 @@ Json autoZones(const Car& c, const Part& engine, const Json& all, double limit) 
     Json v = engine.values;
     v.update(active.value("engine/" + fileName(engine), Json::object()));
     return zonesJson(revZones(v, v.contains("rpm_limit") ? 0 : limit, ratios));
+}
+
+Json presetValues(const Json& setup) {
+    Json out = Json::object();
+    for (const auto& [where, values] : setup.items()) {
+        const std::string part = where.substr(0, where.find('/'));
+        Json& to = out[part];
+        if (to.is_null()) to = Json::object();
+        for (const auto& [key, v] : values.items()) if (!to.contains(key)) to[key] = v;      // of several engines the first one counts
+    }
+    return out;
+}
+
+Json presetFor(const Json& preset, const Garage& g, const Car& c, const std::vector<std::string>& wanted, Json& missing) {
+    Json out = Json::object();
+    missing = Json::array();
+    for (const auto& [part, values] : preset.items()) {
+        if (std::find(wanted.begin(), wanted.end(), part) == wanted.end()) continue;
+        const auto& parts = part == "engine" ? c.engines : part == "transmission" ? c.transmissions : c.chassis;
+        const Part* to = nullptr;
+        if (part == "physics") { if (g.physics()) to = &*g.physics(); }
+        else for (const Part& p : parts) if (p.readable) { to = &p; break; }
+        Json fits = Json::object();
+        for (const auto& [key, v] : values.items()) {
+            // Axles have to be as many as the car has; a pair of revs is written only where the file has one.
+            const bool perAxle = key == "kerb_weight" || key == "powered_axle", pair = key.starts_with("rpm_range");
+            if (!to || (perAxle && to->values.value(key, Json::array()).size() != v.size()) || (pair && !to->values.contains(key))) missing.push_back(part + "." + key);
+            else if (to->values.value(key, Json()) != v) fits[key] = v;
+        }
+        if (!fits.empty()) out[part == "physics" ? part : part + "/" + fileName(*to)] = fits;
+    }
+    Garage::validate(out);
+    return out;
+}
+
+void keepHistory(const Json& before, Json& after, const std::string& by, const std::string& at) {
+    constexpr size_t kKept = 60;
+    for (Json& s : after["setups"]) {
+        Json was, history = Json::array();                            // null: a new setup
+        if (before.contains("setups")) for (const Json& o : before["setups"]) if (o["id"] == s["id"]) { was = o["values"]; history = o.value("history", Json::array()); }
+        s["history"] = history;
+        if (was.is_null()) continue;
+        const auto note = [&](const std::string& file, const std::string& key, const Json& a, const Json& b) {
+            Json& h = s["history"];
+            // Turning one knob is one change, however many steps it takes.
+            if (!h.empty() && h.back()["file"] == file && h.back()["key"] == key && h.back()["by"] == by && h.back().value("at", "").substr(0, 16) == at.substr(0, 16)) { h.back()["now"] = b; if (h.back()["was"] == b) h.erase(h.size() - 1); return; }
+            h.push_back({{"at", at}, {"by", by}, {"file", file}, {"key", key}, {"was", a}, {"now", b}});
+            if (h.size() > kKept) h.erase(0);
+        };
+        const Json& now = s["values"];
+        for (const auto& [file, values] : was.items()) for (const auto& [key, v] : values.items()) if (!now.value(file, Json::object()).contains(key)) note(file, key, v, nullptr);
+        for (const auto& [file, values] : now.items()) for (const auto& [key, v] : values.items()) if (const Json o = was.value(file, Json::object()).value(key, Json()); o != v) note(file, key, o, v);
+    }
 }
 
 std::string setupPackage(const Garage& g, const Json& all) {

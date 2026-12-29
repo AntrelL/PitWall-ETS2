@@ -4,6 +4,8 @@
 #include "demo.h"
 #include "garage.h"
 #include "road_graph.h"
+#include "setups.h"
+#include "team.h"
 #include "saves.h"
 #include "sii.h"
 #include "store.h"
@@ -427,6 +429,44 @@ static void garage(const fs::path& dir) {
     CHECK(g.compare({"gt", 7000, 3.5, {3, 2}}, Json::object())["state"] == "unknown" && g.compare({"zzz", 1, 1, {}}, setup)["state"] == "unknown");
     CHECK(g.compare({"gt", 7000, 3.5, {3, 2}}, Json::object())["transmission"] == "six.sii");
 }
+// A download as it comes from a mod site: a zip with the package and a text in it.
+static void nested(const fs::path& dir) {
+    const auto unit = [](const char* body) { return std::string("SiiNunit\n{\nt : x.y.z\n{\n") + body + "\n}\n}\n"; };
+    const std::string root = "def/vehicle/truck/gt/", car = makeZip({{root + "data.sii", unit("")}, {root + "engine/v8.sii", unit("torque: 600\nrpm_limit: 7000")}, {root + "chassis/a.sii", unit("kerb_weight[0]: 800\nkerb_weight[1]: 700")}});
+    fs::create_directories(dir / "m");
+    const std::string zip = makeZip({{"readme.txt", "x"}, {"mod/Car.SCS", car}, {"broken.scs", "nothing"}});
+    writeFileAtomic(dir / "m" / "download.zip", zip);
+    Garage g; g.scan({dir / "m"}, {});
+    CHECK(g.cars().size() == 1 && g.cars().count("gt")); if (!g.cars().count("gt")) return;
+    CHECK(g.cars().at("gt").packed && g.cars().at("gt").package == "download.zip / mod/Car.SCS" && g.cars().at("gt").engines.at(0).values["torque"] == 600);
+    CHECK(g.unreadable() == std::vector<std::string>{"download.zip / broken.scs"});
+    writeFileAtomic(dir / "m" / "z.scs", car); g.scan({dir / "m"}, {});                  // the unpacked copy wins
+    CHECK(g.cars().size() == 1 && !g.cars().at("gt").packed && g.cars().at("gt").package == "z.scs");
+    for (size_t n = 0; n < zip.size(); n += 5) { std::string bad = zip; bad[n] = char(~bad[n]); writeFileAtomic(dir / "bad.zip", bad); if (const auto a = Archive::open(dir / "bad.zip")) for (auto& [name, p] : a->packages()) if (p) { p->list("def"); p->read(root + "engine/v8.sii"); } }
+
+    // A preset of another car: what fits is taken over, the rest is named.
+    const Json setup{{"engine/big.sii", {{"torque", 900}, {"rpm_range_power", {1000, 2000}}}}, {"chassis/x.sii", {{"kerb_weight", {1, 2, 3}}, {"tank_size", 90}}}, {"physics", {{"brake_balance", 1.2}}}};
+    Json missing; const Json preset = presetValues(setup), all = presetFor(preset, g, g.cars().at("gt"), {"engine", "chassis", "physics", "transmission"}, missing);
+    CHECK((all == Json{{"engine/v8.sii", {{"torque", 900}}}, {"chassis/a.sii", {{"tank_size", 90}}}}));
+    CHECK((missing == Json{"chassis.kerb_weight", "engine.rpm_range_power", "physics.brake_balance"}));
+    CHECK(presetFor(preset, g, g.cars().at("gt"), {"chassis"}, missing).size() == 1 && missing.size() == 1);
+
+    const auto entry = [](Json values) { return Json{{"active", "a"}, {"setups", {{{"id", "a"}, {"name", "A"}, {"values", values}}}}}; };
+    Json one = entry(Json::object()), two = entry({{"engine/v8.sii", {{"torque", 700}}}}), three = entry({{"engine/v8.sii", {{"torque", 720}}}}), four = entry(Json::object());
+    keepHistory(Json(), one, "engineer", "2026-01-01T10:00:00"); CHECK(one["setups"][0]["history"].empty());
+    keepHistory(one, two, "engineer", "2026-01-01T10:00:10"); keepHistory(two, three, "engineer", "2026-01-01T10:00:20");
+    const Json h = three["setups"][0]["history"]; CHECK(h.size() == 1 && h[0]["was"].is_null() && h[0]["now"] == 720 && h[0]["by"] == "engineer");
+    keepHistory(three, four, "driver", "2026-01-01T10:05:00"); CHECK(four["setups"][0]["history"].size() == 2 && four["setups"][0]["history"][1]["was"] == 720 && four["setups"][0]["history"][1]["now"].is_null());
+}
+static void accounts() {
+    const auto e = [](const char* id, const char* driver, const char* car, const char* kind, Json sum) { return Json{{"id", id}, {"at", "2026-01-01T10:00:00"}, {"driver", driver}, {"car", car}, {"kind", kind}, {"sum", sum}}; };
+    const Json t = checkedTeam({{"entries", {e("1", "A", "GT", "purchase", -1000), e("2", "A", "GT", "prize", 400.4), e("3", "B", "", "fuel", -50)}}}), sum = teamTotals(t);
+    CHECK((sum["all"] == Json{{"income", 400}, {"expense", 1050}, {"balance", -650}}));
+    CHECK(sum["drivers"]["A"] == -600 && sum["drivers"]["B"] == -50 && sum["cars"].size() == 1 && sum["kinds"]["fuel"] == -50);
+    const auto refuse = [&](Json list) { try { checkedTeam({{"entries", list}}); } catch (const std::exception&) { return true; } return false; };
+    CHECK(refuse({e("1", "", "", "fuel", 1), e("1", "", "", "fuel", 1)}) && refuse({e("1", "", "", "x", 1)}) && refuse({e("1", "", "", "fuel", "5")}) && refuse({e("1", "", "", "fuel", 1e13)}));
+    CHECK(teamTotals(Json::object())["all"]["balance"] == 0);
+}
 // Hard acceleration at an uneven frame rate, 15 to 60 fps: the time is still right to a fraction of a millisecond.
 static void accuracy() {
     Rig r(sprint(false));
@@ -452,7 +492,7 @@ int main(int argc, char** argv) {
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
-    archives(dir / "c"); definitions(); garage(dir / "d"); accuracy();
+    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); accuracy();
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

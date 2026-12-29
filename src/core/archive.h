@@ -17,6 +17,8 @@ public:
     virtual std::optional<std::string> read(const std::string& path) = 0;
     virtual std::vector<Entry> list(const std::string& folder) = 0;
     static std::unique_ptr<Archive> open(const fs::path& p);            // null: not a package or damaged
+    // Packages inside this one: downloads are often a zip with the .scs in it. The game itself does not read them there.
+    virtual std::vector<std::pair<std::string, std::unique_ptr<Archive>>> packages() { return {}; }
 };
 
 uint64_t cityHash64(const std::string& s);                              // CityHash 1.0, names in HashFS

@@ -1,5 +1,5 @@
 // ---- shell -------------------------------------------------------------------------------------
-const Views = { driver: ['Гонщик', DriverView], race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], radio: ['Рация', RadioView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
+const Views = { driver: ['Гонщик', DriverView], race: ['Гонка', RaceView], map: ['Карта', AtlasView], board: ['Телеметрия', BoardView], garage: ['Гараж', GarageView], team: ['Команда', TeamView], tracks: ['Трассы', TracksView], runs: ['Заезды', RunsView], pit: ['Инженер', PitView], radio: ['Рация', RadioView], settings: ['Настройки', SettingsView], replay: [null, ReplayView] };
 // The driver sees only what is useful at the wheel, the engineer everything else.
 const shownViews = () => Object.keys(Views).filter(k => Views[k][0] && (S.ui && S.ui.role === 'driver' ? ['driver', 'race', 'map', 'radio', 'settings'].includes(k) : k !== 'driver'));
 S.log = [];

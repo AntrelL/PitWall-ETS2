@@ -185,6 +185,9 @@ The engineer watches the driver's screen while the run goes on. Capture and enco
 
 One place that answers "who drives what, with which setup, and what has it cost". Asked for by the user; the details are a proposal.
 
+Done in 0.10.0: presets with parts, history of a setup, the journal of money with totals (`src/core/team.cpp`), the same in `car.exe` except the journal.
+Left: a list of drivers with their cars, several cars of one model, entries made by the game (the SDK reports fines and refuelling), money and experience over the link.
+
 - **Drivers.** Name, colour (the ones of the map), PC they connect from, cars assigned to them. The basis for several drivers on one grid.
 - **Cars.** One model may exist as several cars, each with an owner, its own setup, mileage and damage history. A car can be handed over.
 - **Presets.** A setup saved under a name ("wet", "Nurburgring, short gears") that does not belong to one car. It can be copied to another

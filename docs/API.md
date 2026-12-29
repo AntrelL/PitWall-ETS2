@@ -41,6 +41,10 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `garage.state` / `garage.scan` | — | Cars, limits of fields, folders, setups, state of the mod. `scan` reads the files again |
 | `garage.addFolder` / `garage.removeFolder` | — / `path` | the same |
 | `garage.save` | `car`, `active`, `setups`, `zones` (three numbers or nothing) | the same. All setups of one car |
+| `garage.preset.save` | `car`, `setup` (id), `name` | the same |
+| `garage.preset.apply` | `id`, `car`, `parts` | the same and `missing`: what the car cannot take, as `part.key` |
+| `garage.preset.delete` | `id` | the same |
+| `team.save` | `entries`: `id, at, driver, car, kind, sum, note` | `entries`, `totals`. Below zero is an expense; `kind`: `purchase`, `repair`, `tuning`, `fuel`, `fine`, `prize`, `other` |
 | `garage.install` | `car` | the same. Builds `pitwall_setup.scs` |
 | `markers.save` | `markers`: `id, name, kind, x, z`; kind is empty, `pit`, `fuel`, `service` or `danger` | `true` |
 | `ui.set` | `layers` (names in `MapLayers` of `map.js`), `phrases`, `wheels`, `calm`, `drivers` (`name, color`), `role`, `radio`, `volume` | `true`. Added to the stored fields |

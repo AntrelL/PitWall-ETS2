@@ -7,7 +7,7 @@ const FieldInfo = {
   sway_bar_stiffness_factor: ['Жёсткость стабилизаторов', '×', .1], air_resistance: ['Сопротивление воздуха', '', .1], slip_longitudinal_factor: ['Продольное скольжение шин', '', .01], slip_lateral_factor: ['Боковое скольжение шин', '', .01],
   rain_braking_difficulty: ['Снижение торможения в дождь', '', .05]
 };
-const GarageState = { data: null, car: '', part: {} };          // kept while the user walks between the pages
+const GarageState = { data: null, car: '', part: {}, take: { engine: true, transmission: true, chassis: false, physics: true } };          // kept while the user walks between the pages
 
 function GarageView() {
   const st = GarageState, list = h('div.list.grow.scroll'), foot = h('div.pad.stack', { style: 'border-top:1px solid var(--line)' });
@@ -78,6 +78,30 @@ function GarageView() {
     if (kind !== 'physics' && p && !p.readable) return h('div.card', {}, head, h('p.dim', {}, 'Автор мода закодировал этот файл, а открытой копии рядом нет. Изменить его нельзя.'));
     return h('div.card', {}, head, body());
   }
+  const PartNames = { engine: 'Двигатель', transmission: 'Коробка передач', chassis: 'Шасси', physics: 'Тормоза, подвеска, шины' }, Authors = { engineer: 'Инженер', driver: 'Гонщик', 'car.exe': 'car.exe' };
+  const fieldName = key => L(key === 'ratios_forward' ? 'Передачи' : key === 'torque_curve' ? 'Кривая момента' : key === 'kerb_weight' ? 'Масса' : key === 'powered_axle' ? 'Привод' : (FieldInfo[key] || [key])[0]);
+  // Setups without a car: kept under a name and taken over by any other car, whole or in parts.
+  function presetsCard() {
+    const t = setup(), list = st.data.presets || [], parts = () => Object.keys(st.take).filter(k => st.take[k]);
+    const save = act(async () => { const name = await ask({ title: 'Название пресета', ok: 'Сохранить', input: t.name }); if (!name) return; clearTimeout(saving); await store(stored()); st.data = await rpc('garage.preset.save', { car: st.car, setup: t.id, name: name.slice(0, 60) }); render(); toast('Пресет сохранён'); });
+    const take = act(async p => {
+      st.data = await rpc('garage.preset.apply', { id: p.id, car: st.car, parts: parts() }); render();
+      const lost = st.data.missing.map(k => fieldName(k.split('.')[1]));
+      toast(lost.length ? 'Создана настройка. Этой машине не подошло: ' + lost.join(', ') : 'Создана настройка из пресета', { ms: lost.length ? 9000 : 4000 });
+    });
+    const drop = act(async p => { if (await ask({ title: `Удалить пресет «${p.name}»?`, text: 'Настройки, созданные из него, останутся.', ok: 'Удалить', danger: true })) { st.data = await rpc('garage.preset.delete', { id: p.id }); render(); } });
+    return h('div.card', {}, h('div.row.between', {}, h('h2', {}, 'Пресеты'), h('button', { disabled: !t || !Object.keys(t.values).length, onclick: save }, 'Сохранить настройку как пресет')),
+      list.length ? [h('div.row.wrap', {}, Object.entries(PartNames).map(([k, n]) => h('label.check', {}, h('input', { type: 'checkbox', checked: st.take[k], onchange: e => { st.take[k] = e.target.checked; render(); } }), n))),
+        h('div.stack', { style: 'gap:6px' }, list.map(p => h('div.row', {}, h('div.grow.ell', {}, h('b', {}, p.name), h('span.dim', {}, '  ' + p.from)), h('button', { disabled: !parts().length, onclick: () => take(p) }, 'Взять'), h('button.quiet.icon', { 'aria-label': 'Удалить пресет', onclick: () => drop(p) }, '×'))))]
+        : h('p.dim', {}, 'Настройку можно сохранить под именем и перенести на другую машину, целиком или частями.'));
+  }
+  function historyCard() {
+    const t = setup(), list = (t && t.history || []).slice(-12).reverse();
+    if (!list.length) return null;
+    const show = (key, v) => v == null ? L('заводское') : Array.isArray(v) ? (key === 'torque_curve' || v.length > 6 ? plural(v.length, 'значение', 'значения', 'значений') : v.map(x => x === true ? '✓' : x === false ? '–' : +(+x).toFixed(3)).join(' / ')) : String(+(+v).toFixed(4));
+    const back = e => { const s = structuredClone(stored()), q = s.setups.find(x => x.id === s.active), part = { ...q.values[e.file] }; if (e.was == null) delete part[e.key]; else part[e.key] = e.was; if (Object.keys(part).length) q.values[e.file] = part; else delete q.values[e.file]; clearTimeout(saving); store(s).then(render); };
+    return h('div.card', {}, h('h2', {}, 'История изменений'), h('div.stack', { style: 'gap:6px' }, list.map(e => h('div.row', {}, h('div.grow', {}, h('div', {}, fieldName(e.key), h('span.num', {}, `  ${show(e.key, e.was)} → ${show(e.key, e.now)}`)), h('div.dim', {}, fmtDate(e.at) + ', ' + L(Authors[e.by] || e.by))), h('button.quiet', { onclick: () => back(e) }, 'Вернуть')))));
+  }
   // Zones belong to the rev counter of PitWall, not to the mod, so they can be changed without a setup.
   const zones = () => { const own = stored().zones, auto = (chosen('engine') || {}).zones || []; return { own: own && own.length === 3 ? own : null, auto, now: own && own.length === 3 ? own : auto }; };
   function zonesCard() {
@@ -102,6 +126,7 @@ function GarageView() {
         t ? [h('button', { onclick: act(async () => { const name = await ask({ title: 'Название настройки', ok: 'Сохранить', input: t.name }); if (name) { const n = structuredClone(stored()); n.setups.find(x => x.id === t.id).name = name.slice(0, 60); await store(n); render(); } }) }, 'Переименовать'), h('button', { onclick: () => create(t) }, 'Копия'),
           h('button.danger', { onclick: act(async () => { if (!await ask({ title: `Удалить настройку «${t.name}»?`, ok: 'Удалить', danger: true })) return; const n = structuredClone(stored()); n.setups = n.setups.filter(x => x.id !== t.id); n.active = ''; await store(n); render(); }) }, 'Удалить')]
           : h('button.primary', { onclick: () => create(null) }, 'Новая настройка')),
+      c.packed && h('div.note', {}, 'Мод лежит внутри zip. Распакуйте архив в папку модов: сама игра такие не читает.'),
       !t && h('div.note', {}, 'Это заводские значения мода. Создайте настройку, чтобы их менять. Сам мод машины остаётся нетронутым.'),
       h('div.cards', {},
         section('engine', 'Двигатель', () => ['torque', 'rpm_limit', 'rpm_idle', 'rpm_limit_neutral', 'engine_brake', 'rpm_range_power', 'rpm_range_low_gear', 'rpm_range_high_gear'].map(k => row('engine', k, locked))),
@@ -115,7 +140,7 @@ function GarageView() {
           axles.length > 0 && h('div.field-row', {}, h('span', {}, 'Привод'), h('div.row.wrap', { style: 'grid-column:2/-1' }, axles.map((on, i) => h('label.check', {}, h('input', { type: 'checkbox', checked: on, disabled: locked, onchange: e => { const n = [...axles]; n[i] = e.target.checked; if (!n.some(Boolean)) { toast('Хотя бы одна ось должна быть ведущей', { error: true }); render(); return; } edit('chassis', 'powered_axle', n); } }), axle(i, axles.length))))),
           row('chassis', 'tank_size', locked)]),
         section('physics', 'Тормоза, подвеска, шины', () => !st.data.physics ? h('p.dim', {}, 'Общий файл физики не найден. Он появится, когда будет указана папка игры.')
-          : [h('p.dim', {}, 'Физика в игре одна на все машины. Действует настройка той машины, которую вы установили последней.'), ['brake_torque_factor', 'brake_balance', 'damping_scaling_front_factor', 'damping_scaling_rear_factor', 'sway_bar_stiffness_factor', 'slip_longitudinal_factor', 'slip_lateral_factor', 'air_resistance', 'rain_braking_difficulty'].map(k => row('physics', k, locked))])));
+          : [h('p.dim', {}, 'Физика в игре одна на все машины. Действует настройка той машины, которую вы установили последней.'), ['brake_torque_factor', 'brake_balance', 'damping_scaling_front_factor', 'damping_scaling_rear_factor', 'sway_bar_stiffness_factor', 'slip_longitudinal_factor', 'slip_lateral_factor', 'air_resistance', 'rain_braking_difficulty'].map(k => row('physics', k, locked))]), presetsCard(), historyCard()));
   }
 
   // ---- charts
