@@ -64,8 +64,8 @@ function AtlasView() {
   function setRuler(on) { ruler = on ? [] : null; sel = null; tools(); showInfo(); map.dirty = true; }
   function tools() {
     const view = (n, f) => h('button', { onclick: f }, n);
-    fill(bar, view('Европа', () => map.fit(EUROPE)), view('Трасса', () => { const t = trackById(S.selectedTrack); if (t) map.fit([...t.path, ...t.gates.map(g => [g.x, g.z])]); else toast('Трасса не выбрана'); }),
-      view('Проеханное', () => S.roads.box ? map.fit([S.roads.box.slice(0, 2), S.roads.box.slice(2)]) : toast('Дорог пока нет: они появляются по мере езды')),
+    fill(bar, view('Европа', () => map.glide(() => map.fit(EUROPE))), view('Трасса', () => { const t = trackById(S.selectedTrack); if (t) map.glide(() => map.fit([...t.path, ...t.gates.map(g => [g.x, g.z])])); else toast('Трасса не выбрана'); }),
+      view('Проеханное', () => S.roads.box ? map.glide(() => map.fit([S.roads.box.slice(0, 2), S.roads.box.slice(2)])) : toast('Дорог пока нет: они появляются по мере езды')),
       h('button', { 'aria-pressed': String(!!ruler), onclick: () => setRuler(!ruler) }, 'Линейка'));
   }
   function list() {

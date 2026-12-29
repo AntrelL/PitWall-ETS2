@@ -112,6 +112,14 @@ async function selftest(part) {
       await rpc('lang.set', { lang: 'ru' }); check('switched back', await until(() => $('nav button').textContent === 'Гонка', 2000));
     }
     if (kind === 'map') {
+      // Motion: a section slides in, the mark stops under its button, dialogs and messages leave nothing behind.
+      const moves = () => $('#view').getAnimations({ subtree: true }).length, under = () => { const b = $('nav button[aria-current]').getBoundingClientRect(), m = $('nav .mark').getBoundingClientRect(); return Math.abs(b.left - m.left) + Math.abs(b.width - m.width) < 1; };
+      go('settings'); check('section slides in', calm.matches || moves() > 0, moves()); const page = $('#view').firstChild, t0 = performance.now(); let starts = 0; page.addEventListener('animationstart', () => ++starts);
+      const ended = await until(() => !page.getAnimations().length && under(), 3000), took = Math.round(performance.now() - t0); await sleep(300);
+      check('motion ends once', ended && starts <= 1 && $('#view').firstChild === page && !page.getAnimations().length, { took, starts, same: $('#view').firstChild === page });
+      const answer = ask({ title: 'x', ok: 'ok' }); await sleep(300); check('dialog visible', getComputedStyle($('#dialog')).opacity === '1');
+      $('#dialog button[type=submit]').click(); await answer; await sleep(400); check('dialog gone', getComputedStyle($('#dialog')).display === 'none');
+      toast('x', { ms: 100 }); await sleep(600); check('message gone', ![...document.querySelectorAll('.toast')].some(t => t.textContent === 'x'));
       go('map'); await sleep(300); const v = S.view, m = v.map;
       m.fit(EUROPE); await shot('europe'); check('cities drawn', m.shown.length > 60, m.shown.length);
       const s0 = m.scale, r = m.canvas.getBoundingClientRect(), at = [r.left + 200, r.top + 200], w0 = m.event({ offsetX: 200, offsetY: 200 });

@@ -33,6 +33,9 @@ on('link', showLink);
 
 function go(name, params) {
   if (S.view) S.view.destroy();
+  // The new section comes from the side where its button is.
+  const order = Object.keys(Views), step = S.viewName ? order.indexOf(name) - order.indexOf(S.viewName) : 0;
+  $('#view').style.setProperty('--from', (name === 'replay' ? 1 : S.viewName === 'replay' ? -1 : Math.sign(step)) * 14 + 'px');
   S.viewName = name;
   S.view = Views[name][1](params);
   fill($('#view'), S.view.el);
@@ -40,7 +43,16 @@ function go(name, params) {
   const page = name === 'replay' ? 'runs' : name;
   rpc('window.page', { page, title: L(Views[page][0]) }).catch(() => {});
   document.querySelectorAll('nav button').forEach(b => b.dataset.view === (name === 'replay' ? 'runs' : name) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  moveMark();
 }
+// The line under the current section slides from button to button.
+function moveMark() {
+  const b = $('nav button[aria-current]'), m = $('nav .mark');
+  if (!b || !m) return;
+  m.style.transform = `translateX(${b.offsetLeft}px)`; m.style.width = b.offsetWidth + 'px';
+  if (!m.classList.contains('ready')) { m.offsetWidth; m.classList.add('ready'); }
+}
+const navSize = new ResizeObserver(moveMark);
 function updateTop() {
   fill(trackSelect, h('option', { value: '' }, S.tracks.length ? 'Выберите трассу' : 'Трасс пока нет'), S.tracks.map(t => h('option', { value: t.id }, t.name)));
   trackSelect.value = S.selectedTrack || '';
@@ -70,7 +82,7 @@ on('live', l => {
 on('race', e => {
   if (e.type === 'phase') return;
   const d = new Date();
-  S.log.unshift({ ...e, time: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` });
+  S.log.unshift({ ...e, at: performance.now(), time: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` });
   S.log.length = Math.min(S.log.length, 60);
   if (S.view && S.view.log) S.view.log();
 });
@@ -94,10 +106,11 @@ on('runs', d => { S.runs = d.runs; S.lastRun = d.added; if (S.view) S.view.refre
 function buildTop() {
   document.documentElement.lang = Lang.en ? 'en' : 'ru';
   setText(demoBadge, 'Демо'); trackSelect.setAttribute('aria-label', L('Трасса'));
-  fill($('#top'), h('div.brand', {}, 'PitWall'), h('nav', { 'aria-label': 'Разделы' }, Object.entries(Views).filter(([, v]) => v[0]).map(([k, v]) => h('button', { 'data-view': k, onclick: () => go(k) }, v[0]))),
+  fill($('#top'), h('div.brand', {}, 'PitWall'), h('nav', { 'aria-label': 'Разделы' }, Object.entries(Views).filter(([, v]) => v[0]).map(([k, v]) => h('button', { 'data-view': k, onclick: () => go(k) }, v[0])), h('i.mark')),
     h('div.right', {}, updateBtn, linkBadge, demoBadge, trackSelect, connEl,
       h('div.row', { style: 'gap:2px' }, h('button.quiet.icon', { title: 'Открыть этот раздел в новом окне', 'aria-label': 'В новом окне', onclick: act(() => rpc('window.open', { page: S.viewName === 'replay' ? 'runs' : S.viewName })) }, icon('M6 3H3v10h10v-3M9 2.5h4.5V7M13.2 2.8 7.5 8.5')),
         h('button.quiet.icon', { title: 'На весь экран (F11)', 'aria-label': 'На весь экран', onclick: act(() => rpc('window.fullscreen')) }, icon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10')))));
+  navSize.disconnect(); navSize.observe($('nav'));
 }
 on('lang', d => {
   Lang.set(d.lang === 'en'); S.lang = d.lang; buildTop(); updateTop(); showUpdate(S.update); showLink(S.link);

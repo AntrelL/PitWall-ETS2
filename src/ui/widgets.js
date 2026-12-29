@@ -85,7 +85,7 @@ function GMeter() {
     g.strokeStyle = '#2f3843'; g.lineWidth = 1;
     for (const v of [.5, 1, 1.5]) { g.beginPath(); g.arc(x, y, r * v / top, 0, 7); g.stroke(); }
     g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke();
-    g.fillStyle = '#77828f'; g.font = '11px Bahnschrift,Segoe UI'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('1 g', x + r / top + 3, y - 4);
+    g.fillStyle = '#77828f'; g.font = '11px Segoe UI Variable Text,Segoe UI'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('1 g', x + r / top + 3, y - 4);
     const pts = S.hist.slice(-60);
     const P = p => { const k = Math.min(1, top / (Math.hypot(p.gx, p.gz) || 1)); return [x + p.gx * k * r / top, y + p.gz * k * r / top]; };
     pts.forEach((p, i) => { const [a, b] = P(p); g.fillStyle = `rgba(95,179,255,${i / pts.length * .45})`; g.beginPath(); g.arc(a, b, 2.5, 0, 7); g.fill(); });
@@ -113,7 +113,7 @@ function RollChart() {
       ['Передача', '', .11, [['gear', '#eef1f4', 0, top]], gear],
       ['Руль', '', .11, [['steer', '#ffcf40', 1, -1]], last && Math.round(-last.steer * 100) + '%']];
     let y = 12; const bottom = 26, sum = hh - y - bottom;
-    g.lineWidth = 1; g.strokeStyle = '#232b34'; g.fillStyle = '#77828f'; g.font = '12px Bahnschrift,Segoe UI'; g.textBaseline = 'alphabetic';
+    g.lineWidth = 1; g.strokeStyle = '#232b34'; g.fillStyle = '#77828f'; g.font = '12px Segoe UI Variable Text,Segoe UI'; g.textBaseline = 'alphabetic';
     for (let s = 0; s <= HISTORY; s += 10) { const x = Math.round(X(end - s)) + .5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, hh - bottom); g.stroke(); g.textAlign = 'center'; g.fillText(s ? `−${s} с` : 'сейчас', x, hh - 8); }
     for (const [name, unit, share, lines, now, max] of lanes) {
       const A = y, B = sum * share - 14; y += sum * share;
@@ -124,7 +124,7 @@ function RollChart() {
         for (const p of H) { const x = X(p.t); if (x < L) continue; const q = A + B - (clamp((p[k] - lo) / (hi - lo), 0, 1)) * B; if (!pen || p.t - pen > .5) g.moveTo(x, q); else g.lineTo(x, q); pen = p.t; }
         g.stroke();
       }
-      if (now != null && now !== false) { g.fillStyle = '#eef1f4'; g.font = '600 17px Bahnschrift,Segoe UI'; g.textAlign = 'left'; (Array.isArray(now) ? now : [[String(now), '#eef1f4']]).forEach(([text, color], i, all) => { g.fillStyle = color; if (all.length > 1) g.font = '600 14px Bahnschrift,Segoe UI'; g.fillText(text, w - R + 10, A + B / 2 + 6 + (i - (all.length - 1) / 2) * 17); }); }
+      if (now != null && now !== false) { g.fillStyle = '#eef1f4'; g.font = '600 17px Bahnschrift,Segoe UI'; g.textAlign = 'left'; (Array.isArray(now) ? now : [[String(now), '#eef1f4']]).forEach(([text, color], i, all) => { g.fillStyle = color; if (all.length > 1) g.font = '600 14px Segoe UI Variable Text,Segoe UI'; g.fillText(text, w - R + 10, A + B / 2 + 6 + (i - (all.length - 1) / 2) * 17); }); }
     }
   } };
 }
@@ -143,7 +143,7 @@ function Records() {
     setText(cells.lap, stage ? (run && run.left != null ? fmtDist(run.left) : t.path.length > 1 ? fmtDist(pathLength(t.path)) : '—') : isFinite(lap) ? fmtTime(lap) : '—');
     setText(cells.ideal, t && sectors.length && sectors.length === lapCells(t).length && sectors.every(s => s > 0) ? fmtTime(sectors.reduce((a, b) => a + b, 0)) : '—');
     const len = t && t.path.length > 1 ? (t.lengthKm ||= pathLength(closedPath(t)) / 1000) : 0, use = l.state && l.state.fuelAverage;
-    setText(cells.fuel, !l.car || !use ? '—' : len && t.circuit ? plural(Math.floor(l.car.fuel / (use * len)), 'круг', 'круга', 'кругов') : Math.round(l.car.fuel / use) + ' км');
+    setNum(cells.fuel, !l.car || !use ? '—' : len && t.circuit ? plural(Math.floor(l.car.fuel / (use * len)), 'круг', 'круга', 'кругов') : Math.round(l.car.fuel / use) + ' км');
   } };
 }
 
@@ -177,7 +177,7 @@ function CarStatus() {
   const slip = SlipView(), rows = {}, el = h('div.carstatus', {}, slip.el, h('div.kv', {}, [['fuel', 'Топливо'], ['avg', 'Расход'], ['oil', 'Масло'], ['water', 'Вода'], ['brakes', 'Тормоза']].map(([k, n]) => [h('span', {}, n), rows[k] = h('b', {}, '—')])),
     h('div.kv', {}, ['Двигатель', 'Коробка', 'Кабина', 'Шасси', 'Колёса'].map((n, i) => [h('span', {}, n), rows['w' + i] = h('b', {}, '—')])));
   return { el, update(l) {
-    const s = l.state, set = (k, v, cls = '') => { setText(rows[k], v); if (rows[k].className !== cls) rows[k].className = cls; };
+    const s = l.state, set = (k, v, cls = '') => { setNum(rows[k], v); if (rows[k].className !== cls) rows[k].className = cls; };
     set('fuel', `${l.car.fuel.toFixed(1)} / ${Math.round(s.fuelCapacity)} л`, s.fuelWarning ? 'red' : ''); set('avg', s.fuelAverage ? (s.fuelAverage * 100).toFixed(1) + ' л/100' : '—');
     set('oil', Math.round(s.oilTemp) + ' °C', s.oilWarning ? 'red' : ''); set('water', Math.round(s.waterTemp) + ' °C', s.waterWarning ? 'red' : ''); set('brakes', Math.round(s.brakeTemp) + ' °C');
     s.wear.forEach((w, i) => set('w' + i, (w * 100).toFixed(1) + ' %', w > .5 ? 'red' : w > .15 ? 'yellow' : ''));
@@ -197,4 +197,4 @@ function Clock() {
       : last ? 'Последний заезд' + (last.finished ? '' : ': сход') : t ? t.name : 'Трасса не выбрана');
   } };
 }
-const logRow = e => h('div', { class: e.type }, h('span.num', {}, e.time), e.text);
+const logRow = e => h('div', { class: e.type + (performance.now() - e.at < 300 ? ' new' : '') }, h('span.num', {}, e.time), e.text);

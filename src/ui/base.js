@@ -38,11 +38,20 @@ chrome.webview.addEventListener('message', ({ data: m }) => {
 // Runs an action from a click handler: failures always reach the user.
 const act = f => async (...a) => { try { return await f(...a); } catch (e) { toast(e.message, { error: true }); } };
 
+// A small number with a quieter unit: "25%", "59.8 / 70 l".
+function setNum(e, text) {
+  const s = L(text);
+  if (e.shown === s) return;
+  e.shown = s;
+  const m = /^([−+]?\d[\d.\s/]*)(\D.*)$/.exec(s);
+  if (m) e.replaceChildren(m[1].trimEnd(), h('i.unit', {}, (/\s$/.test(m[1]) ? '\u00a0' : '') + m[2])); else e.textContent = s;
+}
 function toast(text, { error = false, action, onaction, ms = error ? 7000 : 4000 } = {}) {
   const t = h('div.toast' + (error ? '.error' : ''), {}, h('span', {}, text));
-  if (action) t.append(h('button', { onclick: () => { t.remove(); onaction(); } }, action));
+  const leave = () => { t.classList.add('out'); setTimeout(() => t.remove(), 160); };
+  if (action) t.append(h('button', { onclick: () => { leave(); onaction(); } }, action));
   $('#toasts').append(t);
-  setTimeout(() => t.remove(), action ? 9000 : ms);
+  setTimeout(leave, action ? 9000 : ms);
 }
 function ask({ title, text, ok, danger, input }) {
   return new Promise(resolve => {

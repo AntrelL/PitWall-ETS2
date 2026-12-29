@@ -22,7 +22,7 @@ function Progress() {
     let lo = Math.min(...times), hi = Math.max(...times); const spread = Math.max(hi - lo, .2); lo -= spread * .12; hi += spread * .12;
     const X = i => L + i / (list.length - 1) * (w - L - R), Y = t => T + (hi - t) / (hi - lo) * (hh - T - B);     // faster is lower on the clock and on the chart
     const raw = (hi - lo) / 4, step = [.05, .1, .2, .5, 1, 2, 5, 10, 20, 30, 60, 120, 300].find(s => s >= raw) || 600;
-    g.font = '12px Bahnschrift,Segoe UI'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineWidth = 1;
+    g.font = '12px Segoe UI Variable Text,Segoe UI'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineWidth = 1;
     for (let t = Math.ceil(lo / step) * step; t < hi; t += step) { g.strokeStyle = '#232b34'; g.beginPath(); g.moveTo(L, Math.round(Y(t)) + .5); g.lineTo(w - R, Math.round(Y(t)) + .5); g.stroke(); g.fillStyle = '#77828f'; g.fillText(fmtTime(t, step < 1 ? 1 : 0), L - 10, Y(t)); }
     // Record at each moment as steps, runs as dots.
     let best = Infinity; g.strokeStyle = TIMING.purple; g.lineWidth = 1.5; g.beginPath();
@@ -172,7 +172,7 @@ function ReplayView({ id, other }) {
     line(run, 'thr', 'Педали', 0, 1, '#3ddc84'); line(run, 'brk', 'Педали', 0, 1, '#ff5449');
     if (slips) line(run, 'slip', 'Скольжение', -1, 1, '#ffcf40');
     let gears = 1; for (const v of T.gear) gears = Math.max(gears, v); line(run, 'gear', 'Передача', 0, gears, '#eef1f4');
-    g.fillStyle = '#77828f'; g.font = '12px Bahnschrift,Segoe UI';
+    g.fillStyle = '#77828f'; g.font = '12px Segoe UI Variable Text,Segoe UI';
     g.fillText(Math.round(kmh(top)) + ' км/ч', 12, area['Скорость'][0] + 18); g.fillText('макс. ' + gears, 12, area['Передача'][0] + 18);
     if (ref) { let m = .2; for (const v of ref.delta) if (v != null) m = Math.max(m, Math.abs(v)); const [y0, H] = area['Отставание, с']; g.strokeStyle = '#3b4552'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, y0 + H / 2); g.lineTo(w - R, y0 + H / 2); g.stroke(); line(run, ref.delta, 'Отставание, с', -m, m, '#c67bff'); g.fillText('±' + m.toFixed(2), 12, y0 + 18); }
     const x = X(distAt(run, time)); g.strokeStyle = '#eef1f4'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, hh - 4); g.stroke();

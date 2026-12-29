@@ -119,7 +119,7 @@ function RaceView() {
     setText(T.gear, c.gear < 0 ? 'R' : c.gear ? String(c.gear) : 'N');
     setText(T.rpmText, Math.round(c.rpm) + ' об/мин'); setText(T.vehicle, s.vehicle.trim());
     T.thr.style.transform = `scaleX(${clamp(c.throttle, 0, 1)})`; T.brk.style.transform = `scaleX(${clamp(c.brake, 0, 1)})`;
-    for (const [k, v] of [['thr', c.throttle], ['brk', c.brake], ['clu', c.clutch], ['steer', -c.steer]]) setText(T[k + 'N'], Math.round(v * 100) + '%');
+    for (const [k, v] of [['thr', c.throttle], ['brk', c.brake], ['clu', c.clutch], ['steer', -c.steer]]) setNum(T[k + 'N'], Math.round(v * 100) + '%');
     T.clu.style.transform = `scaleX(${clamp(c.clutch, 0, 1)})`;
     T.steer.style.left = `calc(${50 - c.steer * 50}% - 4px)`;
   }

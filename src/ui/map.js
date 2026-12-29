@@ -74,7 +74,7 @@ class MapView {
     this.followBtn = h('button', { onclick: () => this.setFollow(!this.follow), 'aria-pressed': 'false' }, 'За машиной');
     this.el = h('div.map', {}, this.canvas, h('div.maptools', {},
       this.followBtn,
-      h('button', { onclick: () => this.fit() }, 'Показать всё'),
+      h('button', { onclick: () => this.glide(() => this.fit()) }, 'Показать всё'),
       h('button.icon', { onclick: () => this.zoom(1.5), 'aria-label': 'Приблизить' }, '+'),
       h('button.icon', { onclick: () => this.zoom(1 / 1.5), 'aria-label': 'Отдалить' }, '−')));
     this.draw = draw; this.onpointer = onpointer; this.content = null;
@@ -155,6 +155,14 @@ class MapView {
     this.scale = s; this.cx = wx - (px - this.w / 2) / s; this.cz = wz - (py - this.h / 2) / s; this.dirty = true;
   }
   // points: [[x, z], ...]; without arguments shows the content of the view, or all roads, or the car
+  // The same change of the view, but as a smooth flight.
+  glide(change) {
+    const from = [this.cx, this.cz, this.scale];
+    this.anim = null; change();
+    if (calm.matches) return;
+    const to = [this.cx, this.cz, this.scale];
+    [this.cx, this.cz, this.scale] = from; this.anim = { from, to, t: 0 };
+  }
   fit(points) {
     const w = this.el.clientWidth, hh = this.el.clientHeight;
     if (!w || !hh) return;
@@ -232,7 +240,7 @@ class MapView {
     g.stroke();
     const len = step * this.scale, x = w - 16 - len, y = hh - 60;
     g.strokeStyle = g.fillStyle = '#77828f'; g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x, y); g.lineTo(x + len, y); g.lineTo(x + len, y - 4); g.stroke();
-    g.font = '12px Bahnschrift,Segoe UI'; g.textAlign = 'right'; g.fillText(fmtDist(step), x + len, y - 8);
+    g.font = '12px Segoe UI Variable Text,Segoe UI'; g.textAlign = 'right'; g.fillText(fmtDist(step), x + len, y - 8);
   }
   line(points, color, width, dash) {
     if (!points || points.length < 2) return;

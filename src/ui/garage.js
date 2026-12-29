@@ -118,7 +118,7 @@ function GarageView() {
       const mine = samples(pts, T, limit), stock = base.torque_curve && base.torque ? samples(base.torque_curve, base.torque, base.rpm_limit) : [];
       const topT = Math.max(...mine.map(p => p[1]), ...stock.map(p => p[1])) * 1.12, topP = Math.max(...mine.map(p => hp(p[1], p[0])), ...stock.map(p => hp(p[1], p[0]))) * 1.12;
       const L0 = 46, R0 = 46, X = r => L0 + (w - L0 - R0) * r / end, Y = v => 10 + (hh - 36) * (1 - v);
-      g.font = '12px Bahnschrift,Segoe UI'; g.textBaseline = 'middle'; g.lineWidth = 1;
+      g.font = '12px Segoe UI Variable Text,Segoe UI'; g.textBaseline = 'middle'; g.lineWidth = 1;
       for (let i = 0; i <= 4; i++) { const y = Math.round(Y(i / 4)) + .5; g.strokeStyle = '#232b34'; g.beginPath(); g.moveTo(L0, y); g.lineTo(w - R0, y); g.stroke(); g.fillStyle = '#eef1f4'; g.textAlign = 'right'; g.fillText(String(Math.round(topT * i / 4)), L0 - 6, y); g.fillStyle = '#5fb3ff'; g.textAlign = 'left'; g.fillText(String(Math.round(topP * i / 4)), w - R0 + 6, y); }
       const step = end > 6000 ? 2000 : end > 3000 ? 1000 : 500; g.fillStyle = '#77828f'; g.textAlign = 'center'; for (let r = 0; r <= end; r += step) g.fillText(String(r), X(r), hh - 10);
       const line = (list, f, color, dash) => { g.strokeStyle = color; g.lineWidth = dash ? 1.3 : 2; g.setLineDash(dash ? [4, 4] : []); g.beginPath(); list.forEach((p, i) => i ? g.lineTo(X(p[0]), f(p)) : g.moveTo(X(p[0]), f(p))); g.stroke(); g.setLineDash([]); };
@@ -134,7 +134,7 @@ function GarageView() {
     const [q, gw, gh] = sizeCanvas(gears), ratios = value('transmission', 'ratios_forward') || [], diff = value('transmission', 'differential_ratio');
     if (gw > 120 && ratios.length && diff && limit) {
       const top = Math.ceil(topSpeed(ratios[ratios.length - 1], diff, limit) / 50) * 50 || 50, X = v => 46 + (gw - 60) * v / top, Y = r => 10 + (gh - 36) * (1 - r / limit);
-      q.font = '12px Bahnschrift,Segoe UI'; q.textBaseline = 'middle'; q.lineWidth = 1;
+      q.font = '12px Segoe UI Variable Text,Segoe UI'; q.textBaseline = 'middle'; q.lineWidth = 1;
       const every = [50, 100, 200, 500, 1000].find(s => top / s <= 8) || 2000;
       for (let v = 0; v <= top; v += every) { q.strokeStyle = '#232b34'; q.beginPath(); q.moveTo(X(v), 10); q.lineTo(X(v), gh - 26); q.stroke(); q.fillStyle = '#77828f'; q.textAlign = 'center'; q.fillText(String(v), X(v), gh - 10); }
       for (const r of [0, .5, 1]) { q.fillStyle = '#77828f'; q.textAlign = 'right'; q.fillText(String(Math.round(limit * r)), 40, Y(limit * r)); }
