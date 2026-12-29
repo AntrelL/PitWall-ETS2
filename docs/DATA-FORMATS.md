@@ -4,7 +4,7 @@ Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, on Linux `$XDG_DATA_HOME/PitWall-ETS
 
 | Path | Contents |
 |---|---|
-| `config.json` | Game folder, chosen track, HUD, demo, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `windows` (layout), `ui` (map layers, quick messages, `drivers`, `role`, `volume` 0–1, `radio`: `on, channel, memory, volume, noise, cabin, squelch, distance, roger, scan, prompts, voice, mic, key, keyName`) |
+| `config.json` | Game folder, chosen track, HUD, demo, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `screens` (`on`, `port`, `key`, `devices`; `local`: only this computer, for tests), `windows` (layout), `ui` (map layers, quick messages, `drivers`, `role`, `volume` 0–1, `radio`: `on, channel, memory, volume, noise, cabin, squelch, distance, roger, scan, prompts, voice, mic, key, keyName`) |
 | `garage.json` | Car setups: `cars.<id>.{active, setups[{id, name, values, history}], zones}`, `presets`, `physicsCar` |
 | `team.json` | Accounts of the team: `entries[{id, at, driver, car, kind, sum, note}]` |
 | `markers.json` | Map markers: `id, name, kind, x, z` |

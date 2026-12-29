@@ -90,6 +90,7 @@ are translated too. HUD texts are in `src/app/lang.cpp`. `scripts/check_lang.py`
 | `land.js`, `cities.js` | Map data. `land.js` is made by `scripts/make_land.py` |
 | `widgets.js` | Common parts: clock, sectors, revs, G-force, charts |
 | `race.js`, `atlas.js`, `board.js`, `garage.js`, `tracks.js`, `runs.js`, `pages.js` | Sections |
+| `screens.js`, `phone.html` | Phones: QR code and list of devices in the settings; the page a phone opens. Served by `src/app/screens.cpp`: HTTP on port 47801, values as server-sent events, read-only |
 | `radio.js` | Radio: microphone, FM link, start signals, its page |
 | `selftest.js` | End-to-end check |
 | `main.js` | Menu, events, start |

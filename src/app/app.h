@@ -9,6 +9,7 @@
 #include "link.h"
 #include "updater.h"
 #include "store.h"
+#include "screens.h"
 #include "road_graph.h"
 #include "telemetry_source.h"
 
@@ -21,6 +22,7 @@ struct Host {
     std::function<fs::path(const std::string& name, bool save)> pickFile;
     std::function<void(int window, const std::string& name, std::function<void(bool)>)> capture;
     std::function<void(int)> quit;
+    std::string phonePage;                                             // the whole page for phones
     std::function<void(const fs::path& data, const std::string& invite)> launch;   // a second copy of the program
 };
 
@@ -70,6 +72,11 @@ private:
     void guideStep(double seconds);
     void applyTrack(const Track& t);                                    // a saved track reaches race control
     void startLink(const std::string& invite);
+    void startScreens();                                                // throws when the port is busy
+    Json screens() const;
+    void showLayout(const std::string& device);                         // empty = all devices
+    void toScreens(const std::string& event, const Json& data);
+    std::unique_ptr<Screens> screens_;
     void linkAnswer(int window, const std::string& method, const Json& params, const std::string& text);
     void linkEvent(const std::string& text);
     Json radio() const;                                                 // settings of the radio on this computer

@@ -172,6 +172,7 @@ async function selftest(part) {
       go('garage'); check('garage of the driver', await until(() => GarageState.data && GarageState.data.cars.length === 1, 3000)); await shot('garage');
       const t = await rpc('tracks.save', { track: { ...structuredClone(ring), id: '', name: 'От инженера' } }); check('track saved at the driver', t.tracks.some(x => x.name === 'От инженера')); await rpc('tracks.delete', { id: t.id });
       go('settings'); await sleep(400); check('settings overflow', !overflow().length, overflow()); await shot('settings');
+      click('Включить', $('.phones')); check('phone code', await until(() => $('.phones canvas.qr') && S.screens.on, 2000), S.screens); check('phone card overflow', !overflow().length, overflow()); await shot('phone-card');
       const invite = S.link.invite; await rpc('link.connect', { invite: invite.replace('TEST-TEST-TEST', 'TEST-TEST-TESS') });
       check('wrong key', await until(() => S.link.error === 'Неверный ключ', 6000) && !S.link.ready, S.link); check('shown as offline', await until(() => S.live && S.live.connection === 'offline', 1000));
       let e = ''; try { await rpc('race.arm'); } catch (x) { e = x.message; } check('no driver, no start', e === 'Нет связи с пилотом', e);

@@ -430,6 +430,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
         for (auto& w : g_windows) if (w->view && (!id || w->id == id)) w->view->PostWebMessageAsJson(text.c_str());
     };
     host.window = windowCall;
+    host.phonePage = resource(RES_PHONE);
     host.pickFolder = [] { return fileDialog(false, true, ""); };
     host.pickFile = [](const std::string& name, bool save) { return fileDialog(save, false, name); };
     host.capture = [](int id, const std::string& name, std::function<void(bool)> done) { const Window* w = find(id); capture(w ? w->view : nullptr, g_options.data / "shots" / (name + ".png"), std::move(done)); };

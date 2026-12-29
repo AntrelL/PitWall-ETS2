@@ -153,6 +153,7 @@ function SettingsView() {
       h('div.card', {}, h('h2', {}, 'Роль этого компьютера'), h('div.row.wrap', {}, [['engineer', 'Инженер'], ['driver', 'Пилот']].map(([id, n]) => h('button', { 'aria-pressed': String((S.ui.role || 'engineer') === id), onclick: act(async () => { S.ui.role = id; await rpc('ui.set', { role: id }); buildTop(); go(id === 'driver' ? 'driver' : 'settings'); }) }, n))),
         h('p.dim', {}, 'У пилота остаются только нужные разделы и экран готовности с приглашением и рацией.')),
       linkBlock(),
+      screensBlock(),
       h('div.card', {}, h('h2', {}, 'Экраны'), h('p.dim', {}, 'Любой раздел можно открыть в отдельном окне кнопкой в верхней панели. Расположение окон запоминается.'),
         screens && h('div.monitors', {}, screens.monitors.map((m, i) => h('div.monitor', { style: `aspect-ratio:${m.w}/${m.h}` }, h('b.num', {}, `${m.w} × ${m.h}`), h('span.dim', {}, i ? 'второе окно' : 'главное окно')))),
         screens && screens.monitors.length > 1 ? h('div.row.wrap', {}, h('button.primary', { onclick: act(async () => { await rpc('window.arrange', { page: second.value }); loadScreens(); }) }, 'Расставить окна'), h('span.dim', {}, 'на втором мониторе'), second) : h('p.dim', {}, BOOT.os === 'linux' ? 'Откройте раздел в новом окне и перетащите его на нужный монитор.' : 'Сейчас подключён один монитор.'),

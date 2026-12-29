@@ -32,6 +32,7 @@ function showLink(l) {
   if ((S.viewName === 'settings' || S.viewName === 'driver') && !quick) S.view.refresh();
 }
 on('link', showLink);
+on('screens', s => { S.screens = s; if (S.viewName === 'settings') S.view.refresh(); });
 
 function go(name, params) {
   if (S.view) S.view.destroy();
@@ -134,7 +135,7 @@ async function boot() {
   buildTop();
   document.addEventListener('keydown', e => {
     if (e.key === 'F11') { e.preventDefault(); rpc('window.fullscreen'); }
-    if (e.altKey && /^Digit[1-9]$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); const k = shownViews()[e.code[5] - 1]; if (k) go(k); }
+    if (e.altKey && /^Digit\d$/.test(e.code) && !$('#dialog').open) { e.preventDefault(); const k = shownViews()[(+e.code[5] || 10) - 1]; if (k) go(k); }
   });
   apply(await rpc('state')); buildTop(); updateTop(); showUpdate(S.update); showLink(S.link);
   go(Views[BOOT.page] ? BOOT.page : 'race');

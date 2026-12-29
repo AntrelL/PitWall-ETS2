@@ -19,6 +19,7 @@ using namespace pitwall;
 EMBED(res_html, "index.html")
 EMBED(res_css, "app.css")
 EMBED(res_js, "app.bundle.js")
+EMBED(res_phone, "phone.html")
 EMBED(res_plugin, "ets2-pitwall.dll")
 EMBED(res_latin, "latin.woff2")
 EMBED(res_latin_ext, "latin-ext.woff2")
@@ -205,6 +206,7 @@ int main(int argc, char** argv) {
         };
 
         Host host;
+        host.phonePage = RESOURCE(res_phone);
         host.post = [&](int id, const std::string& t) { server.send(id, t); };
         host.window = [&](int id, const std::string& method, const Json& p) -> Json {
             if (method == "window.page") { pages[id].name = p.at("page"); return true; }

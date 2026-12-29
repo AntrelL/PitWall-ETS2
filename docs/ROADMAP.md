@@ -6,19 +6,19 @@
 2. The real sound of the game behind the driver's voice — [plan](PLANS.md#radio).
 3. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).
 4. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop.
-5. Routes by points, like a navigator, along these roads — [plan](PLANS.md#routes-by-points).
+5. Routes by points along these roads; along driven roads they work already — [plan](PLANS.md#routes-by-points).
 6. Car mods for 1.62.4.2 and tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
 7. Pit stop: repair, fuel and setups only there, money, recovery, bases — [plan](PLANS.md#pit-stop).
 8. Weather forecast and rain map — [plan](PLANS.md#weather).
 9. Devices: one way to connect drivers, pits, other teams and screens, with roles that change on the fly. The base for the next points — [plan](PLANS.md#devices-one-way-to-connect-everything).
-10. Extra screens: a phone as a dashboard, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
-11. Team accounting: drivers, their cars, presets, money and experience — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
+10. Extra screens: layout editor for phones, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
+11. Team accounting: list of drivers with their cars, entries made by the game — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
 12. Several drivers at once, in one team or in rival ones, settings of a team shared with its pits — [plan](PLANS.md#several-drivers).
 13. Race events: solo or several drivers, laps, places and gaps, replay with the data and camera of every driver — [plan](PLANS.md#race-events).
 14. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
 15. Connection over Steam — [STEAM.md](STEAM.md).
 16. Steering wheel and pedals: force and curves for every car, set by the driver or the engineer, for the PXN V10 Pro. Not a priority — [plan](PLANS.md#steering-wheel-and-pedals).
-17. Smaller things: archives with a `.scs` inside, texts in the code in English instead of Russian.
+17. Smaller things: texts in the code in English instead of Russian.
 
 ## To check in the real game 1.62.4.2
 

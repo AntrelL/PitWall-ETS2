@@ -30,6 +30,15 @@ The arrow button at the top opens the current section in a new window, F11 is fu
 Windows are linked: a track chosen in one changes in all. Closing the main window, the one opened first, closes all of them;
 they come back in their places next time.
 
+### A phone as a dashboard
+
+"Settings" → "Phone as a dashboard" → "Turn on". Point the camera of a phone or tablet in the same network at the QR code, or type the address shown next to it in a browser.
+Nothing is installed, and the phone cannot control anything. Every device appears in the list with its size; choose there what it shows: race, dials with needles like in a real car, revs and gear, time, or condition of the
+car. Messages of the engineer cover the lower part of the screen for eight seconds.
+
+Tap the screen to go full screen (iPhones do not allow it) and turn off the automatic lock of the phone. "Change the code" locks out everybody who had the old one.
+Use it only in a network you trust: the page is not encrypted. On Windows the firewall may ask for permission once.
+
 ## Map
 
 The wheel zooms, dragging moves the map, "Follow car" keeps the driver in the centre. North is up.

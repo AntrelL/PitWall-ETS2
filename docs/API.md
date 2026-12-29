@@ -51,6 +51,9 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `lang.set` | `lang`: `en` or `ru` | `true`, event `lang` to every window |
 | `link.listen` | `mode`: `off`, `pc`, `net`; `newKey` | `remote`, `listen`, `invites`, `engineers`, `error`. Disconnects from a driver |
 | `link.connect` | `invite` | `remote`, `ready`, `delay`, `invite`, `error` |
+| `screens.set` | `on`, `newKey` | phones: `on`, `addresses`, `devices[{id, name, w, h, layout, online}]`. Also `state.screens` |
+| `screens.layout` | `id`, `layout`: `race`, `dials`, `revs`, `times`, `car` | the same |
+| `screens.forget` | `id` | the same |
 | `link.test` | — | the same, starts an engineer window on this computer |
 | `library` / `tracks.put` | — / `track` | Internal: the engineer's copy of the library |
 | `update.check` / `update.install` | — | state; progress comes with the event `update` |
@@ -77,6 +80,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 - `runs`: the full list after a new run, `added` is its id.
 - `sync`: what another window has changed, `from` is its id. `reload`, `roadsCleared`: another library, erased map.
 - `update`: `status` (`idle`, `checking`, `upToDate`, `available`, `downloading`, `ready`, `failed`), `version`, `notes`, `error`.
+- `screens`: phones connected to this computer, fields as in the answer of `screens.set`.
 - `link`: state of the connection between driver and engineer, fields as in the answer of `link.*`.
 - `notice`: `text`, a message for the user.
 

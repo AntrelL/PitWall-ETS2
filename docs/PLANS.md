@@ -71,14 +71,21 @@ Used by: [extra screens](#extra-screens-phones-tablets-small-displays), [several
 
 ## Extra screens: phones, tablets, small displays
 
+**Panels** (idea of the owner, 2026-12-29). A panel is a template: a size and widgets placed freely, each a number, a bar or a round dial. It is made once
+in the editor and shown anywhere: as a window of any size on this computer, or on a phone or tablet. One code draws it everywhere (`src/ui/panel.js`).
+
 The driver puts a phone behind the wheel and sees a dashboard; the engineer may use any spare screen the same way.
+
+Done in 0.10.0: page in the browser, QR code or typed address, list of devices with their size, five ready layouts, one with round dials, read-only (`src/app/screens.cpp`, `src/ui/phone.html`).
+It sends the values about 20 times a second as server-sent events. Left: the layout editor, every frame of the game, measuring the delay, the Android app.
 
 - A screen is one of the roles of a [device](#devices-one-way-to-connect-everything) and is added like any other.
 - A device opens an address of the driver's (or engineer's) program in its browser, nothing is installed. A QR code with the address and
   a key is shown in the program. This is the same local server Linux needs, so it comes together with it.
 - The list of devices: name, resolution and orientation, taken from the device itself or typed in. Each has its own layout.
 - Layout editor in the program: a frame with the proportions of the device and widgets that snap to a grid and to each other: revs with the
-  zones of the car, gear, speed, lap time and gap, flags, fuel, temperatures, damage, start guide, map, radio state.
+  zones of the car, gear, speed, lap time and gap, flags, fuel, temperatures, damage, start guide, map, radio state. Asked for by the owner on 2026-12-29: revs, speed, fuel and temperatures can each be a number, a bar or a round dial
+  with a needle, so that a complete dashboard of a real car can be put together, with its warning lamps (lights, hazard, handbrake, oil, battery).
 - The device shows only the layout, full screen, and cannot control anything.
 - Low delay: a separate small binary message with the values the layout needs, sent with every frame of the game instead of the 20 per second
   of `live`; over WebSocket with TCP_NODELAY in the local network. The device draws the newest value at once, without the smoothing of maps.

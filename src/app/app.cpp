@@ -30,6 +30,7 @@ App::App(Host host, fs::path dataDir, std::string pluginDll, bool demo, std::str
     link_.onLink = [this](bool up) { if (up) { askDriver("library", "library", Json::object()); send("reload", {{"from", 0}}); } else { missingRuns_.clear(); fetching_ = false; libraryIn_ = -1; } };
     startLink(invite);
     openLibrary(!link_.remote() && (demo || config_.value("demo", false)));
+    try { startScreens(); } catch (const std::exception&) { config_["screens"]["on"] = false; }
     if (selftest_.empty()) { updatePlugin(); updater_.check(); }
 }
 
@@ -189,7 +190,8 @@ void App::saveConfig() { writeFileAtomic(dataDir_ / "config.json", dump(config_)
 void App::send(const char* event, const Json& data) {
     const std::string name = event, t = "{\"event\":\"" + name + "\",\"data\":" + dump(data) + "}";
     host_.post(0, t);
-    if (name != "update" && name != "lang" && name != "notice" && name != "link" && name != "ptt") link_.broadcast(name, data, t);
+    toScreens(name, data);
+    if (name != "screens" && name != "update" && name != "lang" && name != "notice" && name != "link" && name != "ptt") link_.broadcast(name, data, t);
 }
 
 void App::post(int window, const std::string& text, bool bulk) { if (window >= Link::kStep) link_.answer(window, text, bulk); else host_.post(window, text); }
@@ -203,7 +205,7 @@ static bool allowedRemotely(const std::string& m) {
            m == "garage.state" || m == "garage.scan" || m == "garage.save" || m == "garage.install" || starts(m, {"tracks.", "runs.", "record.", "race.", "pit.", "markers.", "radio.", "garage.preset.", "team."});
 }
 // Requests about this computer itself are never sent to the driver.
-static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo."}); }
+static bool ownBusiness(const std::string& m) { return starts(m, {"window.", "dev.", "ui.", "lang.", "update.", "file.", "link.", "demo.", "screens."}); }
 // Without the driver the engineer still has the copied library.
 static bool worksOffline(const std::string& m) { return m == "state" || m == "game.state" || m == "race.reference" || starts(m, {"tracks.", "runs."}); }
 
@@ -218,6 +220,76 @@ void App::startLink(const std::string& invite) {
         else link_.listen(l.value("listen", "off"), uint16_t(l.value("port", int(kLinkPort))), l["key"]);
     } catch (const std::exception& e) { l["listen"] = "off"; l["invite"] = ""; }
     saveConfig();
+}
+
+// ---- phones ------------------------------------------------------------------
+static bool knownLayout(const std::string& l) { return l == "race" || l == "revs" || l == "times" || l == "car" || l == "dials"; }
+
+void App::startScreens() {
+    Json& c = config_["screens"];
+    if (!c.is_object()) c = Json::object();
+    if (!c.contains("devices") || !c["devices"].is_object()) c["devices"] = Json::object();
+    if (c.value("key", "").empty()) c["key"] = newLinkKey();
+    screens_.reset();
+    if (!c.value("on", false)) return;
+    // Automated checks run side by side: any free port, and nothing outside of this computer.
+    screens_ = std::make_unique<Screens>(selftest_.empty() ? uint16_t(c.value("port", int(kScreensPort))) : uint16_t(0), c["key"], !selftest_.empty() || c.value("local", false), host_.phonePage);
+    screens_->onOpen = [this](const Screens::Hello& h) {
+        Json& all = config_["screens"]["devices"];
+        if (!all.contains(h.id) && all.size() >= 20) for (auto it = all.begin(); it != all.end(); ++it) if (!screens_->online(it.key())) { all.erase(it); break; }
+        Json& d = all[h.id];
+        const Json was = d;
+        if (!d.is_object()) d = {{"layout", "race"}};
+        d["name"] = clean(h.name.empty() ? "Screen" : h.name); d["w"] = h.w; d["h"] = h.h;
+        if (d != was) saveConfig();
+        showLayout(h.id);
+        send("screens", screens());
+    };
+    screens_->onClose = [this] { send("screens", screens()); };
+}
+
+Json App::screens() const {
+    const Json c = config_.value("screens", Json::object());
+    Json out{{"on", !!screens_}, {"addresses", Json::array()}, {"devices", Json::array()}};
+    if (!screens_) return out;
+    std::vector<std::string> ips = localAddresses();
+    if (!selftest_.empty()) ips = {"127.0.0.1"};
+    for (const std::string& ip : ips) out["addresses"].push_back("http://" + ip + ":" + std::to_string(screens_->port()) + "/?k=" + c.at("key").get<std::string>());
+    for (const auto& [id, d] : c.at("devices").items()) { Json j = d; j["id"] = id; j["online"] = screens_->online(id); out["devices"].push_back(std::move(j)); }
+    return out;
+}
+
+void App::showLayout(const std::string& device) {
+    if (!screens_) return;
+    for (const auto& [id, d] : config_["screens"]["devices"].items())
+        if (device.empty() || device == id) screens_->send(id, dump({{"layout", d.value("layout", "race")}, {"lang", english() ? "en" : "ru"}}));
+}
+
+// Only what the dashboards draw: a phone gets a short message instead of the whole live event.
+void App::toScreens(const std::string& event, const Json& d) {
+    if (!screens_ || !screens_->active()) return;
+    if (event == "race" && d.value("type", "") == "pit" && d.contains("say")) { screens_->send("", dump({{"say", d["say"]}})); return; }
+    if (event != "live") return;
+    Json l{{"connection", d.at("connection")}};
+    if (d.contains("car")) {
+        const Json &c = d["car"], &s = d["state"], &race = d["race"];
+        l["car"] = {{"speed", c["speed"]}, {"rpm", c["rpm"]}, {"gear", c["gear"]}, {"fuel", c["fuel"]}};
+        l["capacity"] = s["fuelCapacity"];
+        const double limit = s["rpmLimit"];
+        l["rpmLimit"] = limit;
+        l["zones"] = s["revZones"].size() == 3 ? s["revZones"] : Json{limit * .6, limit * .92, limit * .97};
+        l["water"] = s["waterTemp"]; l["oil"] = s["oilTemp"]; l["brakes"] = s["brakeTemp"];
+        for (const char* k : {"fuelWarning", "waterWarning", "oilWarning"}) l[k] = s[k];
+        double wear = 0; for (const Json& w : s["wear"]) wear = std::max(wear, w.get<double>());
+        l["wear"] = wear;
+        if (race.contains("run")) {
+            const Json& r = race["run"];
+            l["elapsed"] = r["elapsed"]; l["lap"] = r["lap"]; l["laps"] = r["plannedLaps"]; l["delta"] = race.value("delta", Json());
+            if (r.contains("left")) l["left"] = r["left"];
+            if (!r["passes"].empty() && !r["passes"].back()["missed"].get<bool>()) l["sector"] = r["passes"].back()["segment"];
+        }
+    }
+    screens_->live(dump({{"live", l}}));
 }
 
 Json App::radio() const {
@@ -259,6 +331,7 @@ void App::linkAnswer(int window, const std::string& method, const Json& p, const
 
 void App::linkEvent(const std::string& t) {
     host_.post(0, t);
+    if (screens_ && screens_->active() && (t.starts_with("{\"event\":\"live\"") || t.starts_with("{\"event\":\"race\""))) try { const Json m = Json::parse(t); toScreens(m.at("event"), m.at("data")); } catch (const std::exception&) {}
     if (t.starts_with("{\"event\":\"runs\"") || t.starts_with("{\"data\":{") || t.starts_with("{\"event\":\"reload\"")) libraryIn_ = 1;   // runs, sync, reload
 }
 
@@ -384,6 +457,7 @@ void App::feed(const MotionSample& s) {
 
 void App::tick(double seconds) {
     link_.poll();
+    if (screens_) screens_->poll();
     if (learning_) {
         if (const std::string b = input::learn(); !b.empty()) { learning_ = false; const bool cancel = b == "key:27"; send("ptt", {{"learned", cancel ? "" : b}, {"name", cancel ? "" : input::name(b)}}); talkHeld_ = true; }
     } else if (!talkButton_.empty()) {
@@ -522,7 +596,7 @@ Json App::gameState() const {
 // What belongs to this copy of the program even when the rest comes from the driver.
 Json App::ownState() const {
     return {{"version", PITWALL_VERSION}, {"dataDir", pathUtf8(dataDir_)}, {"selftest", selftest_}, {"lang", config_.value("lang", "ru")},
-            {"ui", config_.value("ui", Json::object())}, {"update", updateState()}, {"link", link_.state()}};
+            {"ui", config_.value("ui", Json::object())}, {"update", updateState()}, {"link", link_.state()}, {"screens", screens()}};
 }
 
 Json App::state() const {
@@ -648,6 +722,27 @@ Json App::call(const std::string& method, const Json& p) {
         const Json invites = link_.state()["invites"];
         host_.launch(dataDir_ / "engineer", link_.state()["listen"] == "pc" ? invites.at(0).get<std::string>() : makeInvite("127.0.0.1", uint16_t(config_["link"].value("port", int(kLinkPort))), config_["link"]["key"]));
         return link_.state();
+    }
+
+    // ---- phones
+    if (method == "screens.set") {
+        Json& c = config_["screens"];
+        if (p.value("newKey", false)) { c["key"] = newLinkKey(); c["devices"] = Json::object(); }
+        c["on"] = p.value("on", c.value("on", false));
+        try { startScreens(); } catch (...) { c["on"] = false; saveConfig(); send("screens", screens()); throw; }
+        saveConfig(); send("screens", screens());
+        return screens();
+    }
+    if (method == "screens.layout") {
+        const std::string id = p.at("id"), layout = p.at("layout");
+        Json& all = config_["screens"]["devices"];
+        if (!all.contains(id) || !knownLayout(layout)) throw std::runtime_error("Такого устройства нет");
+        all[id]["layout"] = layout; saveConfig(); showLayout(id); send("screens", screens());
+        return screens();
+    }
+    if (method == "screens.forget") {                           // comes back when it connects again; a new code keeps it out
+        config_["screens"]["devices"].erase(p.at("id").get<std::string>()); saveConfig(); send("screens", screens());
+        return screens();
     }
 
     // ---- tracks
@@ -889,6 +984,7 @@ Json App::call(const std::string& method, const Json& p) {
         if (l != "ru" && l != "en") throw std::runtime_error("Неизвестный язык");
         config_["lang"] = l; saveConfig(); hud_.setEnglish(english());
         send("lang", {{"lang", l}});
+        showLayout("");
         return true;
     }
 
