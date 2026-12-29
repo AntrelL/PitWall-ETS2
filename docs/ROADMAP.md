@@ -3,7 +3,7 @@
 ## Next
 
 1. **The first session with the real game**, step by step: [GAME-CHECK.md](GAME-CHECK.md). Everything below builds on what it shows.
-2. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop, so that routes lead to places nobody has driven to yet. The game tells the plugin only where the car is, not the roads (asked for by the owner on 2026-12-29).
+2. Road network from the game files (`base_map.scs` and DLC) instead of the real backdrop, so that routes lead to places nobody has driven to yet. The game tells the plugin only where the car is, not the roads (asked for by the owner on 2026-12-29). In the first real session the map was nearly empty because of this. Checked: `Archive` opens `base_map.scs` of 1.62.4.2 and reads all 282 sectors of `map/europe` (`.base`, format 907); left are parsing them, the DLC archives and drawing.
 3. Routes by points along these roads; along driven roads they work already — [plan](PLANS.md#routes-by-points).
 4. The real sound of the game behind the driver's voice — [plan](PLANS.md#radio).
 5. Linux on the driver's computer with the real game, then HUD and console there — [LINUX.md](LINUX.md#checked).
@@ -26,16 +26,16 @@ The game is on the development computer since 2026-12-29. What has no tick was o
 
 - [x] The plugin loads, `game.log.txt` shows no missing channels (2026-12-29, Windows)
 - [x] Timing accuracy at a steady speed is below 1 ms: 0.03 ms measured over 637 frames (2026-12-29, Scania Streamline)
-- [ ] Position and heading of the car match the map, the HUD arrows point right
+- [ ] Position and heading of the car match the map, the HUD arrows point right. Heading agrees with the movement within 0.2°; the place cannot be judged until the map has roads
 - [ ] Reference point of the car: the box may have to move to the front bumper
 - [ ] The HUD is visible over the game in a borderless window
 - [ ] The console opens with `~` under the Russian keyboard layout, commands work, `g_set_weather` takes 0 and 1
 - [ ] Fields `money_account` and `experience_points` in a 1.62 save, the level after loading is the same
 - [ ] Slip: near 0 when rolling straight and in bends; scale of the wheel speed, positions and order of wheels in mods. Seen with a Scania: median 0.2 % while rolling, lock-up under full brake; bends and wheelspin are left
-- [ ] G-force: directions of the acceleration axes
-- [ ] Lamps: indicators, hazard lights, low and high beam, parking brake, warnings; "R" in reverse
+- [x] G-force: directions of the acceleration axes (seen by the owner, 2026-12-29)
+- [x] Lamps: indicators, hazard lights, low and high beam, parking brake (seen by the owner, 2026-12-29). Warning lamps and "R" on the screen were not looked at
 - [ ] Drift: the arrow leans to the side the car slides to, and stays away on a straight road
-- [ ] Time in the game on the map is the same as in the truck
+- [x] Time in the game on the map is the same as in the truck (2026-12-29)
 - [ ] Dashboard on the driver's phone (1080 × 2400): both looks, both ways up, delay, changes made by the engineer
 - [ ] Cities on the map match the game
 - [ ] Car names from mods, the car id equals the folder in the mod
