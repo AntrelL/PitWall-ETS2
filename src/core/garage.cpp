@@ -18,13 +18,29 @@ const std::vector<Field>& setupFields() {
         {"engine", "rpm_range_low_gear", Field::Range, 500, 20000},
         {"engine", "rpm_range_high_gear", Field::Range, 500, 20000},
         {"engine", "engine_brake", Field::Number, 0, 10},
+        {"engine", "flywheel_inertia", Field::Number, 0.01, 50},
         {"transmission", "differential_ratio", Field::Number, 0.3, 20},
         {"transmission", "ratios_forward", Field::List, 0.1, 40},
         {"transmission", "ratios_reverse", Field::List, -40, -0.1},
         {"transmission", "stall_torque_ratio", Field::Number, 1, 5},
+        {"transmission", "shift_time", Field::Number, 0.01, 5},
         {"chassis", "kerb_weight", Field::List, 100, 30000},
         {"chassis", "powered_axle", Field::Flag, 0, 1},
         {"chassis", "tank_size", Field::Number, 5, 3000},
+        // Of this car only, unlike the physics below. Most mods leave them out, then the game takes the values of a truck.
+        {"chassis", "cog_height", Field::Number, 0.05, 3},
+        {"chassis", "sway_bar_stiffness", Field::Number, 0, 50},
+        {"chassis", "suspension_damping_factor", Field::List, 0.01, 5},
+        {"chassis", "caster_angle", Field::Number, 0, 15},
+        {"chassis", "max_steering_angle", Field::Number, 10, 70},
+        {"chassis", "brake_rotor_diameter", Field::List, 0.1, 1},
+        {"chassis", "air_resistance", Field::Number, 0.01, 10},
+        {"f_tire", "grip_factor", Field::Number, 0.1, 5},
+        {"r_tire", "grip_factor", Field::Number, 0.1, 5},
+        {"f_tire", "wet_grip", Field::Number, 0.1, 10},
+        {"r_tire", "wet_grip", Field::Number, 0.1, 10},
+        {"f_tire", "roll_resistance", Field::Number, 0.1, 50},
+        {"r_tire", "roll_resistance", Field::Number, 0.1, 50},
         {"physics", "brake_torque_factor", Field::Number, 0.1, 10},
         {"physics", "brake_balance", Field::Number, 0.3, 3},
         {"physics", "damping_scaling_front_factor", Field::Number, 0.1, 10},
@@ -41,6 +57,16 @@ const std::vector<Field>& setupFields() {
     };
     return fields;
 }
+
+const std::vector<Part>& Car::parts(const std::string& part) const {
+    if (part == "engine") return engines;
+    if (part == "transmission") return transmissions;
+    if (part == "chassis") return chassis;
+    if (part == "f_tire") return frontTires;
+    if (part == "r_tire") return rearTires;
+    throw std::runtime_error("Unknown part " + part);
+}
+static bool isTire(const std::string& where) { return where.starts_with("f_tire/") || where.starts_with("r_tire/"); }
 
 static const Field* field(const std::string& part, const std::string& key) {
     for (const Field& f : setupFields()) if (part == f.part && key == f.key) return &f;
@@ -236,6 +262,9 @@ void Garage::scan(const std::vector<fs::path>& folders, const fs::path& game) {
             };
             c.engines = collect("engine"); c.transmissions = collect("transmission"); c.chassis = collect("chassis");
             if (c.chassis.empty()) continue;                       // leftovers, not a car
+            // Tyres lie in a folder shared by all cars: the ones that came with this car are its own.
+            for (const char* kind : {"f_tire", "r_tire"}) for (const auto& f : owner.files->list(std::string("def/vehicle/") + kind))
+                if (!f.folder && f.name.ends_with(".sii")) if (Part q = part(kind, std::string("def/vehicle/") + kind + "/" + f.name); !q.source.empty()) (kind[0] == 'f' ? c.frontTires : c.rearTires).push_back(std::move(q));
             // A package with one car is named after it; in a pack the car names itself.
             const auto manifest = owner.files->read("manifest.sii");
             const auto about = manifest ? sii::parse(*manifest) : std::vector<sii::Attribute>{};
@@ -275,7 +304,7 @@ std::string Garage::build(const std::map<std::string, Json>& setups, const Json&
         const size_t before = files.size();
         for (const auto& [where, values] : setup.items()) {
             if (where == "physics" || values.empty()) continue;
-            const std::string path = "def/vehicle/truck/" + id + "/" + where;
+            const std::string path = (isTire(where) ? "def/vehicle/" : "def/vehicle/truck/" + id + "/") + where;
             std::string t = text(path);
             if (t.empty()) throw std::runtime_error("Файл машины не читается: " + where);
             applyValues(where.substr(0, where.find('/')), values, t);

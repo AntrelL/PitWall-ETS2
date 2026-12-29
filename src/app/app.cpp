@@ -165,7 +165,7 @@ Json App::garageState() const {
         Json engines = parts(c.engines);                                     // each with its calculated zones
         for (size_t i = 0; i < engines.size(); ++i) engines[i]["zones"] = autoZones(c, c.engines[i], setups_, id == fitted_.id ? fitted_.rpmLimit : 0);
         cars.push_back({{"id", id}, {"name", clean(c.name)}, {"package", c.package}, {"packed", c.packed}, {"icon", c.icon.empty() ? "" : "data:image/jpeg;base64," + base64(c.icon)},
-                        {"engine", engines}, {"transmission", parts(c.transmissions)}, {"chassis", parts(c.chassis)}});
+                        {"engine", engines}, {"transmission", parts(c.transmissions)}, {"chassis", parts(c.chassis)}, {"f_tire", parts(c.frontTires)}, {"r_tire", parts(c.rearTires)}});
     }
     bool first = true;
     for (const fs::path& f : modFolders()) { std::error_code ec; folders.push_back({{"path", pathUtf8(f)}, {"own", first}, {"exists", fs::is_directory(f, ec)}}); first = false; }

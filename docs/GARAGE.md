@@ -70,6 +70,8 @@ when the calculation does not suit. `--demo` works with the demo data, `--data` 
 ## Physics
 
 `def/vehicle/physics.sii` (`physics2.sii` in some other versions of the game; brakes, dampers, anti-roll bars, tyre slip) is one file for all cars.
+The game has no downforce. What replaces it belongs to one car: `grip_factor` of its tyres, `cog_height`, `sway_bar_stiffness`, `caster_angle` and `suspension_damping_factor`
+of its chassis. Most mods leave them out and get the values of a truck. With them a car can have its real mass.
 Setups start from the file of the game itself. Some car mods bring their own copy and with it change every other car while they are on; "PitWall Setup" above them wins.
 The setup of the car installed last is in effect.
 

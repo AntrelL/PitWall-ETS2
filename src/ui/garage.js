@@ -6,7 +6,10 @@ const FieldInfo = {
   brake_torque_factor: ['Тормозное усилие', '×', .1], brake_balance: ['Баланс тормозов вперёд', '×', .05], damping_scaling_front_factor: ['Амортизаторы спереди', '×', .1], damping_scaling_rear_factor: ['Амортизаторы сзади', '×', .1],
   sway_bar_stiffness_factor: ['Жёсткость стабилизаторов', '×', .1], air_resistance: ['Сопротивление воздуха', '', .1], slip_longitudinal_factor: ['Продольное скольжение шин', '', .01], slip_lateral_factor: ['Боковое скольжение шин', '', .01],
   rain_braking_difficulty: ['Снижение торможения в дождь', '', .05], bristle_stiffness_longitudinal_factor: ['Жёсткость шин вдоль', '×', .1], bristle_stiffness_lateral_factor: ['Жёсткость шин вбок', '×', .1],
-  inertia_scaling_const: ['Инерция маховика', '×', .1], cabin_mass: ['Масса кабины', 'кг', 50]
+  inertia_scaling_const: ['Инерция маховика', '×', .1], cabin_mass: ['Масса кабины', 'кг', 50],
+  cog_height: ['Высота центра тяжести', 'м', .02], sway_bar_stiffness: ['Стабилизатор этой машины', '', .5], suspension_damping_factor: ['Амортизаторы этой машины', '', .05], caster_angle: ['Кастор: возврат руля', '°', .5],
+  max_steering_angle: ['Наибольший угол колёс', '°', 1], brake_rotor_diameter: ['Тормозные диски', 'м', .01], flywheel_inertia: ['Инерция маховика этой машины', '', .05], shift_time: ['Время переключения', 'с', .05],
+  grip_factor: ['Сцепление шин', '×', .05], wet_grip: ['Сцепление в дождь', '', .1], roll_resistance: ['Сопротивление качению', '', .5]
 };
 const GarageState = { data: null, car: '', part: {}, take: { engine: true, transmission: true, chassis: false, physics: true } };          // kept while the user walks between the pages
 
@@ -73,13 +76,17 @@ function GarageView() {
     const text = base == null ? 'как в игре' : pair ? base.join(' – ') : String(+base.toFixed(4));
     return h('div.field-row', { class: changed ? 'changed' : '' }, h('span', {}, name), input, h('span.dim', {}, unit), changed ? h('button.quiet.back', { title: 'Вернуть заводское значение', disabled: locked, onclick: () => edit(kind, key, undefined) }, '↺ ' + text) : h('span.faint.back', {}, base == null ? 'как в игре' : ''));
   }
+  // One number per axle. The mod may have none: then the first number typed goes to both axles.
+  const perAxle = (kind, key, locked) => [0, 1].map(i => { const v = value(kind, key), changed = key in own(kind);
+    return h('div.field-row', { class: changed ? 'changed' : '' }, h('span', {}, [FieldInfo[key][0], i ? 'сзади' : 'спереди'].map(L).join(', ')), number(kind, key, v && v[i], (x, o) => { const n = v ? [...v] : [x, x]; if (x !== undefined) n[i] = x; edit(kind, key, x === undefined ? undefined : n, o); }, FieldInfo[key][2], locked),
+      h('span.dim', {}, FieldInfo[key][1]), changed ? h('button.quiet.back', { title: 'Вернуть заводское значение', disabled: locked, onclick: () => edit(kind, key, undefined) }, '↺') : h('span')); });
   function section(kind, title, body) {
     const c = car(), parts = kind === 'physics' ? [] : c[kind], p = kind === 'physics' ? st.data.physics : chosen(kind);
     const head = h('div.row.between', {}, h('h2', {}, title), parts.length > 1 ? h('select', { style: 'max-width:300px', 'aria-label': title, onchange: e => { st.part[st.car + kind] = e.target.value; render(); } }, parts.map(q => h('option', { value: q.file, selected: q === p }, q.name || q.file))) : p && h('span.dim.ell', {}, p.name || p.source));
     if (kind !== 'physics' && p && !p.readable) return h('div.card', {}, head, h('p.dim', {}, 'Автор мода закодировал этот файл, а открытой копии рядом нет. Изменить его нельзя.'));
     return h('div.card', {}, head, body());
   }
-  const PartNames = { engine: 'Двигатель', transmission: 'Коробка передач', chassis: 'Шасси', physics: 'Тормоза, подвеска, шины' }, Authors = { engineer: 'Инженер', driver: 'Пилот', 'car.exe': 'car.exe' };
+  const PartNames = { engine: 'Двигатель', transmission: 'Коробка передач', chassis: 'Шасси', f_tire: 'Передние шины', r_tire: 'Задние шины', physics: 'Тормоза, подвеска, шины' }, Authors = { engineer: 'Инженер', driver: 'Пилот', 'car.exe': 'car.exe' };
   const fieldName = key => L(key === 'ratios_forward' ? 'Передачи' : key === 'torque_curve' ? 'Кривая момента' : key === 'kerb_weight' ? 'Масса' : key === 'powered_axle' ? 'Привод' : (FieldInfo[key] || [key])[0]);
   // Setups without a car: kept under a name and taken over by any other car, whole or in parts.
   function presetsCard() {
@@ -130,16 +137,18 @@ function GarageView() {
       c.packed && h('div.note', {}, 'Мод лежит внутри zip. Распакуйте архив в папку модов: сама игра такие не читает.'),
       !t && h('div.note', {}, 'Это заводские значения мода. Создайте настройку, чтобы их менять. Сам мод машины остаётся нетронутым.'),
       h('div.cards', {},
-        section('engine', 'Двигатель', () => ['torque', 'rpm_limit', 'rpm_idle', 'rpm_limit_neutral', 'engine_brake', 'rpm_range_power', 'rpm_range_low_gear', 'rpm_range_high_gear'].map(k => row('engine', k, locked))),
+        section('engine', 'Двигатель', () => ['torque', 'rpm_limit', 'rpm_idle', 'rpm_limit_neutral', 'engine_brake', 'flywheel_inertia', 'rpm_range_power', 'rpm_range_low_gear', 'rpm_range_high_gear'].map(k => row('engine', k, locked))),
         zonesCard(),
-        section('transmission', 'Коробка передач', () => [row('transmission', 'differential_ratio', locked), row('transmission', 'stall_torque_ratio', locked),
+        section('transmission', 'Коробка передач', () => [row('transmission', 'differential_ratio', locked), row('transmission', 'stall_torque_ratio', locked), row('transmission', 'shift_time', locked),
           h('div.gearlist', {}, ratios.map((r, i) => h('div.field-row', { class: own('transmission').ratios_forward && (factory('transmission').ratios_forward || [])[i] !== r ? 'changed' : '' }, h('span', {}, (i + 1) + ' передача'), number('transmission', 'ratios_forward', r, (x, o) => setGear(i, x, o), .01, locked), h('span'), h('span.num.dim.back', {}, limit ? `${exact ? '' : '≈ '}${Math.round(topSpeed(r, diff, limit))} км/ч` : '')))),
           ratios.length > 0 && h('div.row.wrap', {}, h('button', { disabled: locked || ratios.length >= 16, onclick: () => edit('transmission', 'ratios_forward', [...ratios, +(ratios[ratios.length - 1] * .85).toFixed(3)]) }, 'Добавить передачу'), h('button', { disabled: locked || ratios.length < 2, onclick: () => edit('transmission', 'ratios_forward', ratios.slice(0, -1)) }, 'Удалить последнюю'), back('transmission', 'ratios_forward'))]),
         section('chassis', 'Шасси', () => [
           weights.map((w, i) => h('div.field-row', { class: own('chassis').kerb_weight && factory('chassis').kerb_weight[i] !== w ? 'changed' : '' }, h('span', {}, ['Масса, ', axle(i, weights.length)].map(L).join('')), number('chassis', 'kerb_weight', w, (x, o) => { const n = [...weights]; n[i] = x === undefined ? factory('chassis').kerb_weight[i] : x; edit('chassis', 'kerb_weight', n, o); }, 50, locked), h('span.dim', {}, 'кг'), h('span'))),
           weights.length > 0 && back('chassis', 'kerb_weight'),
           axles.length > 0 && h('div.field-row', {}, h('span', {}, 'Привод'), h('div.row.wrap', { style: 'grid-column:2/-1' }, axles.map((on, i) => h('label.check', {}, h('input', { type: 'checkbox', checked: on, disabled: locked, onchange: e => { const n = [...axles]; n[i] = e.target.checked; if (!n.some(Boolean)) { toast('Хотя бы одна ось должна быть ведущей', { error: true }); render(); return; } edit('chassis', 'powered_axle', n); } }), axle(i, axles.length))))),
-          row('chassis', 'tank_size', locked)]),
+          row('chassis', 'tank_size', locked), ...['cog_height', 'sway_bar_stiffness', 'caster_angle', 'max_steering_angle', 'air_resistance'].map(k => row('chassis', k, locked)),
+          ...perAxle('chassis', 'suspension_damping_factor', locked), ...perAxle('chassis', 'brake_rotor_diameter', locked)]),
+        ...[['f_tire', 'Передние шины'], ['r_tire', 'Задние шины']].filter(([k]) => c[k].length).map(([k, name]) => section(k, name, () => ['grip_factor', 'wet_grip', 'roll_resistance'].map(q => row(k, q, locked)))),
         section('physics', 'Тормоза, подвеска, шины', () => !st.data.physics ? h('p.dim', {}, 'Общий файл физики не найден. Он появится, когда будет указана папка игры.')
           : [h('p.dim', {}, 'Физика в игре одна на все машины. Действует настройка той машины, которую вы установили последней.'), ['brake_torque_factor', 'brake_balance', 'damping_scaling_front_factor', 'damping_scaling_rear_factor', 'sway_bar_stiffness_factor', 'slip_longitudinal_factor', 'slip_lateral_factor', 'bristle_stiffness_longitudinal_factor', 'bristle_stiffness_lateral_factor', 'air_resistance', 'inertia_scaling_const', 'cabin_mass', 'rain_braking_difficulty'].filter(k => k in st.data.physics.values).map(k => row('physics', k, locked))]), presetsCard(), historyCard()));
   }

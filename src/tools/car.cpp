@@ -17,7 +17,7 @@ const char* kHelp = R"(car.exe <command>            answers with JSON, errors go
   show <car>                           factory values, the setup in use, rev zones, speed in every gear, what looks wrong
   fields                               every value that can be changed, with its limits
   set <car> part.key=value ...         changes the setup in use, or --setup NAME (created when missing, then used)
-                                       part: engine, transmission, chassis, physics; value: JSON or the word factory
+                                       part: engine, transmission, chassis, f_tire, r_tire, physics; value: JSON or the word factory
                                        --file NAME.sii when the car has several engines and the like
   use <car> <setup name>|factory       which setup is in use
   zones <car> auto | GREEN YELLOW RED  rev counter: calculated or by hand
@@ -45,10 +45,7 @@ const Car& find(const Garage& g, const std::string& id) {
     throw std::runtime_error("No car \"" + id + "\". Found:" + known);
 }
 const std::vector<Part>& partsOf(const Car& c, const std::string& part) {
-    if (part == "engine") return c.engines;
-    if (part == "transmission") return c.transmissions;
-    if (part == "chassis") return c.chassis;
-    throw std::runtime_error("Unknown part " + part);
+    return c.parts(part);
 }
 
 Json show(const Garage& g, const Car& c) {
@@ -56,7 +53,7 @@ Json show(const Garage& g, const Car& c) {
     Json out{{"id", c.id}, {"name", c.name}, {"package", c.package}, {"setup", "factory"}, {"setups", Json::array()}, {"warnings", Json::array()}};
     for (const Json& s : e["setups"]) { out["setups"].push_back(s["name"]); if (s["id"] == e["active"]) out["setup"] = s["name"]; }
     const auto warn = [&](const std::string& t) { out["warnings"].push_back(t); };
-    for (const char* part : {"engine", "transmission", "chassis"}) for (const Part& p : partsOf(c, part)) {
+    for (const char* part : {"engine", "transmission", "chassis", "f_tire", "r_tire"}) for (const Part& p : partsOf(c, part)) {
         Json j{{"file", fileName(p)}, {"name", p.name}, {"source", p.source}};
         const Json changed = active.value(std::string(part) + "/" + fileName(p), Json::object());
         if (!p.readable) { j["readable"] = false; warn(fileName(p) + " is encoded, its values are unknown"); }

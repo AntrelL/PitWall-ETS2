@@ -423,6 +423,16 @@ static void garage(const fs::path& dir) {
         const fs::path only = dir / "only";
         writeFileAtomic(only / Garage::kPackage, Garage::emptyPackage());
         const auto a = Archive::open(only / Garage::kPackage); CHECK(a && a->read("manifest.sii") && a->list("def").empty());
+        // Tyres are kept outside the folder of the car; what the mod leaves out is added.
+        const auto file = [](const char* type) { return std::string("SiiNunit\n{\n") + type + " : .x\n{\n\tname: \"Stock\"\n}\n}\n"; };
+        writeFileAtomic(dir / "tyres" / "t.scs", makeZip({{"def/vehicle/truck/t.one/data.sii", file("accessory_truck_data")}, {"def/vehicle/truck/t.one/chassis/c.sii", file("accessory_chassis_data")}, {"def/vehicle/f_tire/w.sii", file("accessory_wheel_data")}}));
+        Garage t; t.scan({dir / "tyres"}, {});
+        CHECK(t.cars().count("t.one") && t.cars().at("t.one").frontTires.size() == 1 && t.cars().at("t.one").rearTires.empty());
+        const Json grip{{"f_tire/w.sii", {{"grip_factor", 1.7}}}, {"chassis/c.sii", {{"cog_height", 0.2}, {"suspension_damping_factor", {0.5, 0.4}}}}};
+        Garage::validate(grip);
+        writeFileAtomic(dir / "tyres" / "out.scs", t.build({{"t.one", grip}}, Json::object()));
+        const auto made = Archive::open(dir / "tyres" / "out.scs"); CHECK(made != nullptr);
+        if (made) { const auto w = made->read("def/vehicle/f_tire/w.sii"), c = made->read("def/vehicle/truck/t.one/chassis/c.sii"); CHECK(w && sii::value(sii::parse(*w), "grip_factor") == "1.7" && c && sii::values(sii::parse(*c), "suspension_damping_factor").size() == 2); }
         // Physics starts from the file of the game, not from the copy in a car mod.
         const auto physics = [](const char* v) { return makeZip({{"def/vehicle/physics.sii", std::string("SiiNunit\n{\nphysics_data : .phdata\n{\n\tbrake_balance: ") + v + "\n}\n}\n"}}); };
         writeFileAtomic(only / "car.scs", physics("9.0")); writeFileAtomic(dir / "game" / "def.scs", physics("1.1"));

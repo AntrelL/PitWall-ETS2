@@ -66,10 +66,9 @@ Json presetFor(const Json& preset, const Garage& g, const Car& c, const std::vec
     missing = Json::array();
     for (const auto& [part, values] : preset.items()) {
         if (std::find(wanted.begin(), wanted.end(), part) == wanted.end()) continue;
-        const auto& parts = part == "engine" ? c.engines : part == "transmission" ? c.transmissions : c.chassis;
         const Part* to = nullptr;
         if (part == "physics") { if (g.physics()) to = &*g.physics(); }
-        else for (const Part& p : parts) if (p.readable) { to = &p; break; }
+        else for (const Part& p : c.parts(part)) if (p.readable) { to = &p; break; }
         Json fits = Json::object();
         for (const auto& [key, v] : values.items()) {
             // Axles have to be as many as the car has; a pair of revs is written only where the file has one.

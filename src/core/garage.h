@@ -11,7 +11,7 @@ namespace pitwall {
 
 struct Field {
     enum Kind { Number, Flag, Range, List, Curve };       // Range: (a, b); List: one number per line; Curve: (rpm, share) per line
-    const char* part;                                     // engine, transmission, chassis, physics
+    const char* part;                                     // engine, transmission, chassis, f_tire, r_tire, physics
     const char* key;                                      // attribute of the definition
     Kind kind;
     double min, max;
@@ -23,7 +23,8 @@ struct Part { std::string file, name, source; bool readable = false; Json values
 struct Car {
     std::string id, name, package, icon;                  // icon: jpg bytes
     bool packed = false;                                  // the package is inside a zip: the game sees it only after unpacking
-    std::vector<Part> engines, transmissions, chassis;
+    std::vector<Part> engines, transmissions, chassis, frontTires, rearTires;
+    const std::vector<Part>& parts(const std::string& part) const;       // by the name used in setups; throws when unknown
 };
 
 // What the running game reports about the vehicle.
