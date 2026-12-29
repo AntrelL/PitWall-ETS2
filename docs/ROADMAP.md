@@ -11,14 +11,15 @@
 7. Car mods for 1.50.4.1 and tuning on the fly — [LIVE-TUNING.md](LIVE-TUNING.md).
 8. Pit stop: repair, fuel and setups only there, money, recovery, bases — [plan](PLANS.md#pit-stop).
 9. Weather forecast and rain map — [plan](PLANS.md#weather).
-10. Extra screens: a phone as a dashboard, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
-11. Team accounting: drivers, their cars, presets, money and experience — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
-12. Several drivers at once, in one team or in rival ones, settings of a team shared with its pits — [plan](PLANS.md#several-drivers).
-13. Race events: solo or several drivers, laps, places and gaps, replay with the data and camera of every driver — [plan](PLANS.md#race-events).
-14. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
-15. Connection over Steam — [STEAM.md](STEAM.md).
-16. Steering wheel and pedals: force and curves for every car, set by the driver or the engineer, for the PXN V10 Pro. Not a priority — [plan](PLANS.md#steering-wheel-and-pedals).
-17. Smaller things: archives with a `.scs` inside, texts in the code in English instead of Russian.
+10. Devices: one way to connect drivers, pits, other teams and screens, with roles that change on the fly. The base for the next points — [plan](PLANS.md#devices-one-way-to-connect-everything).
+11. Extra screens: a phone as a dashboard, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
+12. Team accounting: drivers, their cars, presets, money and experience — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
+13. Several drivers at once, in one team or in rival ones, settings of a team shared with its pits — [plan](PLANS.md#several-drivers).
+14. Race events: solo or several drivers, laps, places and gaps, replay with the data and camera of every driver — [plan](PLANS.md#race-events).
+15. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
+16. Connection over Steam — [STEAM.md](STEAM.md).
+17. Steering wheel and pedals: force and curves for every car, set by the driver or the engineer, for the PXN V10 Pro. Not a priority — [plan](PLANS.md#steering-wheel-and-pedals).
+18. Smaller things: archives with a `.scs` inside, texts in the code in English instead of Russian.
 
 ## To check in the real game 1.50.4.1
 

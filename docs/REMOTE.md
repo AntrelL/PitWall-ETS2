@@ -15,6 +15,8 @@ To try it on one computer press "Open the engineer window on this computer". Acc
 If the engineer is in another network there are two ways: forward TCP port 47800 on the driver's router and use the external address,
 or join the computers with a VPN. Later Steam will replace this: [STEAM.md](STEAM.md).
 
+Planned: one list of devices for drivers, pits, screens and other teams, see [PLANS.md](PLANS.md#devices-one-way-to-connect-everything).
+
 ## What the engineer can do
 
 Tracks, runs, start and stop, messages, guidance, car setups, time and weather in the game.

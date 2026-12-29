@@ -30,10 +30,51 @@ Reworked after the owner heard the sample of 2026-12-29: see [RADIO.md](RADIO.md
 artificial, the numbers to turn are in `Set.next()` of `radio.js`: the loss over the distance, the strength of the slow shadowing, the two limits and the
 hang time of the squelch.
 
+## Devices: one way to connect everything
+
+Asked for by the owner on 2026-12-29. Drivers, engineers, pits of other teams, phones and small screens should all be connected in the same way. The idea of the owner:
+connecting and the role are two things. First two devices get to know each other, then each one says what it is, and that can change at any moment. The
+details below are a proposal.
+
+**1. Connecting, the same for everything.** One side adds a new device (invitation, QR code or, later, a Steam friend), the other side accepts it. From then on both have
+each other in the list "Devices" under a name, and connect again by themselves. A device can be renamed, blocked or removed.
+
+**2. The role, chosen on the device itself.** It is announced to everybody connected and the picture on their side changes at once, without connecting again:
+
+| Role | How others see it | What can be done with it |
+|---|---|---|
+| Driver | Car on the map, telemetry, readiness | Messages, radio, start, guiding, setups |
+| Engineer (pits) | Member of the pit wall | Radio, common log, sharing of tracks and setups |
+| Race control | Holder of the race | Joining a race, public table |
+| Screen | Name, size, chosen layout | Choosing and editing its layout |
+| None | Connected, waiting | Only the name and the state |
+
+**3. The relation, own team or rival.** It is not part of the role: the same driver is one's own for one pit wall and a rival for another. Both sides have to agree to be one team.
+
+What can be done with a device follows from role and relation, so the interface asks one table instead of having a special case for each kind:
+a card in the list shows the state, the role and only the actions that are possible now. New kinds of devices are a new line in that table.
+
+Rules:
+
+- **A role is a statement, not a permission.** The side that owns the data decides what it sends and accepts, as `allowedRemotely()` does today. A device that calls itself an engineer gets
+  nothing until it is accepted as one of the own team; for that a new role with more rights asks for a confirmation once.
+- Changing the role takes effect at once: what is no longer allowed stops being sent, open sections close with a short notice.
+- During a run a driver cannot stop being the driver by accident: the change asks first and ends the run.
+- One device may have several connections at once, for example an engineer with two drivers and a phone. Today `Link` knows one driver, and the choice of engineer or driver is
+  mixed with the way of connecting.
+- The way of the data (IP, browser, Steam) stays below this, in `Channel`. The list looks the same for all of them.
+- A phone in a browser is a device like the others, but can only be a screen.
+
+Steps: a list of devices with a stable id and key for each, instead of one common key; role and its changes as a message of `Link`; the table of
+actions; several connections at once; then screens, teams and race control as roles on top. Old invitations have to keep working or be replaced with a clear message.
+
+Used by: [extra screens](#extra-screens-phones-tablets-small-displays), [several drivers](#several-drivers), [teams](#teams-and-what-a-rival-may-see), [race events](#race-events), [Steam](STEAM.md).
+
 ## Extra screens: phones, tablets, small displays
 
 The driver puts a phone behind the wheel and sees a dashboard; the engineer may use any spare screen the same way.
 
+- A screen is one of the roles of a [device](#devices-one-way-to-connect-everything) and is added like any other.
 - A device opens an address of the driver's (or engineer's) program in its browser, nothing is installed. A QR code with the address and
   a key is shown in the program. This is the same local server Linux needs, so it comes together with it.
 - The list of devices: name, resolution and orientation, taken from the device itself or typed in. Each has its own layout.
