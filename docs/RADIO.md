@@ -14,8 +14,8 @@ Push to talk between the driver and the engineer, with the sound of a real set. 
 ## The way of the voice
 
 1. Microphone, 8 kHz: band 280–3300 Hz, strong compression, soft overdrive (`Radio.start()` in `src/ui/radio.js`).
-   On the driver's side the microphone sits in a helmet (thicker, duller), and engine and wind are mixed in before the compression. They follow the
-   revs, throttle and speed of the telemetry (`Radio.cabin()`); the slider "Car noise" sets how much. The engineer's side stays clean.
+   On the driver's side the microphone sits in a helmet (thicker, duller), and the [sound of the game](#sound-of-the-game) is mixed in before the compression;
+   the slider "Car noise" sets how much. The engineer's side stays clean.
 2. Frames of 40 ms, mu-law, 64 kbit/s, no codec library. Message `radio.send`: `start`, `voice`..., `end` with an id of the transmission.
 3. The driver's program sends the event `radio` to everybody but the sender. Late frames are dropped when the line is slow.
 4. The receiver (`Set` in the worklet) waits for three frames, then plays them through a calculated FM link:
@@ -32,6 +32,20 @@ clicks, and towards 6 km it breaks up. As with any FM set the voice does not get
 It can be turned off; without such a marker the signal is always good.
 
 The sound is made at the receiver, so each side sets interference, squelch and volume to its own taste.
+
+## Sound of the game
+
+The microphone in the car picks up what the driver hears: engine, tyres, wind, music. Only the stream of the game is captured, never the whole output,
+otherwise the radio would hear itself.
+
+- `GameSound` (`src/app/game_sound.cpp`) waits for the game in a thread of its own while the radio is on. The samples are kept only while the
+  talk button is held and go to the window as the event `cabin`; the worklet `Game` in `radio.js` evens out the pieces. About 90 ms from the game into the radio.
+- Windows: `src/app/sound_capture.cpp`, process loopback of WASAPI (Windows 10 2004 and newer). 48 kHz, brought to 8 kHz by `Decimator` in `src/core/sound.cpp`.
+- Linux: `src/linux/sound_capture.cpp`, `pactl` finds the stream of the game and `parec` records it. Both come with `pulseaudio-utils`; PipeWire answers them too.
+- When none of this works, `Radio.cabin()` makes engine and wind from the revs, throttle and speed of the telemetry. The radio page says which one is heard.
+- The captured sound follows the volume of the game in the mixer of the system, so a muted game is silent on the radio too.
+
+Checked with a stand-in for the game that plays a tone, on Windows (`sound-tests`) and Linux (WSL). How loud the engine is behind a voice has to be judged in the real game.
 
 ## Talk button
 

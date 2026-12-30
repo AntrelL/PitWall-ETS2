@@ -31,14 +31,21 @@ pid_t start(const std::vector<std::string>& command, int output) {
     _exit(127);
 }
 
-std::optional<std::string> capture(const std::vector<std::string>& command) {
+static std::string run(const std::vector<std::string>& command, pid_t& pid) {
     int p[2];
-    if (pipe2(p, O_CLOEXEC)) return std::nullopt;
-    const pid_t pid = start(command, p[1]);
+    if (pipe2(p, O_CLOEXEC)) { pid = 0; return ""; }
+    pid = start(command, p[1]);
     ::close(p[1]);
     std::string out; char b[8192];
     if (pid) for (ssize_t n; (n = read(p[0], b, sizeof b)) > 0 || (n < 0 && errno == EINTR);) if (n > 0) out.append(b, size_t(n));
     ::close(p[0]);
+    return out;
+}
+std::string output(const std::vector<std::string>& command) { pid_t pid; return run(command, pid); }
+
+std::optional<std::string> capture(const std::vector<std::string>& command) {
+    pid_t pid;
+    const std::string out = run(command, pid);
     int status = -1;
     if (pid) while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
     return pid && WIFEXITED(status) && !WEXITSTATUS(status) ? std::optional(out) : std::nullopt;

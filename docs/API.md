@@ -19,6 +19,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `race.arm` / `race.stop` | — | `true` |
 | `race.autoRearm` | `on` | `true` |
 | `radio.send` | `type` (`start`, `voice`, `end`), `talk`, `mhz`, `data`, `roger` | `true`. The event `radio` goes to everybody else, see [RADIO.md](RADIO.md) |
+| `ui.talk` | `on` | `true`. While on, the window gets the sound of the game as the event `cabin` |
 | `ui.learn` | `on` | `true`. The next pressed button comes as the event `ptt`: `learned`, `name` |
 | `race.slot` | `slot`, from 0 | `tracks`. Place on the grid, not during a run |
 | `race.reference` | `id`, empty = the best | `true` |
@@ -90,6 +91,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 - `live.room`: only in a race, everybody sorted by place: `id, own, name, team, teamColor, color, vehicle, live, car` (`[t, x, z, heading, speed]`), `track`, `run`, `place` (0: another track or not racing), `gap`, `interval`, `laps`, and `mate` for the own team.
 - `live.pit`: `phase` (`idle`, `called`, `save`, `load`), `box` (`name`, `distance`), `inBox`, `stopped`, `plan` (`litres, damage, seconds, cost, unknownLap`), `perLap`, `error`, `save`. `live.race.held`: the clock stands.
 - `race`: `type` (`phase`, `gate`, `lap`, `finish`, `warning`, `info`, `pit`) and `text`.
+- `cabin`: `works` when the capture of the sound of the game begins or ends (`gameSound` in `state`), or `sound`: 16-bit samples, 8 kHz, one channel, base64. Never sent to the engineer.
 - `radio`: a message of `radio.send` from another side with `from`. `ptt`: `down`, or `learned` and `name` after `ui.learn`.
 - `lang`: the language was changed.
 - `world`: `status` (`none`, `reading`, `ready`, `failed`), `roads`, `tile`, `cities`: `[[name, country, x, z, 1],...]`: roads and cities of the game; also in `state`.

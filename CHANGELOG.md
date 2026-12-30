@@ -7,6 +7,7 @@
 - Common start: the track and the places on the grid reach everybody, the lights come on at the same moment, a false start costs 5 s.
 - Results of races are kept by every participant in "Team" → "Results".
 - Rivals get only place and times. Team mates with the same key also see fuel and damage; this part is encrypted.
+- Radio: the engineer hears the real sound of the driver's game behind the voice, on Windows and Linux. The made-up engine stays for the case that the game cannot be heard.
 - Pit stop inside a race: a box on the map, the driver is called in, the clock stands while the game saves and loads, and only the calculated time of the work is added.
 - Pit stop: fuel by litres or for a number of laps, repair, a setup; time and price are shown before the stop, the costs go into the journal, the stops into the replay.
 

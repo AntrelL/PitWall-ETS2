@@ -51,7 +51,7 @@ the game and does not take time. Details: [REMOTE.md](REMOTE.md).
 ## Radio
 
 Voice is recorded and played by the interface, only in the main window. The core passes the messages on (`radio.send`, event `radio`) and reads the talk
-button (`src/app/input.cpp`). Details: [RADIO.md](RADIO.md).
+button (`src/app/input.cpp`) and the sound of the game (`src/app/game_sound.cpp`). Details: [RADIO.md](RADIO.md).
 
 ## Time
 

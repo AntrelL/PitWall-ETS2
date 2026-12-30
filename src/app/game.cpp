@@ -49,6 +49,7 @@ fs::path documents() {
 
 static HWND window() { return FindWindowW(L"prism3d", L"Euro Truck Simulator 2"); }
 bool isRunning() { return window() != nullptr; }
+unsigned long processId() { DWORD id = 0; if (const HWND w = window()) GetWindowThreadProcessId(w, &id); return id; }
 
 static void key(WORD scan, bool unicode = false) {
     INPUT in[2] = {};

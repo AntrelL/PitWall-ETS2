@@ -20,6 +20,7 @@ The compiler is llvm-mingw (clang), for Linux Zig; the build is CMake and Ninja.
 |---|---|---|
 | `core-tests` | `build.bat` | Timing, start, storage, saves, archives, setups |
 | `link-tests` | `build.bat` | Encrypted channel: keys, rubbish, large messages, a lost connection |
+| `sound-tests` | `build.bat` | Captures the sound of one process. The test tone is at -66 dB, not to be heard; skipped without a sound device |
 | `plugin-tests` | `build.bat` | Loads the DLL like the game and compares the shared memory |
 | Translations | `python scripts\check_lang.py` | Whether every text exists in English |
 | Real map | `PitWall-ETS2.exe --selftest world --data <dir>` | Needs the game: `gamePath` in `<dir>/config.json`. Screenshots in `<dir>/shots` |

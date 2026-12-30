@@ -38,6 +38,12 @@ class Mic extends AudioWorkletProcessor {
   flush() { this.port.postMessage(this.b.slice().fill(0, this.n)); this.n = 0; }
   process(i) { const x = i[0][0]; if (this.on) for (let k = 0; k < 128; k++) { this.sum += x ? x[k] : 0; this.count++; this.phase += ${RATE} / sampleRate; if (this.phase < 1) continue; this.phase -= 1; this.b[this.n++] = this.sum / this.count; this.sum = this.count = 0; if (this.n === ${FRAME}) this.flush(); } return true; }
 }
+// The sound of the game comes in pieces of uneven length. Without a piece it fades out instead of clicking.
+class Game extends AudioWorkletProcessor {
+  constructor() { super(); this.q = []; this.at = this.have = this.phase = this.was = this.now = this.gain = 0; this.play = false; this.port.onmessage = ({ data: d }) => { if (!d) { this.q = []; this.at = this.have = 0; this.play = false; return; } this.q.push(d); this.have += d.length; while (this.have > ${RATE} * .25 && this.q.length > 1) { this.have -= this.q.shift().length - this.at; this.at = 0; } }; }
+  next() { if (!this.play && this.have > ${RATE} * .05) this.play = true; if (!this.have) this.play = false; this.gain += ((this.play ? 1 : 0) - this.gain) * .02; if (!this.play) return this.now * .98; const v = this.q[0][this.at++]; this.have--; if (this.at === this.q[0].length) { this.q.shift(); this.at = 0; } return v * this.gain; }
+  process(i, o) { const out = o[0][0]; for (let k = 0; k < out.length; k++) { this.phase += ${RATE} / sampleRate; while (this.phase >= 1) { this.phase -= 1; this.was = this.now; this.now = this.next(); } out[k] = this.was + (this.now - this.was) * this.phase; } return true; }
+}
 const IF = ${RATE * 3}, TURN = 2 * Math.PI * 2500 / IF, EMPH = .9;     // 24 kHz, deviation 2.5 kHz, 6 dB an octave as in land mobile sets
 class Set extends AudioWorkletProcessor {
   constructor() {
@@ -102,7 +108,7 @@ class Set extends AudioWorkletProcessor {
     const v = this.sound * .9, m = Math.abs(v); return (m < .5 ? v : Math.sign(v) * (.5 + .35 * Math.tanh((m - .5) / .35))) * this.gate;
   }
 }
-registerProcessor('pitwall-mic', Mic); registerProcessor('pitwall-set', Set);`;
+registerProcessor('pitwall-mic', Mic); registerProcessor('pitwall-set', Set); registerProcessor('pitwall-game', Game);`;
 
 const Radio = {
   state: 'off', level: 0, error: '', views: new Set(), test: null, from: null, starting: null,
@@ -136,7 +142,8 @@ const Radio = {
     this.helmet = [filter('peaking', 650, .8), filter('highshelf', 1900)];
     const hiss = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), h = hiss.getChannelData(0); for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1;
     const wind = new AudioBufferSourceNode(ctx, { buffer: hiss, loop: true }), engine = [.5, 1, 2].map((order, i) => { const o = new OscillatorNode(ctx, { type: 'sawtooth', frequency: 60 }), v = new GainNode(ctx, { gain: [.7, 1, .35][i] }); o.connect(v); o.start(); return { o, v, order }; });
-    this.car = { engine, load: new GainNode(ctx, { gain: 0 }), tone: filter('lowpass', 700), wind: new GainNode(ctx, { gain: 0 }) };
+    this.car = { engine, load: new GainNode(ctx, { gain: 0 }), tone: filter('lowpass', 700), wind: new GainNode(ctx, { gain: 0 }), game: new GainNode(ctx, { gain: 0 }) };
+    this.game = new AudioWorkletNode(ctx, 'pitwall-game', { numberOfInputs: 0, outputChannelCount: [1] }); chain(this.game, this.car.game, this.input);
     for (const e of engine) e.v.connect(this.car.load); chain(this.car.load, this.car.tone, this.input); chain(wind, filter('bandpass', 700, .5), this.car.wind, this.input); wind.start();
     chain(this.input, ...this.helmet, filter('lowpass', 3300), filter('lowpass', 3300, 1.2), new DynamicsCompressorNode(ctx, { threshold: -34, ratio: 12, knee: 6, attack: .004, release: .16 }), new GainNode(ctx, { gain: 2.4 }), new WaveShaperNode(ctx, { curve }), this.mic, silent, ctx.destination);
     this.mic.port.onmessage = e => this.frame(e.data);
@@ -161,15 +168,20 @@ const Radio = {
     this.source.disconnect(); this.stream = null; this.error = 'Микрофон не найден'; this.show(); this.plugged();
   },
   plugged() { clearTimeout(this.plugging); this.plugging = setTimeout(async () => { if (!this.ctx || this.stream) return; await this.microphone(radioSet().mic); if (!this.stream && radioSet().mic) await this.microphone(''); }, 700); },
-  // Sound of the car around the driver's microphone, from the telemetry. An engine of six cylinders fires three times a turn.
+  // Sound around the driver's microphone. The real one of the game comes from the program while the button is held (src/app/game_sound.h).
+  // When the system cannot give it, engine and wind are made from the telemetry: an engine of six cylinders fires three times a turn.
   cabin() {
     if (!this.ctx || !this.car) return;
-    const c = S.live && S.live.connection === 'live' && S.live.car, driver = !!c && !(S.link && S.link.remote), level = driver ? radioSet().cabin ** 2 * .06 : 0, t = this.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, .06);
+    const c = S.live && S.live.connection === 'live' && S.live.car, driver = !!c && !(S.link && S.link.remote), level = driver ? radioSet().cabin ** 2 * .06 : 0, real = !!S.gameSound, made = real ? 0 : level, t = this.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, .06);
     to(this.helmet[0].gain, driver ? 4 : 0); to(this.helmet[1].gain, driver ? -5 : 0);
     const rpm = driver ? Math.max(0, c.rpm) : 0, pull = driver ? c.throttle : 0;
     for (const e of this.car.engine) to(e.o.frequency, Math.max(10, rpm / 20 * e.order));
-    to(this.car.tone.frequency, 500 + rpm * .12 + pull * 700); to(this.car.load.gain, rpm > 100 ? level * (.05 + .09 * pull + rpm * 8e-6) : 0); to(this.car.wind.gain, driver ? level * Math.min(.5, (c.speed / 60) ** 2 * .22) : 0);
+    to(this.car.tone.frequency, 500 + rpm * .12 + pull * 700); to(this.car.load.gain, rpm > 100 ? made * (.05 + .09 * pull + rpm * 8e-6) : 0); to(this.car.wind.gain, driver ? made * Math.min(.5, (c.speed / 60) ** 2 * .22) : 0);
+    to(this.car.game.gain, real && !(S.link && S.link.remote) ? radioSet().cabin ** 2 * .2 : 0);
   },
+  // Pieces of 16-bit sound, 8 kHz.
+  hear(text) { const b = unpack(text), n = new Int16Array(b.buffer), f = Float32Array.from(n, v => v / 32768); this.game.port.postMessage(f, [f.buffer]); },
+  listen(on) { if (S.link && S.link.remote) return; if (this.game) this.game.port.postMessage(null); rpc('ui.talk', { on }).catch(() => {}); },
   close() {
     if (this.state === 'tx') this.release();
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
@@ -183,14 +195,14 @@ const Radio = {
     if (this.state === 'rx') { this.tone([[480, .12], [0, .08], [480, .12]]); this.show('busy'); setTimeout(() => { if (this.state === 'busy') this.show(this.from === null ? 'idle' : 'rx'); }, 500); return; }
     if (!this.stream) { toast(this.error || 'Микрофон не найден', { error: true }); return; }
     if (window.speechSynthesis) speechSynthesis.cancel(); this.talk = uid(); this.mhz = this.next(); this.test = test ? [] : null; this.tone([[1200, .015, .2]]);
-    this.show('tx'); this.transmit({ type: 'start' }); this.mic.port.postMessage(true);
+    this.show('tx'); this.listen(true); this.transmit({ type: 'start' }); this.mic.port.postMessage(true);
     this.limit = setTimeout(() => { this.release(); this.tone([[700, .1], [0, .05], [500, .2]]); toast(`Передача остановлена: превышен предел ${TALK_LIMIT} секунд`); }, TALK_LIMIT * 1000);
   },
   // The frequency the button would talk on now. With all channels on, a call is answered where it came from.
   next() { const r = radioSet(); return r.scan && this.called && performance.now() - this.called.at < ANSWER * 1000 && radioHears(r, this.called.mhz) ? this.called.mhz : radioMhz(r); },
   // The frequency in use at this moment.
   get live() { return this.state === 'tx' ? this.mhz : this.state === 'rx' && this.called ? this.called.mhz : this.next(); },
-  release() { if (this.state !== 'tx') return; clearTimeout(this.limit); this.level = 0; this.mic.port.postMessage(false); this.show('idle'); },
+  release() { if (this.state !== 'tx') return; clearTimeout(this.limit); this.level = 0; this.mic.port.postMessage(false); this.listen(false); this.show('idle'); },
   frame(f) {
     if (!f) { this.transmit({ type: 'end', roger: radioSet().roger }); const t = this.test; this.test = null; if (t) this.replay(t); return; }
     this.level = Math.max(...f.map(Math.abs)); this.transmit({ type: 'voice', data: pack(toMulaw(f)) });
@@ -266,6 +278,7 @@ const Radio = {
 if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (!Radio.ctx) return; if (Radio.stream && Radio.micId !== radioSet().mic) Radio.microphone(radioSet().mic).then(() => { if (!Radio.stream) Radio.plugged(); }); else Radio.plugged(); });
 // A browser may keep the sound off until the first click.
 document.addEventListener('pointerdown', () => { if (Radio.ctx && Radio.ctx.state === 'suspended') Radio.ctx.resume(); });
+on('cabin', d => { if (d.works !== undefined) { S.gameSound = d.works; Radio.cabin(); if (S.viewName === 'radio' && S.view) S.view.refresh(); } if (d.sound && Radio.ctx) Radio.hear(d.sound); });
 on('radio', d => { if (d.from !== BOOT.id && Radio.here) Radio.receive(d); });
 on('ptt', d => { if (!Radio.here) return; if (d.learned !== undefined) { if (Radio.onlearn) Radio.onlearn(d); } else if (d.down) Radio.press(); else Radio.release(); });
 on('live', l => { if (Radio.ctx) Radio.cabin(); if (Radio.ctx && l.race && S.tracks) { Radio.guide(l.race); Radio.countdown(l.race); } });
@@ -300,7 +313,7 @@ function RadioView() {
     fill(body, h('div.card', {}, h('h2', {}, 'Кнопка передачи'), h('p.dim', {}, 'Работает и во время игры. Можно назначить клавишу, кнопку мыши или кнопку руля.'),
         h('div.row', {}, h('b.grow', {}, learning ? 'Нажмите кнопку…' : r.keyName || 'Не назначена'), h('button', { onclick: act(async () => { learning = !learning; render(); await rpc('ui.learn', { on: learning }); }) }, learning ? 'Отмена' : 'Назначить'), r.key && !learning && h('button', { onclick: () => save({ key: '', keyName: '' }) }, 'Убрать'))),
       h('div.card', {}, h('h2', {}, 'Звук'), h('label.field', {}, 'Микрофон', h('select', { onchange: e => save({ mic: e.target.value }) }, h('option', { value: '' }, BOOT.os === 'linux' ? 'Как в системе' : 'Как в Windows'), mics.map(m => h('option', { value: m.deviceId, selected: m.deviceId === r.mic }, m.label || 'Микрофон')))),
-        Radio.error && h('div.note.warn', {}, Radio.error), range('Громкость', 'volume'), range('Помехи', 'noise'), !S.link.remote && range('Шум машины', 'cabin'),
+        Radio.error && h('div.note.warn', {}, Radio.error), range('Громкость', 'volume'), range('Помехи', 'noise'), !S.link.remote && range('Шум машины', 'cabin'), !S.link.remote && r.on && h('p.dim', {}, r.cabin <= 0 ? 'Шум машины выключен.' : S.gameSound ? 'За голосом слышен настоящий звук игры.' : 'Звук игры не найден, шум мотора и ветра создаёт программа.'),
         tick('Шумоподавление', 'squelch', 'Если выключить, в паузах слышен шум эфира'), tick('Ослабление сигнала с расстоянием', 'distance', 'Расстояние до ближайшей метки «Питы» на карте: до 800 м связь чистая, к 6 км прерывается'), tick('Сигнал в конце передачи', 'roger', 'Сообщает собеседнику, что передача закончена'), h('div.row', {}, check, h('span.dim', {}, 'Удерживайте кнопку и говорите. Затем прозвучит запись, обработанная как в рации.'))),
       !S.link.remote && h('div.card', {}, h('h2', {}, 'Подсказки пилоту'), tick('Сигналы старта', 'prompts', 'Приготовиться, пять огней и старт'), tick('Голос компьютера', 'voice', 'Системный синтезатор речи, для проверки без инженера'), r.voice && h('p.dim', {}, 'Метры до места на решётке, круги, предупреждения и сообщения инженера.'), r.voice && noVoice()),
       !Radio.here && h('div.note', {}, 'Рация работает в главном окне программы. Здесь доступны только настройки.'));

@@ -12,7 +12,7 @@ On 2026-12-29 the owner put general improvements first, teams next (both done); 
 | ✓ | **Pit stop with a place and a price**: only inside the box, fuel by litres or laps, cost in the journal, time in the run | done, tried in demo mode |
 | ✓ | **Teams and several drivers**: teams with members, colours, boxes; a race that others join, places and gaps, data of the own team only with its key — [how](REMOTE.md#race-of-several-drivers) | done, tried with two copies in demo mode |
 | ✓ | **Race events, the first part**: common start by the lights, the track reaches the guests, results are kept — [how](REMOTE.md#race-of-several-drivers) | done, tried with two copies in demo mode |
-| 4 | **Real sound of the game behind the driver's voice**, Windows first — [plan](PLANS.md#radio) | the engineer hears the engine of the car |
+| ✓ | **Real sound of the game behind the driver's voice**, Windows and Linux — [how](RADIO.md#sound-of-the-game) | done, tried with a stand-in for the game |
 | 5 | **Map, the rest**: roads of map mods, ferries, one-way roads in Britain, "fastest" — [plan](PLANS.md#routes-by-points) | a route through Britain and over a ferry is right |
 | 6 | **Linux of the driver**: check with the real game, then HUD and console — [LINUX.md](LINUX.md#checked) | an evening with two computers without workarounds |
 | 7 | **The list of checks below** | every line has a tick or an entry of its own here |

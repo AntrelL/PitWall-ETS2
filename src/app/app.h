@@ -5,6 +5,7 @@
 #include <memory>
 #include "demo.h"
 #include "game_graph.h"
+#include "game_sound.h"
 #include "garage.h"
 #include "hud.h"
 #include "link.h"
@@ -147,6 +148,11 @@ private:
     void linkEvent(const std::string& text);
     Json radio() const;                                                 // settings of the radio on this computer
     void readTalkButton();
+    void soundStep(double seconds);                                                   // the sound of the game goes to the window with the radio
+    GameSound sound_;
+    int soundWindow_ = 0;
+    bool soundWorks_ = false;
+    double sinceSound_ = 1;
     std::string talkButton_;
     bool talkHeld_ = false, learning_ = false;
     fs::file_time_type setupsAt_{};

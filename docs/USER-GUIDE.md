@@ -175,7 +175,7 @@ radio. It also has the invitation for the engineer, the talk button and the log.
 |---|---|
 | Listen to all channels | Hears all six. For 6 seconds after a call you answer on the channel it came from |
 | Interference | Hiss of the set, from clean to rough |
-| Car noise | Only for the driver: engine and wind behind the voice, following revs, throttle and speed. 0 turns it off |
+| Car noise | Only for the driver: the real sound of the game behind the voice while you talk, with everything you hear in it, music too. When the game cannot be heard, the program makes engine and wind from revs, throttle and speed. The line under the slider says which. 0 turns it off |
 | Squelch | Silence between transmissions. Without it the air hisses |
 | Signal fades with distance | Needs a "Pits" marker on the map: clear up to 800 m, then more and more noise, drops out towards 6 km |
 | Beep at the end | Tells the other side that you have finished. Racing teams do without it |

@@ -356,6 +356,17 @@ Json App::radio() const {
 }
 void App::readTalkButton() { const Json r = radio(); talkButton_ = r.value("on", false) ? r.value("key", "") : ""; }
 
+void App::soundStep(double seconds) {
+    if ((sinceSound_ += seconds) > 1) {
+        sinceSound_ = 0;
+        const Json r = radio();
+        sound_.open(r.value("on", false) && r.value("cabin", 0.5) > 0 && !demo_ && !link_.remote());
+    }
+    if (soundWorks_ != sound_.working()) { soundWorks_ = !soundWorks_; host_.post(0, dump({{"event", "cabin"}, {"data", {{"works", soundWorks_}}}})); }
+    const std::vector<int16_t> s = sound_.take();
+    if (!s.empty()) host_.post(soundWindow_, dump({{"event", "cabin"}, {"data", {{"sound", base64(std::string(reinterpret_cast<const char*>(s.data()), s.size() * 2))}}}}));
+}
+
 void App::askDriver(const std::string& id, const std::string& method, const Json& params) {
     link_.request(0, id, method, params, dump({{"id", id}, {"method", method}, {"params", params}}));
 }
@@ -530,6 +541,7 @@ void App::tick(double seconds) {
     } else if (!talkButton_.empty()) {
         if (const bool down = input::held(talkButton_); down != talkHeld_) { talkHeld_ = down; send("ptt", {{"down", down}}); }
     }
+    soundStep(seconds);
     if (link_.takeChange()) send("link", link_.state());
     if (libraryIn_ > 0 && (libraryIn_ -= seconds) <= 0) { libraryIn_ = -1; if (link_.ready()) askDriver("library", "library", Json::object()); }
     std::vector<MotionSample> samples;
@@ -671,7 +683,7 @@ Json App::gameState() const {
 // What belongs to this copy of the program even when the rest comes from the driver.
 Json App::ownState() const {
     return {{"version", PITWALL_VERSION}, {"dataDir", pathUtf8(dataDir_)}, {"selftest", selftest_}, {"lang", config_.value("lang", "ru")},
-            {"ui", config_.value("ui", Json::object())}, {"update", updateState()}, {"link", link_.state()}, {"screens", screens()}, {"panels", panels()}};
+            {"ui", config_.value("ui", Json::object())}, {"update", updateState()}, {"link", link_.state()}, {"screens", screens()}, {"panels", panels()}, {"gameSound", soundWorks_}};
 }
 
 Json App::state() const {
@@ -716,6 +728,7 @@ void App::onMessage(int window, const std::string& text) {
             post(window, dump({{"id", id}, {"result", true}}));
             return;
         }
+        if (method == "ui.talk") { soundWindow_ = window; sound_.pass(p.at("on").get<bool>()); post(window, dump({{"id", id}, {"result", true}})); return; }
         remoteCall_ = window >= Link::kStep;
         const Json result = method.starts_with("window.") ? host_.window(window, method, p) : call(method, p);
         post(window, dump({{"id", id}, {"result", result}}), method.starts_with("map."));        // roads give way to telemetry

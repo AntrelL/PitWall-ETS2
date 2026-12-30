@@ -54,7 +54,7 @@ Only with the copy from step 1 at hand, first on an empty profile.
 ## 6. Radio
 
 1. Real microphone: "Mic test", then two computers. The talk button inside the game, also on the wheel.
-2. Is the car noise at 50 % right? Then replace it by the captured sound of the game: [PLANS.md](PLANS.md#radio).
+2. The page of the radio says that the real sound of the game is heard. Is it right behind the voice with the slider at 50 %?
 
 ## 7. The driver's Linux computer
 

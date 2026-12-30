@@ -10,6 +10,7 @@ One file, `PitWall-ETS2-linux`: a static program for any x86-64 distribution. Th
 | Wire between page and program | `chrome.webview` messages | WebSocket to `127.0.0.1` (`src/linux/server.cpp`, `wire` in `src/ui/base.js`) |
 | Telemetry | named shared memory | a file both sides map |
 | Talk button | `GetAsyncKeyState`, `joyGetPosEx` | X11 key map, `/dev/input/js*` (`src/linux/input.cpp`) |
+| Sound of the game | process loopback | `pactl` and `parec` (`src/linux/sound_capture.cpp`) |
 | Dialogs | system | `zenity` or `kdialog` |
 | Update | WinHTTP, BCrypt | `curl`, `sha256sum` |
 | Text | Segoe UI, Bahnschrift | Open Sans under their names, built in |

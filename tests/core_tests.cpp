@@ -12,6 +12,7 @@
 #include "save_cipher.h"
 #include "sii.h"
 #include "race_event.h"
+#include "sound.h"
 #include "standings.h"
 #include "store.h"
 
@@ -674,12 +675,28 @@ static void gameRoads(const fs::path& dir) {
     GameWorld w; w.start(dir, dir / "cache.bin"); CHECK(w.status() == GameWorld::Status::None);         // no game there
 }
 
+// ---- sound of the game for the radio ----
+static void gameSound() {
+    const auto level = [](double hz) {                                   // of a tone behind the filter, 1 = unchanged
+        Decimator d; std::vector<int16_t> out; std::vector<float> in(9600);
+        for (size_t i = 0; i < in.size(); ++i) in[i] = float(0.5 * std::sin(2 * kPi * hz * double(i) / 48000));
+        for (size_t i = 0; i < in.size(); i += 441) d.add(&in[i], std::min<size_t>(441, in.size() - i), out);     // pieces that do not divide by six
+        CHECK(out.size() == 1600);
+        double sum = 0; for (size_t i = 100; i < out.size(); ++i) sum += std::pow(out[i] / 32767.0, 2);
+        return std::sqrt(sum / double(out.size() - 100)) / (0.5 / std::sqrt(2));
+    };
+    NEAR(level(100), 1, 0.01); NEAR(level(2000), 1, 0.01);
+    CHECK(level(5000) < 0.003 && level(7900) < 0.003 && level(15000) < 0.003);              // would fold into the voice
+    const std::string list = "Sink Input #41\n\tDriver: PipeWire\n\tProperties:\n\t\tapplication.name = \"Firefox\"\n\nSink Input #57\n\tMute: no\n\tProperties:\n\t\tapplication.name = \"eurotrucks2.exe\"\n\t\tapplication.process.binary = \"wine64-preloader\"\n";
+    CHECK(gameStream(list) == 57 && gameStream(list.substr(0, 90)) == -1 && gameStream("") == -1);
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--garage")) return showGarage(argv[2]);
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); pitStop(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
-    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); teams(); together(); accuracy(); gameRoads(dir / "a");
+    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); teams(); together(); accuracy(); gameRoads(dir / "a"); gameSound();
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

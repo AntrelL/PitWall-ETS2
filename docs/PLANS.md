@@ -14,13 +14,8 @@ Works since 0.9.0, see [LINUX.md](LINUX.md). Left:
 
 Done, see [RADIO.md](RADIO.md). Left:
 
-- **The real sound of the game behind the driver's voice** (asked for by the owner on 2026-12-29). The microphone in the car should pick up what
-  the driver hears: the engine of the chosen car, tyres, wind, rain. Now `Radio.cabin()` makes engine and wind from the telemetry; that stays only
-  as a substitute when the game cannot be captured.
-  - Windows: capture of the sound of one process (WASAPI process loopback, Windows 10 2004 and newer), so the radio itself does not get in.
-  - Linux: the stream of the game in PipeWire or PulseAudio, not the monitor of the whole output, for the same reason.
-  - Mixed in before the compression, only while the talk button is held, with the slider "Car noise".
-  - The same capture gives the sound for the video recording and the live camera.
+- Loudness of the captured game behind the voice, judged in the real game (`Radio.cabin()`, factor of `car.game`).
+- The same capture can give the sound for the video recording and the live camera.
 - With several drivers: channels of a team, and one of the race control for all. See [Teams](#teams-and-what-a-rival-may-see).
 
 ### Edge of the range
