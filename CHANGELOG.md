@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.12.0 — in progress
+## 0.12.0 — 2026-12-30
+
+Races of several drivers, the radio with the sound of the game and routes over ferries. Tried in the demo mode and by tests, not yet in the real game or over the internet.
 
 - Teams: name, colour, box, drivers and engineers in the section "Team".
 - Race with other drivers: one opens it, the others join with an invitation. All cars on every map, places and gaps in a table.
@@ -8,6 +10,8 @@
 - Results of races are kept by every participant in "Team" → "Results".
 - Rivals get only place and times. Team mates with the same key also see fuel and damage; this part is encrypted.
 - Radio: the engineer hears the real sound of the driver's game behind the voice, on Windows and Linux. The made-up engine stays for the case that the game cannot be heard.
+- Map: roads of map mods, taken from the profile the game loaded last. Ferries and trains are on the map and in routes, one-way roads in Britain have the right direction.
+- Map and tracks: a choice between the shortest and the fastest way. A way to a city is found even when its middle is not on a road.
 - Pit stop inside a race: a box on the map, the driver is called in, the clock stands while the game saves and loads, and only the calculated time of the work is added.
 - Pit stop: fuel by litres or for a number of laps, repair, a setup; time and price are shown before the stop, the costs go into the journal, the stops into the replay.
 

@@ -1,5 +1,6 @@
 // The Windows version of the game under Proton or Wine: its folders are inside a prefix.
 #include "game.h"
+#include <cctype>
 #include <cstdlib>
 #include <set>
 #include <stdexcept>
@@ -51,6 +52,24 @@ fs::path documents() {
     }
     if (!found.empty()) return found;
     return home() / ".local/share" / kName;              // the native version, or a game that has never been started
+}
+
+// The drives of Wine are links beside "drive_c". A link may be missing where the launcher maps them itself: mods lie in the documents then.
+fs::path hostPath(const std::string& seen) {
+    std::error_code ec;
+    if (seen.starts_with("/")) return fs::exists(seen, ec) ? fs::path(seen) : fs::path();
+    if (seen.size() < 3 || seen[1] != ':') return {};
+    const std::string docs = documents().string(), rest = seen.substr(3);
+    const size_t c = docs.find("/drive_c/");
+    std::vector<fs::path> tries;
+    if (c != std::string::npos) {
+        tries.push_back(fs::path(docs.substr(0, c)) / "dosdevices" / (std::string(1, char(std::tolower(seen[0]))) + ":") / rest);
+        if (seen[0] == 'C' || seen[0] == 'c') tries.push_back(fs::path(docs.substr(0, c)) / "drive_c" / rest);
+    }
+    if (seen[0] == 'Z' || seen[0] == 'z') tries.push_back("/" + rest);
+    tries.push_back(fs::path(docs) / "mod" / fs::path(rest).filename());
+    for (const fs::path& p : tries) if (fs::exists(p, ec)) return p;
+    return {};
 }
 
 bool isRunning() {

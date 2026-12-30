@@ -47,6 +47,8 @@ fs::path documents() {
     return p;
 }
 
+fs::path hostPath(const std::string& seen) { std::error_code ec; const fs::path p = pathFromUtf8(seen); return fs::exists(p, ec) ? p : fs::path(); }
+
 static HWND window() { return FindWindowW(L"prism3d", L"Euro Truck Simulator 2"); }
 bool isRunning() { return window() != nullptr; }
 unsigned long processId() { DWORD id = 0; if (const HWND w = window()) GetWindowThreadProcessId(w, &id); return id; }

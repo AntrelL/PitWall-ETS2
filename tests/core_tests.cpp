@@ -672,7 +672,70 @@ static void gameRoads(const fs::path& dir) {
     piece(1, 2, GameRoads::kJunction | GameRoads::kForward); piece(3, 4, GameRoads::kForward);
     CHECK(road == 5 * 8 && GameGraph(far).packOverview().size() == road + 8);
 
-    GameWorld w; w.start(dir, dir / "cache.bin"); CHECK(w.status() == GameWorld::Status::None);         // no game there
+    // The fastest way takes the motorway round the corner, the shortest the small road. A ferry only when there is nothing better.
+    GameRoads two;
+    two.nodes = {{0, 0, 0}, {3000, 0, 0}, {1500, 0, 1500}, {0, 0, 9000}, {3000, 0, 9000}, {3000, 0, 10000}};
+    const auto way = [&](uint32_t a, uint32_t b, uint8_t flags, uint8_t speed, uint16_t ferry) { const float x = two.nodes[b].x - two.nodes[a].x, z = two.nodes[b].z - two.nodes[a].z; two.roads.push_back({a, b, x, z, x, z, 9, flags, speed, ferry}); };
+    constexpr uint8_t both = GameRoads::kForward | GameRoads::kBack;
+    way(0, 1, both, 14, 0); way(0, 2, both, 36, 0); way(2, 1, both, 36, 0); way(0, 3, both | GameRoads::kFerry, 0, 300); way(3, 5, both, 22, 0);
+    const GameGraph t(two);
+    l = t.leg({0, 0}, {3000, 0}); CHECK(l.onRoad && !l.ferry); NEAR(l.length, 3000, 1);
+    l = t.leg({0, 0}, {3000, 0}, false, false, true); CHECK(l.onRoad && !l.ferry); NEAR(l.length, 3000 * std::sqrt(2), 1);
+    for (const bool fast : {false, true}) { l = t.leg({3000, 0}, {3000, 10000}, false, false, fast); CHECK(l.onRoad && l.ferry); }
+    CHECK(!t.leg({0, 4500}, {3000, 0}).onRoad && t.ferries().size() == 2);                               // nobody stands on the water
+
+    GameWorld w; w.start(dir, {}, dir / "cache.bin"); CHECK(w.status() == GameWorld::Status::None);         // no game there
+}
+
+// ---- a small game folder with a ferry, traffic on the left and a map mod ----
+static void mapWithMods(const fs::path& dir) {
+    const auto raw = [](std::string& d, auto v) { d.append(reinterpret_cast<const char*>(&v), sizeof v); };
+    struct N { uint64_t id; double x, z; };
+    struct R { uint64_t a, b; bool left; };
+    const auto sector = [&](const std::vector<N>& nodes, const std::vector<R>& roads, const std::vector<std::pair<std::string, uint64_t>>& ferries) {
+        std::string d; raw(d, uint32_t(907)); d.append(12, '\0'); raw(d, uint32_t(roads.size() + ferries.size()));
+        for (const R& r : roads) { raw(d, uint32_t(3)); d.append(0x30, '\0'); d += '\0'; d += char(r.left ? 0x80 : 0); d.append(7, '\0'); raw(d, scsToken("one")); d.append(0xB4, '\0'); raw(d, r.a); raw(d, r.b); raw(d, uint32_t(0)); }
+        for (const auto& [port, node] : ferries) { raw(d, uint32_t(19)); d.append(0x35, '\0'); raw(d, scsToken(port)); raw(d, uint64_t(0)); raw(d, node); d.append(12, '\0'); }
+        raw(d, uint32_t(nodes.size()));
+        for (const N& n : nodes) { raw(d, n.id); raw(d, int32_t(n.x * 256)); raw(d, int32_t(0)); raw(d, int32_t(n.z * 256)); raw(d, 1.f); d.append(12 + 20, '\0'); }
+        raw(d, uint32_t(0));
+        return d;
+    };
+    const std::string look = "SiiNunit\n{\nroad_look : road.one {\n\troad_offset: 0\n\tlanes_right[]: traffic_lane.road.motorway\n}\n}\n";
+    const fs::path game = dir / "game", mod = dir / "Island.scs", car = dir / "car.scs";
+    fs::create_directories(game);
+    // Two roads to the north, one of them where people drive on the left, and a ferry between their ends.
+    const std::string base = sector({{1, 0, 0}, {2, 0, -1000}, {3, 9000, 0}, {4, 9000, -1000}, {5, 60, -1000}, {6, 8950, -1000}}, {{1, 2, false}, {3, 4, true}}, {{"aport", 5}, {"bport", 6}});
+    CHECK(writeFileAtomic(game / "base_map.scs", makeZip({{"map/europe/sec+0000+0000.base", base}, {"map/europe/sec+0001+0000.base", sector({{7, 5000, 5000}, {8, 5000, 4000}}, {{7, 8, false}}, {})}})));
+    CHECK(writeFileAtomic(game / "def.scs", makeZip({{"def/world/road_look.sii", look}, {"def/ferry/connection/a_b.sii", "SiiNunit\n{\nferry_connection : conn.aport.bport {\n\ttime: 95\n\tconnection_positions[0]: (1024000, 0, -768000)\n}\n}\n"}})));
+    CHECK(writeFileAtomic(mod, makeZip({{"map/europe/sec+0001+0000.base", sector({{9, 5000, 5000}, {10, 5000, 3000}}, {{9, 10, false}}, {})}})));      // the same sector, a longer road
+    CHECK(writeFileAtomic(car, makeZip({{"def/vehicle/truck/x.sii", "x"}})));
+    const std::atomic<bool> stop{false};
+    const auto plain = readGameRoads(game, {}, stop), changed = readGameRoads(game, {car, mod}, stop);
+    CHECK(plain && changed && plain->sectors == 2 && changed->sectors == 2); if (!plain || !changed) return;
+    CHECK(plain->roads.size() == 3 + 2 + 2 && plain->roads[0].flags == GameRoads::kForward && plain->roads[1].flags == GameRoads::kBack && plain->roads[0].speed == 36);
+    double minutes = 0; for (const auto& r : plain->roads) if (r.flags & GameRoads::kFerry && r.ferry != 60) minutes += r.ferry;
+    NEAR(minutes, 300, 2);
+    CHECK(std::any_of(plain->nodes.begin(), plain->nodes.end(), [](const GameRoads::Node& n) { return n.x == 4000 && n.z == -3000; }));
+    const auto longest = [](const GameRoads& g) { double m = 0; for (const auto& r : g.roads) if (!(r.flags & GameRoads::kFerry) && g.nodes[r.a].x == 5000) m = std::max(m, g.length(r)); return m; };
+    NEAR(longest(*plain), 1000, 1); NEAR(longest(*changed), 2000, 1);
+    const GameGraph g(*plain);
+    const RouteLeg l = g.leg({0, 0}, {9000, 0}); CHECK(l.onRoad && l.ferry);
+    CHECK(mapMods({car, mod}) == std::vector<fs::path>{mod} && gameRoadsStamp(game, {}) != gameRoadsStamp(game, {mod}));
+
+    // The world keeps its map when only a car is added, and reads it again for a map mod.
+    GameWorld w;
+    const auto wait = [&] { for (int i = 0; i < 500 && w.status() != GameWorld::Status::Ready; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10)); return w.graph(); };
+    w.start(game, {}, dir / "roads.bin"); const auto first = wait(); CHECK(first && w.mods().empty());
+    w.start(game, {car}, dir / "roads.bin"); std::this_thread::sleep_for(std::chrono::milliseconds(200)); CHECK(w.graph() == first);
+    w.start(game, {car, mod}, dir / "roads.bin"); for (int i = 0; i < 500 && w.mods().empty(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    CHECK(w.graph() && w.graph() != first && w.mods() == std::vector<std::string>{"Island"});
+
+    const std::string line = "00:00:48.339 : ", mount = "[fs] device C:/Users/x/mod/";
+    CHECK(!modsInLog("") && !modsInLog(line + "[fs] device C:/game/base.scs mounted to scs pool.\n"));
+    const std::string log = line + "New profile selected: 'A'\n" + line + "[mods] Active 2 mods (local: 2, workshop: 0)\r\n" + line + mount + "One.scs mounted to mod pool.\r\n" + line + mount + "Two 1.62.scs mounted to mod pool.\r\n" + line + "[ufs] mod pool: 2 packs\n";
+    CHECK(modsInLog(log) == std::vector<std::string>({"C:/Users/x/mod/One.scs", "C:/Users/x/mod/Two 1.62.scs"}));
+    const auto none = modsInLog(log + line + "New profile selected: 'B'\n"); CHECK(none && none->empty());
 }
 
 // ---- sound of the game for the radio ----
@@ -696,7 +759,7 @@ int main(int argc, char** argv) {
     const fs::path dir = fs::temp_directory_path() / ("pitwall-test-" + newId());
     geometry(); flyingSprint(); exactTimes(); wheelSlips(); standingStart(); crookedStart(); missedGate(); wrongWayAndBridge();
     teleportAndEpoch(); circuits(); pitStop(); excursion(); rallyStage(); deltaToReference(); demoStartsAnytime(); grid(); zones(); demoAndStore(dir / "a"); roads(dir / "a"); routes(dir / "a"); saves(dir / "b");
-    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); teams(); together(); accuracy(); gameRoads(dir / "a"); gameSound();
+    archives(dir / "c"); definitions(); garage(dir / "d"); nested(dir / "e"); accounts(); teams(); together(); accuracy(); gameRoads(dir / "a"); mapWithMods(dir / "m"); gameSound();
     std::error_code ec; fs::remove_all(dir, ec);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;

@@ -9,6 +9,7 @@ namespace pitwall::game {
 bool isGameFolder(const fs::path& p);
 fs::path locate();                              // Steam libraries; empty when not found
 fs::path documents();                           // Documents\Euro Truck Simulator 2
+fs::path hostPath(const std::string& seen);      // a path as the game sees it; under Proton it belongs to a prefix. Empty when there is nothing
 bool isRunning();
 unsigned long processId();                      // 0 when the game does not run; only on Windows
 

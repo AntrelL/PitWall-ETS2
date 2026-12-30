@@ -1,10 +1,14 @@
 // Roads of the game, read by the core from the archives (src/core/game_map.cpp). Close up they come in tiles, from far away as one
 // overview of straight pieces. The layer is painted into a picture of its own: a moving map only shifts it.
+// The kind of way to look for, one choice for tracks and guiding.
+const wayFast = () => !!(S.ui && S.ui.fast);
+const WayPick = done => h('select', { style: 'width:auto', 'aria-label': 'Какой путь искать', title: 'Быстрый путь выбирает магистрали, даже если он длиннее', onchange: act(async e => { S.ui.fast = e.target.value === '1'; await rpc('ui.set', { fast: S.ui.fast }); await done(); }) }, h('option', { value: '', selected: !wayFast() }, 'Кратчайший путь'), h('option', { value: '1', selected: wayFast() }, 'Быстрый путь'));
 const World = {
   status: 'none', size: 2048, tiles: new Map(), asked: new Set(), wanted: new Set(), blocks: null, asking: false, version: 0,
   reset(w) {
     this.status = (w && w.status) || 'none'; this.size = (w && w.tile) || 2048;
     this.tiles.clear(); this.asked.clear(); this.wanted.clear(); this.blocks = null; this.asking = false; this.version++;
+    this.ferries = new Path2D(); const f = (w && w.ferries) || []; for (let i = 0; i + 3 < f.length; i += 4) { this.ferries.moveTo(f[i], f[i + 1]); this.ferries.lineTo(f[i + 2], f[i + 3]); }
     this.cities(w && w.cities); this.repaint();
   },
   // Cities of the game itself take the place of the built-in list, which stays for a computer without the game.
@@ -68,6 +72,7 @@ const World = {
   },
   // Paints the part of the world x0..x1, z0..z1; the canvas is already in world coordinates.
   paint(g, scale, x0, z0, x1, z1) {
+    if (this.ferries) { g.lineCap = 'butt'; g.strokeStyle = '#5b8fb8'; g.lineWidth = 1.5 / scale; g.setLineDash([6 / scale, 5 / scale]); g.stroke(this.ferries); g.setLineDash([]); }
     g.lineCap = g.lineJoin = 'round';
     const near = scale >= .1, s = this.size, list = [];
     let missing = !near;

@@ -28,7 +28,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `runs.comment` | `id`, `text` | `true` |
 | `pit.hud` | `on` | `true` |
 | `pit.message` | `text`, `seconds`, `from`: `engineer` or `driver` | `true`; a line in the common log, from the engineer also on the HUD |
-| `pit.target` | `x`, `z`, `name`; nothing = cancel | `true` |
+| `pit.target` | `x`, `z`, `name`, `fast`: least time instead of least distance; nothing = cancel | `true` |
 | `game.state` | — | Folder, plugin, console, save format |
 | `game.timing` | — | `frames`, `frameMs`, `errorMs`, `longestGapMs`: accuracy measured in the game |
 | `game.browse` / `game.detect` | — | path |
@@ -78,7 +78,7 @@ Error texts are Russian in the code; the interface translates them when it shows
 | `map.tiles` | `tiles`: `[[x,z],...]`, up to 64 | `tiles`: `[[x,z,base64],...]`, int16 records of 9 numbers, see `GameGraph::packTile` |
 | `map.overview` | — | `data`: base64, int16 `ax,az,bx,bz` in units of 4 m |
 | `roads.clear` | — | `true` |
-| `roads.route` | `points`: `[[x,z],...]`, `closed` | `legs`: `path`, `length`, `onRoad` for every piece between two points |
+| `roads.route` | `points`: `[[x,z],...]`, `closed`, `fast` | `legs`: `path`, `length`, `onRoad`, `ferry` for every piece between two points |
 | `file.save` / `file.open` | `name`, `text` / — | `true` / text |
 | `dev.*` | — | Only with `--selftest` |
 
@@ -94,8 +94,8 @@ Error texts are Russian in the code; the interface translates them when it shows
 - `cabin`: `works` when the capture of the sound of the game begins or ends (`gameSound` in `state`), or `sound`: 16-bit samples, 8 kHz, one channel, base64. Never sent to the engineer.
 - `radio`: a message of `radio.send` from another side with `from`. `ptt`: `down`, or `learned` and `name` after `ui.learn`.
 - `lang`: the language was changed.
-- `world`: `status` (`none`, `reading`, `ready`, `failed`), `roads`, `tile`, `cities`: `[[name, country, x, z, 1],...]`: roads and cities of the game; also in `state`.
-- `guide`: `path`, the way to the chosen point along known roads; empty when it is unknown. `live.target.left` is the distance along it.
+- `world`: `status` (`none`, `reading`, `ready`, `failed`), `roads`, `tile`, `cities`: `[[name, country, x, z, 1],...]`: roads and cities of the game; `ferries`: `[ax, az, bx, bz, ...]`, `mods`: names of the map mods in use; also in `state`.
+- `guide`: `path`, the way to the chosen point along known roads; empty when it is unknown. `live.target.left` is the distance along it, `live.target.ferry`: a part of it is on board.
 - `runs`: the full list after a new run, `added` is its id.
 - `sync`: what another window has changed, `from` is its id. `reload`, `roadsCleared`: another library, erased map.
 - `update`: `status` (`idle`, `checking`, `upToDate`, `available`, `downloading`, `ready`, `failed`), `version`, `notes`, `error`.

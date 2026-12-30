@@ -37,6 +37,10 @@ async function selftest(part) {
       m.fit(EUROPE); await look('europe', m.cx, m.cz, m.scale); await look('alps', -14000, 20000, .03); await look('sicily', 14500, 70500, .06); await look('bern', -13600, 19900, .11); await look('town', -13600, 19900, .35); await look('streets', -13830, 19890, 1.6);
       const n = World.near(-13830, 19880, 60); check('line snaps to a road', n && n.off < 60, n);
       const way = await rpc('roads.route', { points: [[-13806, 19855], [-13857, 19905]] }); check('way through the network', way.legs[0].onRoad, way.legs[0].length);
+      // Britain, the ferry to it, and a quick look at both kinds of way on the page of the map.
+      const city = n => { const c = CITIES.find(c => c[0] === n); return [c[2], c[3]]; }, goes = async (a, b, fast) => (await rpc('roads.route', { points: [city(a), city(b)], fast })).legs[0], sum = [];
+      for (const [a, b, ferry] of [['London', 'Glasgow', false], ['London', 'Paris', true]]) for (const fast of [false, true]) { const l = await goes(a, b, fast); sum.push([a, b, fast, l.onRoad, l.ferry, Math.round(l.length)]); check(`${a} - ${b} ${fast ? 'fast' : 'short'}`, l.onRoad && l.ferry === ferry, sum[sum.length - 1]); }
+      const shown = await goes('London', 'Paris', true), draw0 = m.draw; m.draw = q => { q.line(shown.path, '#5fb3ff', 4); }; m.fit(shown.path); await look("ferry", m.cx, m.cz, m.scale * .6); await look('dover', -32000, -6600, .12); m.draw = draw0;
       go('settings'); await sleep(400); check('settings overflow', !overflow().length, overflow()); await shot('world-settings'); clearInterval(watch);
       return await finish();
     }

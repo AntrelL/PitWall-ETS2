@@ -11,6 +11,7 @@ struct RouteLeg {
     std::vector<Vec2> path;       // from point to point; begins and ends on the road when there is one
     double length = 0;
     bool   onRoad = false;        // false: no known way, a straight line
+    bool   ferry = false;         // a part of the way is on board
 };
 
 class RoadGraph {

@@ -41,8 +41,8 @@ void App::updatePlugin() {
     catch (const std::exception&) {}                        // the settings page shows the state and offers a retry
 }
 
-void App::setTarget(std::optional<Vec2> at, const std::string& name) {
-    target_ = at; targetName_ = at ? name : "";
+void App::setTarget(std::optional<Vec2> at, const std::string& name, bool fast) {
+    target_ = at; guideFast_ = fast; targetName_ = at ? name : "";
     hud_.setTarget(at, targetName_);
     findGuide();
 }
@@ -52,7 +52,7 @@ const RoadGraph& App::graph() {
     return *graph_;
 }
 
-std::vector<RouteLeg> App::route(const std::vector<Vec2>& points, bool closed) {
+std::vector<RouteLeg> App::route(const std::vector<Vec2>& points, bool closed, bool fast) {
     std::vector<RouteLeg> out;
     const auto world = world_.graph();
     const size_t n = points.size(), legs = n < 2 ? 0 : closed && n > 2 ? n : n - 1;
@@ -61,23 +61,36 @@ std::vector<RouteLeg> App::route(const std::vector<Vec2>& points, bool closed) {
         // A leg begins where the one before has ended, the last one of a circuit ends where the first began.
         const bool after = i && out.back().onRoad, home = i + 1 == n && out.front().onRoad;
         RouteLeg l;
-        if (world) l = world->leg(after ? out.back().path.back() : a, home ? out.front().path.front() : b, after, home);
+        if (world) l = world->leg(after ? out.back().path.back() : a, home ? out.front().path.front() : b, after, home, fast);
         if (!l.onRoad) l = graph().route({a, b}, false).at(0);
         out.push_back(std::move(l));
     }
     return out;
 }
 
-void App::startWorld() {
-    if (demo_ || link_.remote()) world_.stop();
-    else world_.start(pathFromUtf8(config_.value("gamePath", "")), dataDir_ / "game-roads.bin");
+// The log of the game tells which mods it has loaded. After its start it says nothing until a profile is chosen: then the last known mods count.
+void App::startWorld(bool driving) {
+    if (demo_ || link_.remote()) { world_.stop(); return; }
+    auto now = modsInLog(readFile(game::documents() / "game.log.txt").value_or(""));
+    if (!now && driving) now.emplace();
+    if (now) {
+        Json mods = Json::array();
+        for (const std::string& p : *now) if (const fs::path f = game::hostPath(p); !f.empty()) mods.push_back(pathUtf8(f));
+        if (config_.value("mapMods", Json::array()) != mods) { config_["mapMods"] = mods; saveConfig(); }
+    }
+    std::vector<fs::path> mods;
+    for (const Json& p : config_.value("mapMods", Json::array())) mods.push_back(pathFromUtf8(p));
+    world_.start(pathFromUtf8(config_.value("gamePath", "")), mods, dataDir_ / "game-roads.bin");
 }
 Json App::worldState() const {
     static constexpr const char* names[] = {"none", "reading", "ready", "failed"};
     const auto g = world_.graph();
     Json cities = Json::array();
     if (g) for (const auto& c : g->roads().cities) cities.push_back({clean(c.name), clean(c.country), std::lround(c.x), std::lround(c.z), 1});
-    return {{"status", names[int(world_.status())]}, {"cities", cities}, {"roads", g ? g->roads().roads.size() : 0}, {"tile", GameGraph::kTile}};
+    Json ferries = Json::array(), mods = Json::array();
+    if (g) for (const Vec2& p : g->ferries()) { ferries.push_back(std::lround(p.x)); ferries.push_back(std::lround(p.z)); }
+    for (const std::string& m : world_.mods()) mods.push_back(clean(m));
+    return {{"status", names[int(world_.status())]}, {"cities", cities}, {"ferries", ferries}, {"mods", mods}, {"roads", g ? g->roads().roads.size() : 0}, {"tile", GameGraph::kTile}};
 }
 
 static Json pairs(const std::vector<Vec2>& points) {
@@ -88,8 +101,8 @@ static Json pairs(const std::vector<Vec2>& points) {
 
 void App::findGuide() {
     const bool had = !guide_.empty();
-    guide_.clear(); sinceGuide_ = 0;
-    if (target_ && connection_ == Connection::Live) if (RouteLeg l = route({{car_.x, car_.z}, *target_}, false).at(0); l.onRoad) guide_ = std::move(l.path);
+    guide_.clear(); sinceGuide_ = 0; guideFerry_ = false;
+    if (target_ && connection_ == Connection::Live) if (RouteLeg l = route({{car_.x, car_.z}, *target_}, false, guideFast_).at(0); l.onRoad) { guide_ = std::move(l.path); guideFerry_ = l.ferry; }
     hud_.setGuide(std::nullopt, 0);
     if (had || !guide_.empty()) send("guide", {{"path", pairs(guide_)}});
 }
@@ -578,6 +591,7 @@ void App::tick(double seconds) {
         const Connection was = connection_;
         source_.files = {pathUtf8(pathFromUtf8(config_.value("gamePath", "")) / "bin" / "win_x64" / "plugins" / kPluginSideFile)};
         connection_ = source_.poll(samples, snapshot_);
+        if (connection_ == Connection::Live && was != Connection::Live && was != Connection::Paused) startWorld(true);     // another profile may have other map mods
         if (connection_ == Connection::Offline && was != Connection::Offline) { engine_.connectionLost(); roads_->breakLine(); }
         if (connection_ == Connection::Live || connection_ == Connection::Paused)
         {
@@ -634,8 +648,8 @@ static const char* connectionName(Connection c) {
 
 void App::pushLive() {
     Json j{{"connection", connectionName(connection_)}, {"demo", demo_}, {"race", engine_.status()}, {"recording", recording_}, {"pit", pitState()}};
-    if (target_) j["target"] = {{"x", target_->x}, {"z", target_->z}, {"name", targetName_}};
-    if (target_ && !guide_.empty()) j["target"]["left"] = guideLeft_;
+    if (target_) j["target"] = {{"x", target_->x}, {"z", target_->z}, {"name", targetName_}, {"fast", guideFast_}};
+    if (target_ && !guide_.empty()) { j["target"]["left"] = guideLeft_; j["target"]["ferry"] = guideFerry_; }
     if (!race_.is_null()) j["room"] = race_;
     if (Json e = eventState(); !e.is_null()) j["event"] = std::move(e);
     if (recording_) j["recordedPoints"] = recorded_.size();
@@ -1021,7 +1035,7 @@ Json App::call(const std::string& method, const Json& p) {
     if (method == "pit.hud") { hud_.setEnabled(p.at("on")); config_["hud"] = hud_.enabled(); saveConfig(); return true; }
     if (method == "pit.target") {                              // no coordinates: cancel
         if (!p.contains("x")) setTarget(std::nullopt, "");
-        else setTarget(Vec2{p.at("x"), p.at("z")}, p.value("name", "Точка на карте"));
+        else setTarget(Vec2{p.at("x"), p.at("z")}, p.value("name", "Точка на карте"), p.value("fast", false));
         return true;
     }
     if (method == "game.command") {
@@ -1139,7 +1153,7 @@ Json App::call(const std::string& method, const Json& p) {
         for (const Json& q : p.at("points")) points.push_back({q.at(0), q.at(1)});
         if (points.size() > 200) throw std::runtime_error("Слишком много точек");
         Json legs = Json::array();
-        for (const RouteLeg& l : route(points, p.value("closed", false))) legs.push_back({{"path", pairs(l.path)}, {"length", l.length}, {"onRoad", l.onRoad}});
+        for (const RouteLeg& l : route(points, p.value("closed", false), p.value("fast", false))) legs.push_back({{"path", pairs(l.path)}, {"length", l.length}, {"onRoad", l.onRoad}, {"ferry", l.ferry}});
         return {{"legs", legs}};
     }
     if (method == "file.save") {

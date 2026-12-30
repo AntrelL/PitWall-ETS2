@@ -67,7 +67,7 @@ In the "Map" section the arrow keys, + and − work too.
 | Layer | Source |
 |---|---|
 | Cities | Read from the files of the game and its DLC. Without the game a built-in list is shown |
-| Game roads | Read from the files of the game and its DLC once the game folder is set |
+| Game roads | Read from the files of the game and its DLC once the game folder is set, with the map mods of the last loaded profile. Ferries and trains are dashed lines. The settings name the map mods in use |
 | Driven roads | Recorded by the program while the driver drives |
 
 - The search on the left finds cities, countries, markers and tracks.
@@ -77,6 +77,8 @@ In the "Map" section the arrow keys, + and − work too.
 - The button in the top left corner opens the layers: every kind of marker, tracks, lines and their names, roads, cities and more. The same panel is on the maps of "Race" and "Engineer".
 - "Guide the driver" shows an arrow and the distance on the HUD. When a way along the roads is known, the arrow follows it and the map draws it;
   if the driver leaves it, a new one is found. Otherwise the arrow points straight at the place. It disappears 30 m before the point and during a run.
+- Next to the button choose "Shortest way" or "Fastest way": the fastest one prefers motorways. Both keep to one-way roads and take a ferry only when it is needed or saves a lot;
+  the distance then says "with a ferry".
 - The search also takes coordinates, `x; z`. "Copy coordinates" copies those of the selected place.
 - "Ruler" measures the distance along points.
 
@@ -137,8 +139,10 @@ a sign typed before the amount decides otherwise. The program does not read spen
 A **route** is a line on the map. It is optional but helps to place the timing lines and to find the way.
 
 - "Record by driving": press it, drive the track, press "Finish recording". If the end is near the beginning, the track becomes a circuit.
-- "By points": click a few places, the way between them is found along the roads the driver has already driven. A click on the way adds a point
-  in the middle, points can be dragged, the right button removes one. Parts without a known road are straight and yellow. A bridge looks like a crossing, so check such places.
+- "By points": click a few places, the way between them is found along the roads of the game, without the game along the ones the driver has already driven.
+  "Way between the points" chooses the shortest or the fastest one. A click on the way adds a point
+  in the middle, points can be dragged, the right button removes one. Parts without a known road are straight and yellow. On driven roads a bridge looks like a crossing, so check such places.
+  If a part of the route is on a ferry, the program says so: add points to keep it on roads.
 - "Draw": click along the road, a double click or Enter finishes.
 
 **Lines** are the places where time is taken. The first one is the start. On a circuit it is also the finish, on a track from A to B

@@ -5,7 +5,7 @@ const newTrack = () => ({ id: '', name: L('Новая трасса'), notes: '',
 
 function TracksView() {
   let mode = 'select', sel = -1, grab = null, ghost = null, drawing = null;
-  let pts = null, asked = 0, gaps = [], gone = false;                // points of the route while the way is being found; pieces without a known road
+  let pts = null, asked = 0, gaps = [], ferry = false, gone = false;                // points of the route while the way is being found; pieces without a known road
   const list = h('div.list.grow.scroll'), inspector = h('div.pad.stack.grow.scroll'), foot = h('div.pad.row.wrap', { style: 'border-top:1px solid var(--line)' });
   const hint = h('div.maphint'), bar = h('div.mapbar');
 
@@ -46,7 +46,7 @@ function TracksView() {
   }
   function step(from, to) {
     if (!from.length) return;
-    to.push(JSON.stringify(Draft.track)); Draft.track = JSON.parse(from.pop()); Draft.dirty = true; Draft.merge = null; asked++; pts = null; gaps = [];
+    to.push(JSON.stringify(Draft.track)); Draft.track = JSON.parse(from.pop()); Draft.dirty = true; Draft.merge = null; asked++; pts = null; gaps = []; ferry = false;
     sel = Math.min(sel, Draft.track.gates.length - 1); render();
   }
   function snapped(p) {
@@ -76,13 +76,13 @@ function TracksView() {
     const t = Draft.track, run = ++asked;
     pts = points; map.dirty = true;
     try {
-      const legs = points.length > 1 ? (await rpc('roads.route', { points, closed: t.circuit })).legs : [];
+      const legs = points.length > 1 ? (await rpc('roads.route', { points, closed: t.circuit, fast: wayFast() })).legs : [];
       if (run !== asked || Draft.track !== t || gone) return;
       const path = [];
       for (const l of legs) for (const q of l.path) { const p = path[path.length - 1]; if (!p || Math.hypot(p[0] - q[0], p[1] - q[1]) > .5) path.push(q); }
       if (t.circuit && path.length > 2 && Math.hypot(path[0][0] - path[path.length - 1][0], path[0][1] - path[path.length - 1][1]) < .5) path.pop();
       const way = simplify(path, 1);
-      gaps = legs.filter(l => !l.onRoad).map(l => l.path);
+      gaps = legs.filter(l => !l.onRoad).map(l => l.path); ferry = legs.some(l => l.ferry);
       change(t => { t.points = points; t.path = way; });
     } finally { if (run === asked) { pts = null; map.dirty = true; } }
   });
@@ -135,7 +135,7 @@ function TracksView() {
     return false;
   }
 
-  const hints = { points: 'Отмечайте точки щелчками, путь между ними найдётся по проеханным дорогам. Точку можно перетащить, правая кнопка убирает её.', select: '', gate: 'Щёлкните по дороге, чтобы поставить линию. Потяните, чтобы задать направление.', path: 'Отмечайте маршрут щелчками по ходу движения. Двойной щелчок или Enter завершает рисование.' };
+  const hints = { points: 'Отмечайте точки щелчками, путь между ними найдётся по дорогам. Точку можно перетащить, правая кнопка убирает её.', select: '', gate: 'Щёлкните по дороге, чтобы поставить линию. Потяните, чтобы задать направление.', path: 'Отмечайте маршрут щелчками по ходу движения. Двойной щелчок или Enter завершает рисование.' };
   function setMode(m) { mode = m; drawing = m === 'path'; ghost = null; render(); }
   async function leave() {
     if (!Draft.dirty) return true;
@@ -224,14 +224,14 @@ function TracksView() {
   function renderBar(live) {
     const rec = S.live && S.live.recording, connected = S.live && S.live.connection === 'live';
     const key = [mode, rec, connected, !!Draft.track, Draft.undo.length > 0, Draft.redo.length > 0].join();
-    setText(hint, rec ? `Идёт запись маршрута, точек: ${S.live.recordedPoints}` : Draft.track ? (mode === 'points' && gaps.length ? 'Жёлтым отмечены участки без известной дороги: там маршрут идёт напрямую.' : hints[mode]) : '');
+    setText(hint, rec ? `Идёт запись маршрута, точек: ${S.live.recordedPoints}` : Draft.track ? (mode === 'points' && ferry ? 'Часть маршрута идёт на пароме или поезде. Для заезда добавьте точки так, чтобы он остался на дорогах.' : mode === 'points' && gaps.length ? 'Жёлтым отмечены участки без известной дороги: там маршрут идёт напрямую.' : hints[mode]) : '');
     if (live && key === barKey) return;
     barKey = key;
     fill(bar, Draft.track && [
       h('button', { 'aria-pressed': String(mode === 'select'), onclick: () => setMode('select') }, 'Выбор'),
       h('button', { 'aria-pressed': String(mode === 'gate'), onclick: () => setMode('gate') }, 'Поставить линию'),
       h('button', { 'aria-pressed': String(mode === 'path'), title: 'Нарисовать маршрут', onclick: () => setMode('path') }, 'Нарисовать'),
-      h('button', { 'aria-pressed': String(mode === 'points'), title: 'Найти путь по проеханным дорогам', onclick: () => setMode('points') }, 'По точкам'),
+      h('button', { 'aria-pressed': String(mode === 'points'), title: 'Найти путь по дорогам', onclick: () => setMode('points') }, 'По точкам'),
       h('button', { class: rec ? 'primary' : '', disabled: !connected && !rec, onclick: toggleRecord }, rec ? 'Закончить запись' : 'Записать проезд'),
       h('button', { disabled: !connected, onclick: here }, 'Линия у машины'),
       h('button', { onclick: () => step(Draft.undo, Draft.redo), disabled: !Draft.undo.length, title: 'Отменить (Ctrl+Z)', 'aria-label': 'Отменить', class: 'icon' }, '↶'),
@@ -251,6 +251,7 @@ function TracksView() {
       h('div.row.trackrow', {}, field('Тип', h('select', { onchange: e => { change(t => { t.circuit = e.target.value === '1'; }); if ((t.points || []).length > 1) findWay(t.points); } }, h('option', { value: '1', selected: t.circuit }, 'Кольцо'), h('option', { value: '0', selected: !t.circuit }, 'Из А в Б (ралли)'))),
         field('Старт', h('select', { onchange: e => change(t => { t.standingStart = e.target.value === '1'; }) }, h('option', { value: '1', selected: t.standingStart }, 'С места'), h('option', { value: '0', selected: !t.standingStart }, 'С хода'))),
         t.circuit && field('Кругов', h('input', { type: 'number', min: 0, max: 999, value: t.laps, title: '0 — без ограничения', onchange: e => change(t => { t.laps = clamp(Math.round(+e.target.value || 0), 0, 999); }) }))),
+      mode === 'points' && field('Путь между точками', WayPick(() => { if ((Draft.track.points || []).length > 1) return findWay(Draft.track.points); })),
       t.circuit && t.laps === 0 && h('p.dim', {}, '0 кругов: заезд идёт, пока инженер его не остановит.'),
       t.standingStart && h('div.stack', { style: 'gap:8px' }, h('h3', {}, 'Стартовая решётка'), (() => {
         const q = gridOf(t), num = (name, key, min, max, step, hint) => field(name, h('input', { type: 'number', min, max, step, title: hint, value: q[key], onchange: e => change(t => { const v = clamp(+e.target.value || GRID[key], min, max); t.grid = { ...gridOf(t), [key]: key === 'slots' ? Math.round(v) : v }; if (t.grid.first < t.grid.tolerance + .1) t.grid.first = +(t.grid.tolerance + .1).toFixed(1); }) }));

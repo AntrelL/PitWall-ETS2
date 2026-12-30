@@ -4,7 +4,7 @@ Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, on Linux `$XDG_DATA_HOME/PitWall-ETS
 
 | Path | Contents |
 |---|---|
-| `config.json` | Game folder, chosen track, HUD, demo, `lang`, `modFolders`, `link` (`listen`, `port`, `key`, `invite`, `tracks`), `screens` (`on`, `port`, `key`, `devices`; `local`: only this computer, for tests), `windows` (layout), `ui` (map layers, quick messages, `drivers`, `role`, `h12` (12-hour clock), `volume` 0–1, `radio`: `on, channel, memory, volume, noise, cabin, squelch, distance, roger, scan, prompts, voice, mic, key, keyName`) |
+| `config.json` | Game folder, chosen track, HUD, demo, `lang`, `modFolders`, `mapMods` (mods the game had loaded last, all of them), `link` (`listen`, `port`, `key`, `invite`, `tracks`), `screens` (`on`, `port`, `key`, `devices`; `local`: only this computer, for tests), `windows` (layout), `ui` (map layers, quick messages, `drivers`, `role`, `h12` (12-hour clock), `fast` (fastest way instead of the shortest), `volume` 0–1, `radio`: `on, channel, memory, volume, noise, cabin, squelch, distance, roger, scan, prompts, voice, mic, key, keyName`) |
 | `garage.json` | Car setups: `cars.<id>.{active, setups[{id, name, values, history}], zones}`, `presets`, `physicsCar` |
 | `panels.json` | Panels of this computer, next to `config.json`: `[{id, name, look, w, h, items}]`, see `panels.save` in [API.md](API.md) |
 | `races/<id>.json` | Result of a race: `at, track, circuit, laps, own` (own row or -1), `run` (id of the own run), `rows[{place, name, team, teamColor, color, vehicle, finished, total, penalty, gap, best, stops, laps}]`; `total` contains the penalty |
@@ -16,7 +16,7 @@ Data folder: `%LOCALAPPDATA%\PitWall-ETS2`, on Linux `$XDG_DATA_HOME/PitWall-ETS
 | `runs/<id>.json` | Summary of a run, read by the table. The comment is stored here |
 | `runs/<id>.full.json` | The same run with lines, route and trace |
 | `trash/` | Deleted runs, erased after 30 days |
-| `game-roads.bin` | Cache of the roads read from the game files; made again when the archives change, may be deleted |
+| `game-roads.bin` | Cache of the roads read from the game files and map mods; made again when they change, may be deleted |
 | `roads.bin` | Road map: records `float x, float z, uint32 start`, 12 bytes |
 | `demo/` | The same files for the demo mode |
 | `webview/`, `WebView2Loader.dll` | Service files of the interface, may be deleted |

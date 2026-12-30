@@ -127,10 +127,10 @@ private:
     void vehicleChanged();
     Json zonesNow() const;
     void demoLoadsMods();
-    void setTarget(std::optional<Vec2> at, const std::string& name);
+    void setTarget(std::optional<Vec2> at, const std::string& name, bool fast = false);
     const RoadGraph& graph();                                           // of the driven roads known now
-    std::vector<RouteLeg> route(const std::vector<Vec2>& points, bool closed);          // on the roads of the game, otherwise on driven ones
-    void startWorld();                                                  // reads the roads of the game unless this is done
+    std::vector<RouteLeg> route(const std::vector<Vec2>& points, bool closed, bool fast);          // on the roads of the game, otherwise on driven ones
+    void startWorld(bool driving = false);                              // reads the roads of the game and its map mods unless this is done
     Json worldState() const;
     GameWorld world_;
     void findGuide();                                                   // the way from the car to the target
@@ -184,6 +184,7 @@ private:
     std::string targetName_;
     std::unique_ptr<RoadGraph> graph_;
     size_t graphPoints_ = 0;                        // roads the graph was made of
+    bool guideFast_ = false, guideFerry_ = false;
     std::vector<Vec2> guide_;                       // along known roads to the target; empty: straight
     double guideLeft_ = 0, sinceGuide_ = 0;
 

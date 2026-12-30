@@ -61,7 +61,7 @@ function AtlasView() {
     if (!MapLayers.plain) setLayer('plain', true);       // a new marker must not be invisible
     await saveMarkers([...S.markers, q]); select(markPlace(q));
   });
-  const guide = act(async q => { await rpc('pit.target', q ? { x: q.x, z: q.z, name: q.name } : {}); toast(q ? 'Пилот направлен к точке: ' + q.name + (S.hud || !S.hudAvailable ? '' : '. Чтобы стрелка была видна, включите HUD в разделе «Инженер»') : 'Наведение выключено'); });
+  const guide = act(async q => { await rpc('pit.target', q ? { x: q.x, z: q.z, name: q.name, fast: wayFast() } : {}); toast(q ? 'Пилот направлен к точке: ' + q.name + (S.hud || !S.hudAvailable ? '' : '. Чтобы стрелка была видна, включите HUD в разделе «Инженер»') : 'Наведение выключено'); });
   function select(q, fly) { sel = q; showInfo(); if (q && fly) map.flyTo(q.x, q.z, q.kind === 'city' ? .06 : Math.max(map.scale, .3)); map.dirty = true; }
 
   let infoKey = '';
@@ -72,13 +72,13 @@ function AtlasView() {
     if (live && key === infoKey) return;
     infoKey = key;
     fill(info,
-      target && h('div.guiding', {}, h('div.grow', {}, h('div.dim', {}, 'Пилот едет к точке'), h('b', {}, target.name), target.left && h('div.num', {}, 'По дороге ' + fmtDist(target.left))), h('button', { onclick: () => guide(null) }, 'Отменить')),
+      target && h('div.guiding', {}, h('div.grow', {}, h('div.dim', {}, 'Пилот едет к точке'), h('b', {}, target.name), target.left && h('div.num', {}, `По дороге ${fmtDist(target.left)}${target.ferry ? ', есть паром' : ''}`)), h('button', { onclick: () => guide(null) }, 'Отменить')),
       ruler ? [h('h3', {}, 'Линейка'), h('div.num.dist', {}, fmtDist(pathLength(ruler))), h('p.dim', {}, 'Щёлкайте по карте, чтобы добавить точки. Расстояние считается по прямой.'), h('div.row', {}, h('button', { disabled: !ruler.length, onclick: () => { ruler.pop(); map.dirty = true; showInfo(); } }, 'Убрать точку'), h('button', { onclick: () => setRuler(false) }, 'Готово'))]
       : q ? [h('div', {}, h('h2', {}, q.name), h('div.dim', {}, [q.country, q.mod && 'из ProMods или нового DLC'].filter(Boolean).join(', ') || `x ${Math.round(q.x)}, z ${Math.round(q.z)}`)),
         q.kind === 'track' && trackById(q.id) && (() => { const t = trackById(q.id), best = runById(t.bestRun); return h('div.kv', { style: 'grid-template-columns:auto 1fr' }, t.path.length > 1 && [h('span', {}, 'Длина'), h('b', {}, fmtDist(pathLength(closedPath(t))))], h('span', {}, 'Тип'), h('b', {}, t.circuit ? 'Кольцо' : 'Из А в Б'), h('span', {}, 'Линий'), h('b', {}, String(t.gates.length)), h('span', {}, 'Рекорд'), h('b', {}, best ? fmtTime(best.total) : '—')); })(),
         q.kind === 'marker' && h('div.dim', {}, 'Метку можно перетащить мышью.'),
         dist && h('div.dim', {}, 'От машины по прямой ', h('b.num', { style: 'color:var(--ink)' }, dist)),
-        h('div.row.wrap', {}, h('button.primary', { disabled: !c, onclick: () => guide(q) }, 'Направить пилота'), q.kind === 'marker'
+        h('div.row.wrap', {}, h('button.primary', { disabled: !c, onclick: () => guide(q) }, 'Направить пилота'), WayPick(() => { const t = S.live && S.live.target; if (t) return guide(t); }), q.kind === 'marker'
           ? [h('button', { onclick: act(async () => { const name = await ask({ title: 'Название метки', ok: 'Сохранить', input: q.name }); if (name) { await saveMarkers(S.markers.map(m => m.id === q.id ? { ...m, name } : m)); select({ ...q, name }); } }) }, 'Переименовать'), h('select', { style: 'width:auto', 'aria-label': 'Тип метки', onchange: act(async e => { const type = e.target.value; if (!MapLayers[markLayer(type)]) setLayer(markLayer(type), true); await saveMarkers(S.markers.map(m => m.id === q.id ? { ...m, kind: type } : m)); select({ ...q, type }); }) }, Object.entries(MarkerKinds).map(([k, [n]]) => h('option', { value: k, selected: k === (q.type || '') }, n))), h('button.danger', { onclick: () => { const old = S.markers; sel = null; saveMarkers(old.filter(m => m.id !== q.id)); toast('Метка удалена', { action: 'Вернуть', onaction: () => saveMarkers(old) }); } }, 'Удалить')]
           : null, h('button', { title: 'Их можно вставить в поиск', onclick: act(async () => { await navigator.clipboard.writeText(`${Math.round(q.x)}; ${Math.round(q.z)}`); toast('Координаты скопированы'); }) }, 'Скопировать координаты'), q.kind !== 'marker' && h('button', { onclick: () => addMarker(q.x, q.z, q.kind === 'city' ? q.name : '') }, 'Поставить метку'))]
       : h('p.dim', {}, 'Щёлкните по карте или найдите место. Правая кнопка мыши сразу ставит метку.'));

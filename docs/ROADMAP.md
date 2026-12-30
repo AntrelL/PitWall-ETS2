@@ -1,36 +1,26 @@
 # Roadmap
 
-## 0.12.0
+## Next
 
-Separate features. Each can be made and finished on its own; the version is ready when all have a tick or were moved to "Later".
-On 2026-12-29 the owner put general improvements first, teams next (both done); the car of the team (1) and the checks in the game (7) wait.
-
-| # | Feature | Finished when |
-|---|---|---|
-| 1 | **Car of the team**: BMW E39 M5 Sport Edition in 1.62, tuned in small steps from the way it is | the owner likes the way it drives |
-| 2 | **Variants of parts** in the mod, changed in the service of the game — [options](LIVE-TUNING.md#options) | another engine or suspension is fitted without leaving the profile |
-| ✓ | **Pit stop with a place and a price**: only inside the box, fuel by litres or laps, cost in the journal, time in the run | done, tried in demo mode |
-| ✓ | **Teams and several drivers**: teams with members, colours, boxes; a race that others join, places and gaps, data of the own team only with its key — [how](REMOTE.md#race-of-several-drivers) | done, tried with two copies in demo mode |
-| ✓ | **Race events, the first part**: common start by the lights, the track reaches the guests, results are kept — [how](REMOTE.md#race-of-several-drivers) | done, tried with two copies in demo mode |
-| ✓ | **Real sound of the game behind the driver's voice**, Windows and Linux — [how](RADIO.md#sound-of-the-game) | done, tried with a stand-in for the game |
-| 5 | **Map, the rest**: roads of map mods, ferries, one-way roads in Britain, "fastest" — [plan](PLANS.md#routes-by-points) | a route through Britain and over a ferry is right |
-| 6 | **Linux of the driver**: check with the real game, then HUD and console — [LINUX.md](LINUX.md#checked) | an evening with two computers without workarounds |
-| 7 | **The list of checks below** | every line has a tick or an entry of its own here |
+0.12.0 is released. The owner has not chosen the next version yet; the first four points of "Later" were moved there from 0.12.0 on 2026-12-30.
 
 ## Later
 
-1. Weather forecast and rain map — [plan](PLANS.md#weather).
-2. Devices: one way to connect drivers, pits, other teams and screens, with roles that change on the fly. The base for several drivers — [plan](PLANS.md#devices-one-way-to-connect-everything).
-3. More instruments for panels, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
-4. Pits: recovery of the car, own garages as bases — [plan](PLANS.md#pit-stop).
-5. Team accounting: list of drivers with their cars, entries made by the game — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
-6. Several drivers at once, in one team or in rival ones — [plan](PLANS.md#several-drivers).
-7. Race events: laps, places and gaps, replay with the data and camera of every driver — [plan](PLANS.md#race-events).
-8. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
-9. Connection over Steam — [STEAM.md](STEAM.md).
-10. Steering wheel and pedals: force and curves for every car, for the PXN V10 Pro — [plan](PLANS.md#steering-wheel-and-pedals).
-11. Garage: cars of the game's own "car" class (`def/vehicle/car`).
-12. Texts in the code in English instead of Russian.
+1. **Car of the team**: BMW E39 M5 Sport Edition in 1.62, tuned in small steps from the way it is, until the owner likes the way it drives.
+2. **Variants of parts** in the mod: another engine or suspension is fitted in the service of the game without leaving the profile — [options](LIVE-TUNING.md#options). Best done together with the car.
+3. **Linux of the driver**: check with the real game, then HUD and console, until an evening with two computers goes without workarounds — [LINUX.md](LINUX.md#checked).
+4. **The list of checks below.**
+5. Weather forecast and rain map — [plan](PLANS.md#weather).
+6. Devices: one way to connect drivers, pits, other teams and screens, with roles that change on the fly. The base for several drivers — [plan](PLANS.md#devices-one-way-to-connect-everything).
+7. More instruments for panels, then an Android app — [plan](PLANS.md#extra-screens-phones-tablets-small-displays).
+8. Pits: recovery of the car, own garages as bases — [plan](PLANS.md#pit-stop).
+9. Team accounting: list of drivers with their cars, entries made by the game — [plan](PLANS.md#team-drivers-their-cars-presets-and-money).
+10. Race events: replay with the data and camera of every driver, starting order by results — [plan](PLANS.md#race-events).
+11. Video recorded together with telemetry, live camera of the driver — [plan](PLANS.md#video-recorded-together-with-telemetry).
+12. Connection over Steam — [STEAM.md](STEAM.md).
+13. Steering wheel and pedals: force and curves for every car, for the PXN V10 Pro — [plan](PLANS.md#steering-wheel-and-pedals).
+14. Garage: cars of the game's own "car" class (`def/vehicle/car`).
+15. Texts in the code in English instead of Russian.
 
 ## To check in the real game 1.62.4.2
 
@@ -63,9 +53,13 @@ The game is on the development computer since 2026-12-29. What has no tick was o
 - [ ] Radio: real microphone, wheel button, the key inside the game, delay between two computers
 - [ ] Driver and engineer on two real computers
 - [ ] A race of two drivers on real computers, over the internet
+- [ ] Radio: the sound of the real game behind the voice, its loudness, on Windows and on the driver's Linux
+- [ ] Map mods: with a real map mod (none was at hand) the roads match, the settings name the mod
 
 ## Done
 
+- **0.12.0** Teams, races of several drivers with a common start and results, pit stop with a place and a price, the sound of the game on the radio,
+  map mods, ferries, one-way roads in Britain, fastest way
 - **0.11.0** All roads and cities from the game files, money and level in encrypted saves, physics of 1.62 and more values in the garage, pit stop from the main menu, traffic and stability buttons; first session with the real game
 - **0.10.0** Own panels and a phone as a dashboard in two looks, panels of the driver edited by the engineer, tracks by points and guiding along driven roads, presets and history of setups, journal of money, lamps, G-force and clock on the race page
 - **0.9.4** Panel of map layers, natural dropouts of the radio, review of all texts in both languages

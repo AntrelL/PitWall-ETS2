@@ -210,7 +210,8 @@ Left: a list of drivers with their cars, several cars of one model, entries made
 The user marks points, the program finds the way along the roads, as a navigator does. Nobody has to draw a line by hand.
 
 Done in 0.10.0 for driven roads (`src/core/road_graph.cpp`): search, dragging and adding points, guiding the driver along the way and finding it again.
-Left: the roads of the game files, directions and ferries, "fastest", crossings that are really bridges, spoken directions. The original plan:
+Done in 0.11.0 and 0.12.0 for the roads of the game (`src/core/game_map.cpp`, `game_graph.cpp`): directions, bridges, ferries, map mods, "fastest".
+Left: spoken directions, one-way lanes inside junctions, maps that are not a part of Europe (`map/europe`). The original plan:
 
 - **Road graph.** Two sources behind one interface: the roads already driven (`RoadMap`, available now) and the network from the game files
   (`base_map.scs`, DLC, map mods; needs the game). Directions, lanes and ferries come only from the second one.

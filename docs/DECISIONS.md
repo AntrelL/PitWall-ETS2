@@ -21,8 +21,18 @@ a time nor see the data of another team.
 The primitives are ready-made, from Monocypher, the same on Windows and Linux.
 
 **Map: roads from the game files.** The core reads the sectors of all map archives in the background (about 5 s) and keeps the result in a cache.
-The engineer gets them from the driver in tiles. Driven roads stay as a trace and for map mods. Cities come from the same files.
+The engineer gets them from the driver in tiles. Driven roads stay as a trace. Cities come from the same files.
 Coasts and borders were real geography until 2026-12-29 and are gone: the game bends the continent its own way, so roads ran through the sea.
+
+**Map mods from the log of the game.** `game.log.txt` lists the mods of the loaded profile with their files and in their order, also those of the Workshop.
+The profile knows the same, but it may be stored in a binary form, and the right file of a Workshop mod would have to be guessed. The last list is remembered, because after its start
+the game names no mods until a profile is chosen. A mod replaces whole files, as in the game; mods without a map do not cause a new reading.
+
+**One-way roads in Britain.** Roads there carry a flag "traffic on the left" (byte 1, bit 7; 98 % of the roads in Britain, 0.1 % elsewhere), which swaps the direction of the lanes.
+Checked by geometry: the opposite carriageway lies on the right of the movement in Britain (12 of 12) and on the left elsewhere (10027 of 10064).
+
+**A ferry costs three times its length, plus boarding.** The shortest way would otherwise always go over the water. The fastest way counts the time of the crossing as the driver
+lives it: the clock of the game runs 19 times faster. Speeds of roads are fixed by kind, 130 km/h on a motorway to 50 on a narrow road; only their relation matters.
 
 **Map lines are curves through the measured points.** A curve passes exactly through every point, so the map does not lie.
 The canvas has twice the resolution of the screen, otherwise thin slanted lines shimmer.

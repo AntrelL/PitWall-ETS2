@@ -6,7 +6,7 @@
 namespace pitwall {
 
 static int64_t cellOf(double v, double size) { return int64_t(std::floor(v / size)); }
-static int pieces(const GameRoads::Road& r, double length) { return r.flags & GameRoads::kJunction ? 1 : std::clamp(int(length / 12), 2, 32); }
+static int pieces(const GameRoads::Road& r, double length) { return r.flags & (GameRoads::kJunction | GameRoads::kFerry) ? 1 : std::clamp(int(length / 12), 2, 32); }
 
 GameGraph::GameGraph(GameRoads roads) : r_(std::move(roads)) {
     first_.assign(r_.nodes.size() + 1, 0);
@@ -21,6 +21,7 @@ GameGraph::GameGraph(GameRoads roads) : r_(std::move(roads)) {
         const double len = r_.length(r);
         length_.push_back(float(len));
         // The box around the curve, from its points.
+        if (r.flags & GameRoads::kFerry) continue;                             // nobody can stand on it
         const int n = pieces(r, len);
         Vec2 lo = r_.at(r, 0), hi = lo;
         for (int k = 1; k <= n; ++k) { const Vec2 p = r_.at(r, double(k) / n); lo = {std::min(lo.x, p.x), std::min(lo.z, p.z)}; hi = {std::max(hi.x, p.x), std::max(hi.z, p.z)}; }
@@ -59,8 +60,11 @@ std::vector<GameGraph::Place> GameGraph::snap(Vec2 p, double beside) const {
 }
 
 // Against the traffic is possible, for a closed track for example, but the way avoids it.
-double GameGraph::cost(uint32_t road, bool forward) const {
-    return length_[road] * (r_.roads[road].flags & (forward ? GameRoads::kForward : GameRoads::kBack) ? 1 : kWrongWay);
+// A ferry interrupts the drive: the shortest way takes one only when it saves a lot.
+double GameGraph::cost(uint32_t road, bool forward, bool fast) const {
+    const auto& r = r_.roads[road];
+    if (r.flags & GameRoads::kFerry) return fast ? r.ferry : length_[road] * 3 + r.ferry * 8;
+    return length_[road] / (fast ? std::max<double>(r.speed, 5) : 1) * (r_.roads[road].flags & (forward ? GameRoads::kForward : GameRoads::kBack) ? 1 : kWrongWay);
 }
 
 void GameGraph::trace(std::vector<Vec2>& path, uint32_t road, double from, double to) const {
@@ -69,7 +73,7 @@ void GameGraph::trace(std::vector<Vec2>& path, uint32_t road, double from, doubl
     for (int k = path.empty() ? 0 : 1; k <= n; ++k) path.push_back(r_.at(r, from + (to - from) * k / n));
 }
 
-RouteLeg GameGraph::leg(Vec2 from, Vec2 to, bool exactFrom, bool exactTo) const {
+RouteLeg GameGraph::leg(Vec2 from, Vec2 to, bool exactFrom, bool exactTo, bool fast) const {
     const auto a = snap(from, exactFrom ? 0.05 : kSame), b = snap(to, exactTo ? 0.05 : kSame);
     const RouteLeg straight{{from, to}, pitwall::length(to - from), false};
     if (a.empty() || b.empty()) return straight;
@@ -81,33 +85,34 @@ RouteLeg GameGraph::leg(Vec2 from, Vec2 to, bool exactFrom, bool exactTo) const 
         if (out.path.size() < 2) out.path.push_back(out.path.empty() ? to : out.path.back());
         return out;
     };
+    const double least = fast ? 1 / kTop : 1;                                  // cost of a metre on the best road, so the guess is never too high
     // Both points on one road.
     double best = none;
     const Place *sameFrom = nullptr, *sameTo = nullptr;
-    for (const Place& p : a) for (const Place& q : b) if (p.road == q.road) if (const double c = cost(p.road, q.t >= p.t) * std::abs(q.t - p.t) + (p.off + q.off) * 2; c < best) { best = c; sameFrom = &p; sameTo = &q; }
+    for (const Place& p : a) for (const Place& q : b) if (p.road == q.road) if (const double c = cost(p.road, q.t >= p.t, fast) * std::abs(q.t - p.t) + (p.off + q.off) * 2 * least; c < best) { best = c; sameFrom = &p; sameTo = &q; }
 
     std::vector<float> spent(r_.nodes.size(), std::numeric_limits<float>::infinity());
     std::vector<Edge> before(r_.nodes.size(), Edge{start, start});             // the node and the road one came by
     using Item = std::pair<double, uint32_t>;
     std::priority_queue<Item, std::vector<Item>, std::greater<>> open;
     const double slack = kSnap * 2;                                            // the end may be reached on any of the roads beside the point
-    const auto rest = [&](uint32_t n) { return std::max(0.0, pitwall::length(to - Vec2{r_.nodes[n].x, r_.nodes[n].z}) - slack); };
+    const auto rest = [&](uint32_t n) { return std::max(0.0, pitwall::length(to - Vec2{r_.nodes[n].x, r_.nodes[n].z}) - slack) * least; };
     const auto reach = [&](uint32_t n, double c, Edge by) { if (float(c) < spent[n]) { spent[n] = float(c); before[n] = by; open.push({c + rest(n), n}); } };
     for (uint32_t i = 0; i < a.size(); ++i) {
         const auto& r = r_.roads[a[i].road];
-        reach(r.a, cost(a[i].road, false) * a[i].t + a[i].off * 2, {start, i});
-        reach(r.b, cost(a[i].road, true) * (1 - a[i].t) + a[i].off * 2, {start, i});
+        reach(r.a, cost(a[i].road, false, fast) * a[i].t + a[i].off * 2 * least, {start, i});
+        reach(r.b, cost(a[i].road, true, fast) * (1 - a[i].t) + a[i].off * 2 * least, {start, i});
     }
     uint32_t last = start; const Place* end = nullptr;
     while (!open.empty() && open.top().first < best) {
         const auto [guess, n] = open.top(); open.pop();
-        if (guess > spent[n] + rest(n) + 0.5) continue;                        // an older, longer way to the same node
+        if (guess > spent[n] + rest(n) + 0.5 * least) continue;                        // an older, longer way to the same node
         for (const Place& q : b) {
             const auto& r = r_.roads[q.road];
-            if (r.a == n) if (const double c = spent[n] + cost(q.road, true) * q.t + q.off * 2; c < best) { best = c; last = n; end = &q; }
-            if (r.b == n) if (const double c = spent[n] + cost(q.road, false) * (1 - q.t) + q.off * 2; c < best) { best = c; last = n; end = &q; }
+            if (r.a == n) if (const double c = spent[n] + cost(q.road, true, fast) * q.t + q.off * 2 * least; c < best) { best = c; last = n; end = &q; }
+            if (r.b == n) if (const double c = spent[n] + cost(q.road, false, fast) * (1 - q.t) + q.off * 2 * least; c < best) { best = c; last = n; end = &q; }
         }
-        for (uint32_t e = first_[n]; e < first_[n + 1]; ++e) reach(edges_[e].to, spent[n] + cost(edges_[e].road, r_.roads[edges_[e].road].a == n), {n, edges_[e].road});
+        for (uint32_t e = first_[n]; e < first_[n + 1]; ++e) reach(edges_[e].to, spent[n] + cost(edges_[e].road, r_.roads[edges_[e].road].a == n, fast), {n, edges_[e].road});
     }
     std::vector<Vec2> path;
     if (last == start) {
@@ -121,7 +126,15 @@ RouteLeg GameGraph::leg(Vec2 from, Vec2 to, bool exactFrom, bool exactTo) const 
     trace(path, s.road, s.t, r_.roads[s.road].a == nodes.back() ? 0 : 1);
     for (size_t i = nodes.size() - 1; i--;) { const uint32_t road = before[nodes[i]].road; const bool forward = r_.roads[road].b == nodes[i]; trace(path, road, forward ? 0 : 1, forward ? 1 : 0); }
     trace(path, end->road, r_.roads[end->road].a == last ? 0 : 1, end->t);
-    return finish(std::move(path));
+    RouteLeg out = finish(std::move(path));
+    for (const uint32_t n : nodes) if (const uint32_t by = before[n].road; before[n].to != start && r_.roads[by].flags & GameRoads::kFerry) out.ferry = true;
+    return out;
+}
+
+std::vector<Vec2> GameGraph::ferries() const {
+    std::vector<Vec2> out;
+    for (const auto& r : r_.roads) if (r.flags & GameRoads::kFerry) for (const uint32_t n : {r.a, r.b}) out.push_back({r_.nodes[n].x, r_.nodes[n].z});
+    return out;
 }
 
 static void put(std::string& s, double v) { const int16_t n = int16_t(std::clamp(std::round(v), -32767.0, 32767.0)); s.append(reinterpret_cast<const char*>(&n), 2); }
@@ -144,12 +157,12 @@ std::string GameGraph::packOverview() const {
     std::vector<uint32_t> group(r_.nodes.size());
     for (uint32_t i = 0; i < group.size(); ++i) group[i] = i;
     const auto root = [&](uint32_t n) { while (group[n] != n) n = group[n] = group[group[n]]; return n; };
-    for (const auto& r : r_.roads) group[root(r.a)] = root(r.b);
+    for (const auto& r : r_.roads) if (!(r.flags & GameRoads::kFerry)) group[root(r.a)] = root(r.b);
     std::vector<double> total(group.size());
     for (size_t i = 0; i < r_.roads.size(); ++i) total[root(r_.roads[i].a)] += length_[i];
     for (size_t i = 0; i < r_.roads.size(); ++i) {
         const auto& r = r_.roads[i];
-        if (total[root(r.a)] < 600) continue;
+        if (r.flags & GameRoads::kFerry || total[root(r.a)] < 600) continue;
         if (r.flags & GameRoads::kJunction && length_[i] < 40) {
             // Town streets are chains of such pieces, so they cannot be left out. On a grid of 16 m, a pixel or two here, most of them coincide.
             const auto snap = [&](uint32_t n) { return std::pair(int(std::lround(r_.nodes[n].x / 16)), int(std::lround(r_.nodes[n].z / 16))); };
@@ -164,29 +177,39 @@ std::string GameGraph::packOverview() const {
     return s;
 }
 
-void GameWorld::stop() {
+void GameWorld::halt() {
     stop_ = true;
     if (worker_.joinable()) worker_.join();
-    stop_ = false; game_.clear();
+    stop_ = false;
+}
+void GameWorld::stop() {
+    halt();
+    game_.clear(); mods_.clear(); stamp_.clear();
     set(Status::None, nullptr);
 }
-void GameWorld::start(const fs::path& game, const fs::path& cache) {
-    if (!game_.empty() && game == game_ && status() != Status::Failed) return;
-    stop();
+void GameWorld::start(const fs::path& game, const std::vector<fs::path>& mods, const fs::path& cache) {
+    if (!game_.empty() && game == game_ && mods == mods_ && status() != Status::Failed) return;
+    if (game != game_) stop(); else halt();
     std::error_code ec;
     if (game.empty() || !fs::is_regular_file(game / "base_map.scs", ec)) return;
-    game_ = game;
-    set(Status::Reading, nullptr);
-    worker_ = std::thread([this, game, cache] {
+    game_ = game; mods_ = mods;
+    if (!graph()) set(Status::Reading, nullptr);
+    worker_ = std::thread([this, game, mods, cache] {
         try {
-            const std::string stamp = gameRoadsStamp(game) + "\n";
+            const std::vector<fs::path> used = mapMods(mods);
+            const std::string stamp = gameRoadsStamp(game, used) + "\n";
+            if (graph() && stamp == stamp_) return;                            // only cars or the like were changed: the map stays
+            set(Status::Reading, nullptr); stamp_.clear();
             std::optional<GameRoads> roads;
             if (const auto saved = readFile(cache); saved && saved->starts_with(stamp)) roads = unpackRoads(saved->substr(stamp.size()));
-            if (!roads) if ((roads = readGameRoads(game, stop_)) && !roads->roads.empty()) writeFileAtomic(cache, stamp + packRoads(*roads));
+            if (!roads) if ((roads = readGameRoads(game, used, stop_)) && !roads->roads.empty()) writeFileAtomic(cache, stamp + packRoads(*roads));
             if (stop_) return;
             if (!roads || roads->roads.empty()) { set(Status::Failed, nullptr); return; }
             auto g = std::make_shared<const GameGraph>(std::move(*roads));
-            set(Status::Ready, std::move(g));
+            stamp_ = stamp;
+            std::vector<std::string> names;
+            for (const fs::path& p : used) names.push_back(pathUtf8(p.stem()));
+            set(Status::Ready, std::move(g), std::move(names));
         } catch (const std::exception&) { set(Status::Failed, nullptr); }            // a damaged file or no memory: the map stays without them
     });
 }
